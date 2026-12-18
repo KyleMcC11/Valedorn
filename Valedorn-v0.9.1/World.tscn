@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://djghmdgjc1gws"]
+
+[ext_resource type="Script" uid="uid://dexyxkqkohrkd" path="res://world.gd" id="1"]
+
+[node name="Valedorn" type="Node2D" unique_id=1394338179]
+script = ExtResource("1")
