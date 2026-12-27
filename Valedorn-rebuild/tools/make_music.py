@@ -40,6 +40,15 @@ tune=((16,76,1.5),(17.5,77,.5),(18,76,1),(19,74,1),(20,74,1.5),(21.5,72,.5),(22,
 for b,n,l in tune: p.put(b,pluck(n,3,.7),.55,.18)
 for b in(0,32): p.put(b,bell(57),.22,.5)
 p.save('chapel')
+# ---- the fields: a harvest song, slowed until it is a lament
+p=Piece(48,58)
+for i,c in enumerate(('Dm','Am','F','C','Dm','Am','E','E','F','C','Dm','E')):
+    n=CH[c];b=i*4
+    for k,j in enumerate((0,3,2,4,3,2)): p.put(b+k*2/3+rng.uniform(-.015,.015),pluck(n[j]+(12 if n[j]<45 else 0),3,.45),.5 if k else .62,-.3)
+    if i%2==0: p.put(b,choir(n[1],8*p.b+1),.34,.35);p.put(b,low(n[0]-(12 if n[0]>43 else 0),8*p.b),.2)
+for b,n in((8,77),(9.33,76),(10.67,72),(12,76),(13.33,74),(14.67,72),(16,69),(20,72),(21.33,71),(22.67,69),(24,68),(28,71),(29.33,68),(30.67,64),(32,69),(33.33,72),(34.67,77),(36,76),(40,74),(41.33,72),(42.67,71),(44,68)): p.put(b,pluck(n,3.4,.62),.55,.22);p.put(b+.06,pluck(n-12,3,.4),.2,-.1)
+for b in(0,24): p.put(b,bell(50,8),.2,.5)
+p.save('fields',.42,4)
 # ---- depths: almost nothing. A low choir, drops of string, a far bell
 p=Piece(48,46)
 for i,(a,b) in enumerate(((40,47),(41,48),(40,47),(38,45),(41,48),(40,47))): p.put(i*8,choir(a,14,(380,800,2300)),.75,-.3);p.put(i*8+1,choir(b,13,(380,800,2300)),.5,.35);p.put(i*8,organ(a-12,10.6),.55)

@@ -1,0 +1,44 @@
+class_name Story
+## The words of the game, from STORY.md. Tales are pictures with a line beneath; talks are spoken in the world.
+
+# picture, dead realm?, where to look (0..1 across, 0..1 down), figures [sheet, frame, x, flip, tint], words
+const TALES := {
+	prologue = [
+		["wheat", true, Vector2(0.0, 0.7), [["elara", 0, 196, true, Color.WHITE], ["caelen", 0, 128, false, Color.WHITE]], "Three hundred years ago Valedorn was golden. Caelen kept its walls. He loved Elara."],
+		["ward", false, Vector2(0.3, 0.8), [["doctor", 0, 214, false, Color(0.6, 0.6, 0.6)], ["elara", 15, 120, false, Color(0.8, 0.85, 0.8)]], "Then the plague came. He gave everything he had to save her. It was not enough."],
+		["bridge", false, Vector2(0.5, 0.9), [["caelen", 15, 150, false, Color(0.85, 0.75, 0.75)]], "He buried her. He laid down his oath to the guard, and went looking for what no one should find."],
+		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 206, false, Color.WHITE], ["caelen", 15, 104, false, Color(0.7, 0.75, 0.8)]], "Between life and death he found Vaelith, the Mother of Mourning, in chains. \"She may live,\" she said. \"Death will take a life in return.\""],
+		["nave", false, Vector2(0.4, 0.8), [["elara", 0, 176, false, Color.WHITE], ["caelen", 8, 128, false, Color(0.55, 0.5, 0.55)]], "Elara opened her eyes. Caelen died in her arms."],
+		["tree", true, Vector2(0.5, 0.7), [["caelen", 0, 92, false, Color(1, 0.9, 0.85)], ["elara", 0, 228, true, Color(0.75, 0.95, 1.1)]], "Two souls, one life. When one walks among the living, the other walks among the dead. They can never stand side by side again."],
+		["nave", false, Vector2(0.4, 0.8), [["caelen", 0, 160, false, Color.WHITE]], "Three hundred years later, he wakes. Four Horsemen hold four seals. Break them, the old words say, and the curse breaks too."]],
+	doctor = [
+		["ward", true, Vector2(0.4, 0.8), [["elara", 0, 150, false, Color.WHITE]], "The first fragment is cold. Elara knows this sickness. It never spread like a plague. It went from door to door, as if it had been sent."],
+		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color(0.35, 0.35, 0.45)]], "Somewhere below, a chain falls slack."]],
+	general = [
+		["keep", false, Vector2(0.4, 0.8), [["caelen", 15, 150, false, Color.WHITE]], "The second fragment. Caelen knew the armour. He knew the voice. The war had been waiting for the guard who walked away."],
+		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color(0.55, 0.55, 0.65)]], "A second chain. In the dark, someone hums a lullaby."]],
+	famine = [
+		["wheat", true, Vector2(0.0, 0.7), [["elara", 0, 128, false, Color.WHITE]], "The third fragment. For one breath the fields stand gold again, the way the dead remember them. No one is left to bring them in."],
+		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color(0.85, 0.85, 0.95)]], "\"You are so close now,\" says the Mother of Mourning. \"One more, my dears. Only one.\""]]}
+
+const TALKS := {
+	digger = ["The Gravedigger", ["You're the one from the oldest grave. I filled that hole myself. Three hundred years, near enough.", "There were two of you, and one name on the stone. She made me cut it that way.", "Wheat, towers, bells. We had all of it. Now the dead walk up and ask me the hour."]],
+	nun = ["A Sister of the Parish", ["Do not be afraid. I am one of the few who remembers how to be sorry.", "The first to fall ill had touched no one. Nor had the second. We prayed over that for a long time.", "A plague has no choices to make. This one chose."]],
+	soldier = ["A Soldier at the Fire", ["Caelen? No. Caelen left. He buried a girl and he walked out through that gate.", "We held it for him. We are still holding it. No one ever told us to stop.", "He is inside, what's left of him. He has no head, but he still gives the orders."]],
+	miller = ["The Last Miller", ["Look at it with her eyes, once. Then you'll know why we could not leave.", "The King of these fields swore that no one in Valedorn would ever go hungry. So he ate the hunger. All of it.", "He sits down at that table every night. There is never anything on it."]],
+	granary = ["A Voice in the Grain", ["We hid the seed corn here. The last of it. We swore we would starve before we ate it.", "And we did.", "Take it, if you can carry it. Somebody should plant something."]]}
+
+## What they say to each other at a shrine. One speaks, and the other hears it from the far side.
+const SHRINES := {
+	"First Vow": [["Caelen", "Are you there?"], ["Elara", "Always. A little to your left, I think."]],
+	"West Walk": [["Elara", "You used to stand watch on this bridge. I used to bring you bread."], ["Caelen", "You used to eat half of it on the way."]],
+	"Sick Ward": [["Elara", "I know this room."], ["Caelen", "Don't look at the beds."], ["Elara", "I have to. They're looking at me."]],
+	"Belfry": [["Caelen", "When this is over I want to see your face."], ["Elara", "It's older than you remember. So is yours."]],
+	"Watchfire": [["Caelen", "I left them, Elara. All of them."], ["Elara", "You left them for me. I have had three hundred years to be sorry for that."]],
+	"Red Keep": [["Caelen", "He was my captain."], ["Elara", "Then let him rest."]],
+	"Harvest Road": [["Elara", "It's beautiful here. It's all still gold on my side."], ["Caelen", "Tell me about it. It's all dust on mine."]],
+	"Fields of Want": [["Elara", "Each time we change places, something laughs. Do you hear it?"], ["Caelen", "I thought that was the wind."]]}
+
+## She grows stronger with every exchange, and lets them know it.
+const WHISPERS := {1: "Something very old opens its eyes.", 15: "\"Again,\" whispers a voice that is neither of theirs.", 45: "\"Every time you cross, you leave the door a little wider.\"", 100: "\"You could stop,\" says Vaelith kindly. \"But you won't. I never could.\"", 200: "\"I can almost stand.\""}
+const GREET := {doctor = "\"I came for the sick. There was no one else left to heal.\"", general = "\"You are late to your post, guardsman.\"", famine = "\"Sit. Eat. There is nothing. There is so much of it.\""}

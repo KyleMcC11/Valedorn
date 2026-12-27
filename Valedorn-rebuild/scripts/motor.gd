@@ -11,6 +11,11 @@ const RUN := [154.0, 196.0]          # Caelen, Elara
 const ACCEL := [1150.0, 1500.0]
 const COYOTE := 0.095
 const BUFFER := 0.13
+const LEAP := [-432.0, -454.0]      # she jumps a little higher
+const GLIDE := 105.0                 # and falls slowly while Jump is held
+const ROLL_TIME := 0.34
+const ROLL_SPEED := 285.0
+const CLING := 70.0                  # sliding down a wall with the Iron Grip
 const DASH_TIME := 0.24
 const DASH_SPEED := 400.0
 const DASH_WAIT := 0.5
@@ -49,11 +54,15 @@ var thread_press := false
 var down := false
 var up := false
 var climb := false                   # on a ladder
-var rooted := false                  # attacking on the ground
+var gliding := false
+var wall := 0                        # which side the Iron Grip holds: -1, 0, 1
+var kick := 0.0                      # just after leaping from a wall
+var rooted := false                  # held in place by a heavy blow, a parry or a prayer
+var striding := false                # a light blow struck without stopping
 
 func copy() -> Motor:
 	var m := Motor.new()
-	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop", "reel", "ring", "ring_wait", "climb"]:
+	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop", "reel", "ring", "ring_wait", "climb", "gliding", "wall", "kick"]:
 		m.set(k, get(k))
 	return m
 
@@ -73,13 +82,15 @@ func step(dt: float, r: Room) -> void:
 	events.clear()
 	coyote = COYOTE if grounded else coyote - dt
 	buffer = BUFFER if jump_press else buffer - dt
-	dash_wait -= dt; drop -= dt; stun -= dt; ring_wait -= dt
+	kick -= dt; dash_wait -= dt; drop -= dt; stun -= dt; ring_wait -= dt
 	if swap_press and Game.has("ring") and dash <= 0.0:
 		elara = not elara; plunge = false; events.append("swap")
 	if dash_press and elara and dash_wait <= 0.0 and stun <= 0.0 and (grounded or (Game.has("mist") and air_dash)):
 		if not grounded: air_dash = false
 		dash = DASH_TIME; dash_wait = DASH_TIME + (DASH_WAIT if not Game.vow("mist") else 0.22); dash_dir = ax if ax != 0 else face; face = dash_dir
 		plunge = false; events.append("dash")
+	if dash_press and not elara and grounded and dash_wait <= 0.0 and stun <= 0.0 and not rooted:   # Caelen rolls
+		dash = ROLL_TIME; dash_wait = ROLL_TIME + 0.22; dash_dir = ax if ax != 0 else face; face = dash_dir; events.append("roll")
 	if plunge_press and not elara and not grounded and Game.has("plunge") and not plunge:
 		plunge = true; vel = Vector2(0, 60); events.append("plunge")
 	if thread_press and Game.has("thread") and not reel and stun <= 0.0:
@@ -91,27 +102,59 @@ func step(dt: float, r: Room) -> void:
 	var side := int(elara)
 	if dash > 0.0:
 		dash -= dt
-		vel = Vector2(dash_dir * DASH_SPEED, 0)
+		vel = Vector2(dash_dir * (DASH_SPEED if elara else ROLL_SPEED), 0 if elara else maxf(0.0, vel.y))
+		if not elara and buffer > 0.0 and dash < ROLL_TIME * 0.5: dash = 0.0
+		if not elara and not grounded and coyote <= 0.0: dash = 0.0   # rolled off an edge
 		if dash <= 0.0:
 			vel.x = dash_dir * RUN[side]
 			# never end a dash inside thorns
 			if hits(r, pos): dash = dt * 0.5
 	elif stun <= 0.0:
-		if ax != 0 and not rooted: face = ax
+		if ax != 0 and not rooted and not striding: face = ax
 		var want: float = 0.0 if rooted or plunge else ax * RUN[side]
-		vel.x = move_toward(vel.x, want, ACCEL[side] * dt)
+		if striding and grounded: want *= 0.62
+		var lean := _lean(r)
+		if grounded and lean != 0 and want != 0.0: want *= 1.34 if signf(want) == lean else 0.9   # hills carry you down and hold you back
+		var hurry := absf(vel.x) > absf(want) and signf(vel.x) == signf(want) and want != 0.0     # speed won on a hill is spent slowly
+		var grip: float = ACCEL[side] * (0.16 if hurry and not striding else (0.45 if kick > 0.0 else (1.7 if want != 0.0 and signf(vel.x) == -signf(want) else 1.0)))
+		vel.x = move_toward(vel.x, want, grip * dt)
 	if dash <= 0.0:
 		if buffer > 0.0 and stun <= 0.0 and not plunge and not rooted:
 			if down and grounded and _on_ledge(r):
 				drop = 0.2; buffer = 0; grounded = false; coyote = 0; pos.y += 2
 			elif coyote > 0.0:
-				vel.y = JUMP; buffer = 0; coyote = 0; grounded = false; events.append("jump")
+				vel.y = LEAP[side]; buffer = 0; coyote = 0; grounded = false; events.append("jump")
+			elif wall != 0 and jump_press:
+				vel = Vector2(-wall * 205.0, JUMP * 0.96); face = -wall; kick = 0.16; wall = 0; buffer = 0; events.append("kick")
 			elif air_jump and jump_press and Game.has("breath"):
 				vel.y = JUMP * 0.94; air_jump = false; buffer = 0; events.append("jump2")
 		if vel.y < -140 and not jump_hold and stun <= 0.0: vel.y = move_toward(vel.y, -140, 2600 * dt)
-		vel.y = minf(vel.y + (2400.0 if plunge else GRAVITY) * dt, 620.0 if plunge else FALL_MAX)
+		gliding = elara and jump_hold and vel.y > 0.0 and not grounded and coyote <= 0.0 and stun <= 0.0
+		wall = _holds(r)
+		if wall != 0: air_jump = true; face = -wall
+		vel.y = minf(vel.y + (2400.0 if plunge else GRAVITY) * dt, 620.0 if plunge else (CLING if wall != 0 and vel.y > 0.0 else (GLIDE if gliding else FALL_MAX)))
+	else: gliding = false; wall = 0
 	_move_x(vel.x * dt, r)
 	_move_y(vel.y * dt, r)
+
+## Which way the hill falls beneath their feet: 1 down to the right, -1 down to the left.
+func _lean(r: Room) -> int:
+	var c := r.at(floori(pos.x / Room.T), floori((pos.y - 0.5) / Room.T))
+	return 1 if c in ["y", "z"] else (-1 if c in ["a", "b"] else 0)
+
+## The Iron Grip: Caelen holds a wall he is pressed against, if there is stone at both hand and hip.
+func _holds(r: Room) -> int:
+	if elara or grounded or ax == 0 or plunge or stun > 0.0 or kick > 0.0 or vel.y < -60.0 or not Game.has("grip"): return 0
+	var cx := floori((pos.x + ax * (HALF + 2.0)) / Room.T)
+	return ax if r.solid(cx, floori((pos.y - 34) / Room.T)) and r.solid(cx, floori((pos.y - 12) / Room.T)) and r.at(cx, floori((pos.y - 34) / Room.T)) != "T" else 0
+
+## On a slope the feet may reach into the step ahead, so the body is measured a little higher.
+func _blocked(r: Room, p: Vector2) -> bool:
+	for y in [pos.y, p.y]:
+		for k in [0, 1]:
+			var x: float = [pos.x, p.x][k]; var t := r.top(x, floori((y - 0.5) / Room.T))
+			if t != INF and absf(t - y) < 12.5: return hits(r, p - Vector2(0, 11))
+	return hits(r, p)
 
 ## The nearest iron ring overhead, on the side they face, with nothing in the way.
 func reachable(r: Room) -> Vector2:
@@ -177,8 +220,9 @@ func _on_ledge(r: Room) -> bool:
 func _move_x(dx: float, r: Room) -> void:
 	if dx == 0.0: return
 	var to := pos + Vector2(dx, 0)
-	if not hits(r, to):
+	if not _blocked(r, to):
 		pos = to
+		if r.slope(floori(to.x / Room.T), floori((to.y + 1) / Room.T)) or r.slope(floori(to.x / Room.T), floori((to.y - 1) / Room.T)): return
 		# walk down single steps instead of hopping off them
 		if grounded and vel.y >= 0 and not _floor_at(r, pos.y) and _floor_at(r, pos.y + Room.T): pos.y += Room.T
 		return
@@ -203,6 +247,14 @@ func _move_y(dy: float, r: Room) -> void:
 	grounded = false
 	if dash > 0.0 and not was: return
 	if dy >= 0.0:
+		for cy in range(floori((pos.y - 12.5) / Room.T), floori((pos.y + dy + 12.5) / Room.T) + 1):
+			var t := r.top(pos.x, cy)
+			if t == INF: continue
+			if t <= pos.y + dy + 0.01 and t >= pos.y - 12.5 or was and absf(t - pos.y) <= 12.5:
+				pos.y = t; vel.y = 0; grounded = true; air_jump = true; air_dash = true
+				if plunge: plunge = false; events.append("slam")
+				elif not was: events.append("land")
+				return
 		var from := ceili(pos.y / Room.T - 0.001); var to := floori((pos.y + dy + 0.01) / Room.T)
 		for cy in range(from, to + 1):
 			for cx in range(x0, x1 + 1):

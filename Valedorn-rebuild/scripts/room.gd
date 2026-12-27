@@ -40,6 +40,20 @@ func solid(cx: int, cy: int, ghost := false) -> bool:
 		"B": return not Game.flags.has("boss:general")
 	return false
 
+## Gentle slopes, two tiles to a step: "ab" climbs to the right, "yz" falls to the right.
+const RISE := {"a": [0.0, 10.0], "b": [10.0, 20.0], "y": [20.0, 10.0], "z": [10.0, 0.0]}
+func slope(cx: int, cy: int) -> bool: return cx >= 0 and cx < cols and cy >= 0 and cy < lines and RISE.has(rows[cy][cx])
+## The height of the ground at x within a slope tile, or INF where there is no slope.
+func top(x: float, cy: int) -> float:
+	var cx := floori(x / T)
+	if not slope(cx, cy): return INF
+	var h: Array = RISE[rows[cy][cx]]
+	return (cy + 1) * T - lerpf(h[0], h[1], x / T - cx)
+## Is this point inside the ground?
+func deep(p: Vector2) -> bool:
+	var cy := floori(p.y / T)
+	return solid(floori(p.x / T), cy) or p.y >= top(p.x, cy)
+
 ## Ledges that can be landed on from above. Realm ledges hold only one of the lovers.
 func ledge(cx: int, cy: int, elara: bool) -> bool:
 	var o := _beyond(cx, cy)

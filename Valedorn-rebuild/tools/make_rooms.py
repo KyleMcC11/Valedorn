@@ -13,11 +13,23 @@ class R:
     def put(s,*items):
         for i in items: s.e.append('+ '+i)
         return s
+    def hills(s,c,g,plan):
+        '''rolling ground: f = flat for n columns, u/d = up or down n steps, each two columns long'''
+        for p in plan.split():
+            n=int(p[1:])
+            if p[0]=='f':
+                s.box(c,g,min(s.w-1,c+n-1),s.h-1);c+=n
+            for _ in range(n if p[0]!='f' else 0):
+                if p[0]=='u': g-=1
+                s.box(c,g+1,c+1,s.h-1);s.g[g][c],s.g[g][c+1]=('a','b') if p[0]=='u' else ('y','z')
+                if p[0]=='d': g+=1
+                c+=2
+        return s
     def text(s): return '\n'.join([s.head]+[''.join(r).replace(' ','.') for r in s.g]+s.e)
 r=R('First Vow',2,3,2,1,'chapel','nave',.3)
 r.box(0,15,63,17).box(43,14,43,14).box(44,13,63,17).cut(0,11,0,14).cut(63,9,63,12)
-r.put('shrine 21 15','candles 16 15','candles 26 15','candelabrum 33 15','candelabrum 48 13','banner 38 3','banner 52 3','lantern 29 2','urn 37 15 We carved our names beneath the chapel steps.','window 32 6','grave 8 15')
-r=R('Old Steps',1,3,1,3,'chapel','belltower',.45)
+r.put('shrine 21 15','candles 16 15','candles 26 15','candelabrum 33 15','candelabrum 48 13','banner 38 3','banner 52 3','lantern 29 2','urn 37 15 We carved our names beneath the chapel steps.','window 32 6','grave 8 15','talk 10 15 digger')
+r=R('Old Steps',1,3,1,3,'chapel','oldsteps',.45)
 r.box(0,0,6,53).cut(0,5,6,8).box(22,15,31,17).cut(31,11,31,14)
 for i,y in enumerate(range(15,50,3)):
     r.bar(8,12,y,'=') if i%2==0 else r.bar(14,18,y,'=')
@@ -55,7 +67,7 @@ r.box(0,15,63,17).cut(0,11,0,14).cut(28,0,32,1).box(38,14,40,14).box(39,13,40,13
 r.put('lever 6 15 gate','relic 58 15 mist','pilgrim 20 15','coffin 25 15','tallcandle 22 15','bones 15 15','bones 32 15','bones 57 15','sister 48 10','candles 43 12','candles 55 15','candelabrum 61 15','lantern 12 2','lantern 36 2','water 8 30 15','urn 45 12 Our last harvest tasted of smoke.')
 r=R('Sick Ward',8,3,2,1,'roots','ward',.6)
 r.box(0,13,63,17).cut(0,9,0,12).cut(63,9,63,12).cut(18,13,22,14).box(18,15,22,15,'^').cut(36,13,42,14).box(36,15,42,15,'^').bar(38,40,11,'=').box(28,12,31,12)
-r.put('sister 14 9','pilgrim 27 13','sister 45 8','pilgrim 48 13','shrine 56 13','candles 53 13','candles 59 13','lantern 10 2','lantern 33 2','lantern 50 2','grave 8 13','grave 25 13')
+r.put('sister 14 9','pilgrim 27 13','sister 45 8','pilgrim 48 13','shrine 56 13','candles 53 13','candles 59 13','talk 61 13 nun','lantern 10 2','lantern 33 2','lantern 50 2','grave 8 13','grave 25 13')
 r=R('Plague Doctor',10,3,1,1,'roots','ward',.7)
 r.box(0,13,31,17).cut(0,9,0,12).put('doctor 22 13','candelabrum 5 13','candelabrum 28 13','lantern 10 2','lantern 21 2')
 r=R('Bell Tower',7,0,1,2,'cathedral','belltower',.4)
@@ -74,7 +86,7 @@ r.bar(15,17,11,'=').bar(38,40,11,'=')
 r.put('brazier 60 13','brazier 22 13','warbanner 54 4','ballista 48 12','guard 28 11','guard 50 12','ballista 7 13','brazier 11 13','urn 33 13 He marched out singing. The gate kept the echo.','grave 57 13')
 r=R('Watchfire',3,0,1,1,'iron','rampart',.4)
 r.cut(0,0,31,1).box(0,13,31,17).cut(0,0,0,12).cut(31,0,31,12).box(0,0,0,8).box(31,0,31,8).box(10,11,16,12)
-r.put('beacon 13 11','shrine 24 13','brazier 28 13','brazier 3 13','urn 19 13 One fire on the wall, so the dead could find the road home.')
+r.put('beacon 13 11','shrine 24 13','brazier 28 13','talk 27 13 soldier','brazier 3 13','urn 19 13 One fire on the wall, so the dead could find the road home.')
 r=R('Barracks',1,0,2,1,'iron','keep',.3)
 r.box(0,13,63,17).cut(0,9,0,12).cut(63,9,63,12).box(28,2,35,5)
 r.bar(8,14,9,'=').bar(18,23,6,'=').bar(41,47,9,'=').bar(50,55,6,'=').box(56,2,56,6,'T').box(57,6,62,8).cut(57,3,62,5)
@@ -98,9 +110,29 @@ r.put('guard 14 13','guard 30 10','guard 46 13','widow 38 6','warbanner 8 2','wa
 r=R('Headless General',6,1,1,1,'iron','keep',.35)
 r.box(0,13,31,17).cut(0,9,0,12).box(16,0,18,1,'B')
 r.put('general 23 13','anchor 7 6','anchor 25 6','anchor 17 4','brazier 3 13','brazier 29 13','warbanner 11 2','warbanner 23 2')
+# ---- the Starving Kingdom: a draft, written to its own file and not yet part of the map
+main=out[:];out.clear()
+r=R('Harvest Road',4,5,2,1,'wheat','wheat',.4)
+r.cut(0,0,63,17).box(0,0,0,10).box(63,0,63,10).hills(0,15,'f10 u3 f5 d2 f4 u3 f6 d4 f15')
+r.put('scarecrow 7 15','fence 19 12','stook 17 12','reaper 27 14','carcass 38 11','reaper 39 11','talk 47 15 miller','shrine 55 15','stook 60 15','cart 51 15','urn 60 15 You said the fields would feed us all our lives. They did.','hint 3 15 Run downhill and the hill runs with you. Shift, as Caelen   Roll.')
+r=R('Broken Mill',6,5,1,2,'wheat','wheat',.45)
+r.cut(0,2,0,14).box(0,2,0,10).box(1,15,12,17).box(9,2,12,9).box(9,18,12,28).box(18,6,31,35).cut(31,2,31,5).box(0,33,17,35).box(0,18,0,32)
+r.put('relic 4 33 grip','stook 7 33','lantern 5 18','lantern 15 2','fence 5 15','stook 3 15','stook 27 6','scarecrow 23 6','urn 8 33 Up there the sails still turn. I counted them until I forgot your name.','hint 14 33 Press against the stone and hold. Then leap.')
+r=R('Fields of Want',7,4,3,2,'wheat','wheat',.4)
+r.cut(0,0,95,35).box(0,0,0,19).box(95,0,95,10).box(95,15,95,28).hills(0,24,'f10 d4 f4 u2 f6 d5 f4 u3 f6 d4 f5 u2 f5 d3 f10')
+r.bar(61,65,25,'=').bar(68,72,22,'c').bar(61,65,19,'e').bar(69,74,16,'=').box(86,15,95,16)
+r.put('anchor 80 9','anchor 60 13','scarecrow 5 24','stook 8 24','fence 28 26','reaper 20 28','reaper 30 26','carcass 45 31','pilgrim 44 31','widow 50 20','reaper 55 28','cart 54 28','stook 57 28','scarecrow 69 32','reaper 77 30','stook 79 30','shrine 90 33','candles 93 33','fence 88 33','urn 70 32 He asked for one grain from every house. Then he asked again.','stook 90 15','scarecrow 88 15')
+r=R('The Granary',10,4,1,1,'wheat','citadel',.4)
+r.cut(0,11,0,14).box(1,15,30,17).box(12,13,20,14).bar(23,27,10,'=')
+r.put('vessel 25 10','stook 14 13','stook 18 13','stook 28 15','stook 5 15','lantern 8 2','lantern 24 2','candles 22 15','talk 26 15 granary')
+r=R('The Empty Table',10,5,1,1,'wheat','wheat',.4)
+r.cut(0,0,30,14).box(0,0,0,10).box(1,15,30,17).box(31,0,31,17)
+r.put('famine 23 15','longtable 16 15','candelabrum 4 15','candelabrum 28 15')
+open('data/draft_fields.txt','w').write('# DRAFT, not loaded by the game. It joined Floodgate through a gate in its right wall (B at column 63, rows 11 to 14).\n'+'\n\n'.join(x.text() for x in out)+'\n');out[:]=main
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air
+#   ab slope rising to the right     yz slope falling to the right
 # Header:  @ name | map column,row | width,height in screens | stone theme | backdrop | fog
 # Then things to place:  + kind column ground-row extra
 '''+'\n\n'.join(x.text() for x in out)+'\n')

@@ -11,6 +11,7 @@ var back_mat: ShaderMaterial
 var mist: ColorRect
 var veil: ColorRect
 var depth: Depth
+var painted: Painted           # a room painted whole, in place of repeated stone
 var haze: ColorRect
 var shade: Sprite2D
 var tiles: Node2D
@@ -19,9 +20,15 @@ var planks := {}
 var lights: Array[PointLight2D] = []
 var occluders: Array[LightOccluder2D] = []
 var flames: Array = []
+var people: Array[Sprite2D] = []
 var fires: Array = []          # larger flames: where, and how tall
 var molten: Node2D
 var rings: Array[Vector2] = []
+var crops: Array = []          # stalks: x, y, height, seed; the ones in front are drawn over the feet
+var rows_back: Node2D
+var rows_front: Node2D
+var walker := Vector2.ZERO
+var eye := Vector2.ZERO
 var stains: Node2D
 var marks: Array = []
 var ambient: CanvasModulate
@@ -60,6 +67,7 @@ func setup(r: Room, realm: bool) -> void:
 	back_mat = ShaderMaterial.new(); back_mat.shader = load("res://shaders/backdrop.gdshader")
 	back_mat.set_shader_parameter("dead", load("res://art/bg_%s_dead.png" % r.bg)); back.material = back_mat; add_child(back)
 	depth = Depth.new(); add_child(depth); depth.setup(r)
+	if Painted.has(r): painted = Painted.new(); add_child(painted); painted.setup(self)
 	haze = _fog(-47); veil = _fog(-40); mist = _fog(2)
 	posts = Node2D.new(); posts.z_index = -1; posts.draw.connect(_draw_posts); posts.modulate = Color(0.62, 0.6, 0.64); add_child(posts)
 	tiles = Node2D.new(); tiles.draw.connect(_draw_tiles); add_child(tiles)
@@ -72,6 +80,7 @@ func setup(r: Room, realm: bool) -> void:
 	stains = Node2D.new(); stains.z_index = 2; stains.draw.connect(func(): for m in marks: stains.draw_rect(m[0], m[1])); add_child(stains)
 	shade = Sprite2D.new(); shade.centered = false; shade.z_index = 3; shade.scale = Vector2(4, 4); shade.texture_filter = TEXTURE_FILTER_NEAREST; add_child(shade)
 	for th in r.things: _prop(th)
+	if r.theme == "wheat": _sow()
 	occlude(); _shade(); refresh(); set_realm(realm, Vector2.ZERO, true)
 	if r.rows[r.lines - 1].contains("#") == false: pass
 
@@ -87,18 +96,26 @@ func _draw_tiles() -> void:
 	# the mass of the ground is almost black; only its edges are stone that catches the light
 	var body := art("body_" + room.theme); var cap := art("cap_" + room.theme); var side := art("side_" + room.theme); var under := art("under_" + room.theme)
 	var ch := cap.get_height()
-	for y in room.lines:
+	for y in (0 if painted else room.lines):
 		for x in room.cols:
 			if _cell(x, y): tiles.draw_texture_rect_region(body, Rect2(x * T, y * T, T, T), Rect2(x * T % 240, y * T % 120, T, T))
-	for y in room.lines:
+	for y in (0 if painted else room.lines):   # slopes, two pixels at a time
+		for x in room.cols:
+			if not room.slope(x, y): continue
+			for i in range(0, T, 2):
+				var s := roundf(room.top(x * T + i + 1, y)); tiles.draw_texture_rect_region(body, Rect2(x * T + i, s, 2, (y + 1) * T - s), Rect2((x * T + i) % 240, int(s) % 120, 2, (y + 1) * T - s))
+	for y in (0 if painted else room.lines):
 		for x in room.cols:
 			if not _cell(x, y): continue
 			if y < room.lines - 1 and not _cell(x, y + 1): tiles.draw_texture_rect_region(under, Rect2(x * T, y * T, T, T), Rect2(x * T % 480, 0, T, T))
-			if x > 0 and not _cell(x - 1, y): tiles.draw_texture_rect_region(side, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 480, T, T))
-			if x < room.cols - 1 and not _cell(x + 1, y): tiles.draw_texture_rect_region(side, Rect2(x * T + T, y * T, -T, T), Rect2(0, y * T % 480, T, T))
-	for y in range(1, room.lines):
+			if x > 0 and not _cell(x - 1, y) and not room.slope(x - 1, y): tiles.draw_texture_rect_region(side, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 480, T, T))
+			if x < room.cols - 1 and not _cell(x + 1, y) and not room.slope(x + 1, y): tiles.draw_texture_rect_region(side, Rect2(x * T + T, y * T, -T, T), Rect2(0, y * T % 480, T, T))
+	for y in range(1, 0 if painted else room.lines):
 		for x in room.cols:
-			if _cell(x, y) and not _cell(x, y - 1):
+			if room.slope(x, y):
+				for i in range(0, T, 2):
+					var s := roundf(room.top(x * T + i + 1, y)); tiles.draw_texture_rect_region(cap, Rect2(x * T + i, s - 2, 2, 46), Rect2((x * T + i) % 480, 0, 2, 46))
+			if _cell(x, y) and not _cell(x, y - 1) and not room.slope(x, y - 1):
 				var deep := 1
 				while deep * T < ch and _cell(x, y + deep): deep += 1
 				var h := mini(ch, deep * T)
@@ -118,6 +135,7 @@ func _draw_tiles() -> void:
 
 ## Shelves are carried on columns, except where one hangs from a wall or bridges a gap between walls.
 func _draw_posts() -> void:
+	if painted: return
 	var a := art("post_" + room.theme)
 	for y in room.lines:
 		var x := 0
@@ -145,6 +163,7 @@ func _draw_planks(n: Node2D, k: String) -> void:
 			if room.at(x, y) != k: x += 1; continue
 			var e := x
 			while e < room.cols and room.at(e, y) == k: e += 1
+			if painted and k == "=": x = e; continue
 			var len := (e - x) * T
 			n.draw_texture_rect_region(a, Rect2(x * T, y * T - 3, len / 2, 31), Rect2(0, 0, len / 2, 31))
 			n.draw_texture_rect_region(a, Rect2(x * T + len / 2, y * T - 3, len - len / 2, 31), Rect2(w - len + len / 2, 0, len - len / 2, 31))
@@ -237,7 +256,13 @@ func _prop(th: Dictionary) -> void:
 		"brazier": _spr("brazier", p, 2); fires.append([p + Vector2(0, -38), 11.0]); lamp(p + Vector2(0, -48), Color(1, 0.55, 0.26), 200, 2.0)
 		"beacon": _spr("beacon", p, -1); fires.append([p + Vector2(0, -68), 30.0]); lamp(p + Vector2(0, -96), Color(1, 0.5, 0.24), 420, 2.6, false)
 		"warbanner": var s := _spr("warbanner", p + Vector2(0, 150), -2); var m := ShaderMaterial.new(); m.shader = load("res://shaders/cloth.gdshader"); m.set_shader_parameter("glow", 0.55); s.material = m
-		"anvil", "rack", "ballista": _spr(th.kind, p, -1)
+		"anvil", "rack", "ballista", "scarecrow", "cart", "fence", "longtable": _spr(th.kind, p + Vector2(0, 1), -1)
+		"stook", "carcass": _spr(th.kind, p + Vector2(0, 1), 2)
+		"talk":
+			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.hframes = int(rig.cols); s.vframes = int(rig.rows)
+			s.offset = Vector2(rig.w / 2.0 - rig.foot[0], rig.h / 2.0 - rig.foot[1]); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75)}[th.note]
+			if k == "sister": s.position.y -= 8
+			add_child(s); people.append(s); lamp(p + Vector2(-16, -44), Color(1, 0.8, 0.5), 120, 1.0, false)
 		"anchor": var s := _spr("anchor", p + Vector2(0, 22), 1); s.self_modulate = Color(1.7, 1.5, 1.3); rings.append(p + Vector2(0, -2))
 		"vent": _spr("vent", p + Vector2(0, 8), 2)
 		"coffin":
@@ -283,22 +308,26 @@ func set_realm(e: bool, from: Vector2, now := false) -> void:
 		tw.tween_callback(func(): _ring("radius", 5000.0))
 	_paint()
 
-func _ring(k: String, v) -> void: back_mat.set_shader_parameter(k, v); depth.realm(k, v)
+func _ring(k: String, v) -> void:
+	back_mat.set_shader_parameter(k, v); depth.realm(k, v)
+	if painted: painted.realm(k, v)
 
 ## Each place has its own air: the colour everything far away sinks into. Living, then dead.
-const AIR := {bridge = ["d09682", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
+const AIR := {bridge = ["d09682", "65949d"], oldsteps = ["b87a70", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
 	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"],
-	rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
-const OPEN := ["rampart", "bridge", "belltower", "cathedral", "tree"]
+	wheat = ["8b7a58", "d9b05c"], rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
+const OPEN := ["oldsteps", "wheat", "rampart", "bridge", "belltower", "cathedral", "tree"]
 
 func _paint() -> void:
 	var open: bool = room.bg in OPEN or room.bg == "ward"
 	ambient.color = (Color(0.98, 0.96, 0.95) if open else Color(0.86, 0.83, 0.84)) if not elara else (Color(0.62, 0.84, 0.96) if open else Color(0.52, 0.72, 0.84))
+	if room.theme == "wheat": ambient.color = Color(0.93, 0.9, 0.86) if not elara else Color(1.04, 0.93, 0.76)   # the dead remember the harvest
 	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.3)
 	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.8, 0.95, 1.0, 0.3)
 	for k in planks: planks[k].queue_redraw()
 	var air := Color(AIR[room.bg][int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
+	if painted: painted.queue_redraw(); mist.material.set_shader_parameter("amount", 0.12)
 	depth.tint(Color(AIR[room.bg][0]), Color(AIR[room.bg][1]))
 	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
@@ -306,7 +335,8 @@ func _paint() -> void:
 		if l.has_meta("realm"): l.color = Color(0.35, 0.75, 0.9) if elara else Color(1, 0.36, 0.3)
 
 func follow(cam: Vector2, hero := Vector2.ZERO) -> void:
-	depth.follow(cam, hero)
+	if painted: painted.follow(cam, hero)
+	depth.follow(cam, hero); walker = hero; eye = cam
 	var s := room.size(); var spare := Vector2(836 - 640, 470 - 360)
 	var f := Vector2(cam.x / maxf(1, s.x - 640) if s.x > 640 else 0.5, cam.y / maxf(1, s.y - 360) if s.y > 360 else 0.85)
 	back.position = (cam - spare * f.clamp(Vector2.ZERO, Vector2.ONE)).round()
@@ -317,7 +347,39 @@ func _process(dt: float) -> void:
 	for i in lights.size():
 		var l := lights[i]
 		if not l.has_meta("realm"): l.energy = l.get_meta("e") * (0.92 + 0.08 * sin(t * 7.0 + i * 2.1) + 0.05 * sin(t * 17.3 + i))
+	for s in people:
+		var rig: Dictionary = s.get_meta("rig"); var a: Dictionary = rig.anims.idle
+		var i := int(t * 6.0) % int(a.count); s.frame = int(a.frames[i]) if a.has("frames") else int(a.start) + i; s.flip_h = walker.x > s.position.x
+		var foot: Array = rig.foot; s.offset.x = (rig.w / 2.0 - foot[0]) * (-1.0 if s.flip_h else 1.0)
+	if rows_back: rows_back.queue_redraw(); rows_front.queue_redraw()
 	queue_redraw(); molten.queue_redraw()
+
+## The crop: grey stubble to the living, a standing harvest to the dead. It leans with the wind and parts for whoever walks through.
+func _sow() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = hash(room.name)
+	for x in range(2, room.cols * T - 2, 4):
+		for y in range(1, room.lines):
+			var cx := x / T; var s := room.top(x, y)
+			if s == INF and _cell(cx, y) and not _cell(cx, y - 1) and not room.slope(cx, y - 1): s = y * T
+			if s == INF: continue
+			var thick := sin(x * 0.011 + y) + sin(x * 0.027) * 0.6
+			if room.things.any(func(th): return th.kind in ["shrine", "relic", "vessel"] and absf(th.x - x) < 26): thick = -1.0
+			if r.randf() < 0.5 + thick * 0.4: crops.append([x + r.randi_range(-1, 2), s, r.randf_range(0.6, 1.15), r.randf() * TAU, r.randf() < 0.3])
+	rows_back = Node2D.new(); rows_back.z_index = -1; rows_back.draw.connect(_draw_crops.bind(false)); add_child(rows_back)
+	rows_front = Node2D.new(); rows_front.z_index = 6; rows_front.draw.connect(_draw_crops.bind(true)); add_child(rows_front)
+
+func _draw_crops(front: bool) -> void:
+	var n := rows_front if front else rows_back; var full := 34.0 if elara else 20.0
+	var c: Array = [Color("5b3c1c"), Color("a87530"), Color("e2b450"), Color("fff0ae")] if elara else [Color("2b2119"), Color("5a4732"), Color("85704f"), Color("ad9874")]
+	for s in crops:
+		if s[4] != front or s[0] < eye.x - 20 or s[0] > eye.x + 660 or s[1] < eye.y - 10 or s[1] > eye.y + 400: continue
+		var h: float = full * s[2] * (0.62 if front else 1.0); var away: float = s[0] - walker.x; var lean: float = (sin(t * 1.4 + s[0] * 0.021) * 0.13 + sin(t * 3.1 + s[3]) * 0.04 + 0.08) * h
+		if absf(away) < 26 and absf(walker.y - s[1]) < 30: lean += signf(away) * (1.0 - absf(away) / 26.0) * 11.0
+		var tone: Color = c[0] if front else c[1]; var part := h / 4.0
+		for i in 4: n.draw_rect(Rect2(roundf(s[0] + lean * pow((i + 0.5) / 4.0, 1.7)), roundf(s[1] - part * (i + 1)), 1, ceilf(part) + 1), tone)
+		if elara or s[2] > 0.95:   # the ear, heavy enough to bow
+			var top := Vector2(s[0] + lean, s[1] - h)
+			for i in 4: n.draw_rect(Rect2((top + Vector2((i % 2) * 2 - 1 + i * 0.4 * signf(lean), -i * 2)).round(), Vector2(2, 2)), c[1] if front else c[2 if i % 2 else 3])
 
 const HOT := [Color("fff0b8"), Color("ffb347"), Color("e8602a"), Color("9c2a1c"), Color("4a1218")]
 const COLD := [Color("effcff"), Color("a5e6ee"), Color("4fb0c6"), Color("27687f"), Color("133748")]

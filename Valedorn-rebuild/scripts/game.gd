@@ -7,6 +7,7 @@ const RELICS := {
 	plunge = ["Iron Plunge", "K in the air, as Caelen   Fall blade-first and break cracked stone"],
 	mist = ["Mist Step", "Shift in the air, as Elara   Dash through thorns"],
 	thread = ["The Red Thread", "I   Throw it to an iron ring and be drawn there"],
+	grip = ["The Iron Grip", "Press against a wall, as Caelen   Hold on, and leap away with Space"],
 	breath = ["Second Breath", "Space in the air   Jump once more"],
 }
 ## The Two Vows, from v0.9.1: Caelen's four, then Elara's. The lower row needs the one above it and costs two.
@@ -27,6 +28,7 @@ var abilities := {}
 var flags := {}          # opened gates, broken floors, collected things, defeated bosses
 var visited := {}
 var vows := {}
+var swaps := 0            # how many times they have changed places
 var spared := false       # Last Breath has been spent since the last shrine
 var hp := 6
 var max_hp := 6
@@ -91,18 +93,18 @@ func sfx(n: String, pitch := 1.0) -> void:
 	sounds[n].pitch_scale = pitch * randf_range(0.96, 1.04); sounds[n].play()
 
 func fresh() -> void:
-	abilities = {}; flags = {}; visited = {}; vows = {}; spared = false; hp = 6; max_hp = 6; flasks = 2; mana = 100.0
+	abilities = {}; flags = {}; visited = {}; vows = {}; swaps = 0; spared = false; hp = 6; max_hp = 6; flasks = 2; mana = 100.0
 	home = {room = "First Vow", x = 430.0, y = 300.0, elara = false}
 
 func write_save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({abilities = abilities, flags = flags, visited = visited, vows = vows, max_hp = max_hp, home = home, fx = fx}))
+	if f: f.store_string(JSON.stringify({abilities = abilities, flags = flags, visited = visited, vows = vows, swaps = swaps, max_hp = max_hp, home = home, fx = fx}))
 
 func read_save() -> bool:
 	if not FileAccess.file_exists(save_path): return false
 	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if typeof(d) != TYPE_DICTIONARY or not d.has("home") or find(str(d.home.get("room", ""))) == null: return false
-	abilities = d.get("abilities", {}); flags = d.get("flags", {}); visited = d.get("visited", {}); vows = d.get("vows", {}); spared = false; max_hp = int(d.get("max_hp", 6)); home = d.home
+	abilities = d.get("abilities", {}); flags = d.get("flags", {}); visited = d.get("visited", {}); vows = d.get("vows", {}); swaps = int(d.get("swaps", 0)); spared = false; max_hp = int(d.get("max_hp", 6)); home = d.home
 	var saved: Array = d.get("fx", [])
 	if saved.size() == fx.size(): fx = saved
 	hp = max_hp; flasks = max_flasks; mana = 100.0

@@ -19,6 +19,7 @@ var age := 0.0
 var span := 0.0
 var combo := 0
 var queued := false
+var wish := 0.0          # a strike asked for a moment too early is remembered
 var struck := {}
 var safe_time := 0.0
 var blink := false
@@ -28,6 +29,7 @@ var swap_time := 0.0
 var run_phase := 0.0
 var still := 0.0         # how long they have stood
 var skid := 0.0
+var still_air := 0.0
 var turn := 0.0
 var lift := 0.0          # smooths single steps
 var last_safe := Vector2.ZERO
@@ -53,7 +55,8 @@ func skin() -> void:
 func begin(a: String, time: float) -> void:
 	act = a; age = 0; span = time; struck.clear(); queued = false
 
-func body() -> Rect2: return Rect2(m.pos.x - 8, m.pos.y - 46, 16, 46)
+func rolling() -> bool: return m.dash > 0.0 and not m.elara
+func body() -> Rect2: return Rect2(m.pos.x - 8, m.pos.y - 46, 16, 46) if not rolling() else Rect2(m.pos.x - 9, m.pos.y - 26, 18, 26)
 
 func reach() -> Rect2:
 	if m.elara and act == "light": return Rect2(m.pos.x + (0.0 if m.face > 0 else -78.0), m.pos.y - 50, 78, 40)
@@ -61,7 +64,7 @@ func reach() -> Rect2:
 	return Rect2(m.pos.x + (0.0 if m.face > 0 else -w), m.pos.y - 56, w, 56)
 
 func tick(dt: float, r: Room) -> void:
-	safe_time -= dt; parry_time -= dt; land_time -= dt; swap_time -= dt; age += dt
+	wish -= dt; safe_time -= dt; parry_time -= dt; land_time -= dt; swap_time -= dt; age += dt
 	Game.mana = minf(100, Game.mana + 6 * dt)
 	if act == "finish": return
 	var free := act == ""
@@ -76,14 +79,19 @@ func tick(dt: float, r: Room) -> void:
 	m.dash_press = not locked and Input.is_action_just_pressed("dash")
 	m.thread_press = not locked and Input.is_action_just_pressed("thread")
 	m.plunge_press = not locked and free and Input.is_action_just_pressed("heavy")
-	# a jump or dodge cancels the end of a swing
-	if act in ["light", "heavy"] and age > span * 0.62 and (m.jump_press or m.dash_press): act = ""
-	m.rooted = act in ["light", "heavy", "parry", "cast", "drink", "rest"] and m.grounded
+	# light blows never stop the feet; a dodge breaks out of one, and a jump carries it into the air
+	if act == "light" and age > 0.1 and m.dash_press: act = ""
+	if act in ["heavy", "parry"] and age > span * 0.55 and (m.jump_press or m.dash_press): act = ""
+	m.striding = act == "light"
+	m.rooted = act in ["heavy", "parry", "cast", "drink", "rest"] and m.grounded
 	if not locked and m.grounded and act in ["", "parry", "light"] and Input.is_action_just_pressed("heavy") and main.try_finish(): return
+	if not locked and Input.is_action_just_pressed("light"): wish = 0.16
 	if not locked and not m.plunge and m.dash <= 0 and not m.climb:
-		if Input.is_action_just_pressed("light"):
+		if wish > 0.0:
+			wish = 0.0
 			if act == "": combo = 0; begin("light", 0.36 * (0.74 if m.elara else 1.0)); main.swing()
 			elif act == "light" and age > 0.08: queued = true
+			elif act != "": wish = 0.1
 		elif Input.is_action_just_pressed("heavy") and free and m.grounded: begin("heavy", 0.62); Game.sfx("heavy")
 		elif Input.is_action_just_pressed("parry") and free and m.grounded and not m.elara: begin("parry", 0.42); parry_time = 0.26
 		elif Input.is_action_just_pressed("bolt") and free and m.elara and Game.mana >= 24:
@@ -100,6 +108,8 @@ func tick(dt: float, r: Room) -> void:
 		match e:
 			"jump", "jump2": Game.sfx("jump"); main.dust(m.pos, 4 if e == "jump" else 9)
 			"land": land_time = 0.1; Game.sfx("land"); main.dust(m.pos, 5)
+			"roll": act = ""; safe_time = maxf(safe_time, 0.3); Game.sfx("dash", 0.75); main.dust(m.pos, 8)
+			"kick": Game.sfx("jump", 1.1); main.dust(m.pos + Vector2(-m.face * 8, -14), 7)
 			"dash": act = ""; safe_time = maxf(safe_time, 0.24); Game.sfx("dash"); main.dust(m.pos, 6)
 			"swap": act = ""; swap_time = 0.26; skin(); main.exchanged()
 			"plunge": begin("plunge", 9.0)
@@ -145,9 +155,11 @@ func pose() -> int:
 			if age < 1.45: return 11
 			return 40
 		"plunge": return 34 if not m.elara else 47
-	if m.dash > 0: return EVADE[clampi(int((1.0 - m.dash / Motor.DASH_TIME) * 6), 0, 5)] if m.elara else 32
+	if m.dash > 0: return EVADE[clampi(int((1.0 - m.dash / Motor.DASH_TIME) * 6), 0, 5)] if m.elara else 28
 	if m.reel: return 50
 	if m.climb: return [6, 30][int(m.pos.y / 13.0) % 2]
+	if m.wall != 0 and not m.grounded: return 6
+	if m.gliding: return 31 if int(still_air * 5) % 2 else 47
 	if swap_time > 0 and m.grounded: return 12
 	if not m.grounded:
 		var v := m.vel.y
@@ -180,14 +192,19 @@ func show_frame(dt: float) -> void:
 		elif m.ax == 0 and absf(m.vel.x) > 60: skid = 0.13; if randf() < 0.3: main.dust(m.pos + Vector2(m.face * 8, 0), 1)
 	else: skid = 0; turn = 0
 	run_phase = run_phase + absf(m.vel.x) * dt / (13.0 if m.elara else 11.5) if m.grounded and absf(m.vel.x) > 20 else 0.0
-	spr.frame = pose(); spr.flip_h = m.face < 0; spr.offset.x = 8.0 * m.face
+	spr.frame = pose(); spr.flip_h = m.face < 0; spr.offset = Vector2(8.0 * m.face, -38); spr.rotation = 0.0; spr.position = Vector2.ZERO
+	if rolling():   # over his shoulder and up again
+		spr.position = Vector2(0, -19); spr.offset = Vector2(4.0 * m.face, -21); spr.rotation = snappedf((1.0 - m.dash / Motor.ROLL_TIME) * TAU, PI / 4) * m.face
+	still_air = still_air + dt if m.gliding else 0.0
+	if m.gliding and randf() < 0.35: main.bits.append({p = m.pos + Vector2(randf_range(-20, 20), randf_range(-30, 0)), v = Vector2(randf_range(-10, 10), -60), t = 0.35, g = 0.0, c = Color(0.5, 1.3, 1.7, 0.8), s = 1})
+	if m.wall != 0 and m.vel.y > 20 and randf() < 0.3: main.dust(m.pos + Vector2(m.wall * 9, -20), 1)
 	mat.set_shader_parameter("rim_dir", Vector2(-1.0 if m.face > 0 else 1.0, -1))
 	mat.set_shader_parameter("flash", clampf(1.0 - age * 9, 0, 1) if act == "hurt" else clampf(swap_time * 3, 0, 0.7))
 	mat.set_shader_parameter("flash_color", Color(1, 0.9, 0.8) if act == "hurt" else (Color(0.5, 0.9, 1) if m.elara else Color(1, 0.8, 0.4)))
 	if safe_time <= 0: blink = false
 	spr.visible = dead or act == "hurt" or not blink or m.dash > 0 or fmod(safe_time, 0.12) < 0.07
 	ghost_clock -= dt
-	if (m.dash > 0 or m.plunge) and ghost_clock <= 0:
+	if ((m.dash > 0 and m.elara) or m.plunge) and ghost_clock <= 0:
 		ghost_clock = 0.035; ghosts.append([m.pos, spr.frame, m.face, 0.22])
 	for g in ghosts: g[3] -= dt
 	ghosts = ghosts.filter(func(g): return g[3] > 0)

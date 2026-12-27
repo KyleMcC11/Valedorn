@@ -123,14 +123,18 @@ func _moves() -> Array:
 	if Game.has("ring"):
 		l.append([0, false, 0, -1, -1, -1, false])
 		for d in [-1, 1]: l.append([d, false, -1, -1, 2, -1, false])
+	if Game.has("grip"):
+		for d in [-1, 1]: l.append([d, true, -1, 26, -1, -1, false, [], true])
 	if Game.has("plunge"): l.append([0, true, -1, -1, -1, 18, false])
 	return l
 
 func _play(m0: Motor, r0: Room, mv: Array, got: Dictionary) -> Array:
 	var m := m0.copy(); var r := r0; var out := []
-	for f in 170:
-		m.ax = mv[0]; m.jump_press = (f == 0 and (mv[1] or mv[6])) or f == mv[3]; m.jump_hold = true
+	var climbs := mv.size() > 8; var way: int = mv[0]
+	for f in (420 if climbs else 170):
+		m.ax = way; m.jump_press = (f == 0 and (mv[1] or mv[6])) or f == mv[3]; m.jump_hold = true
 		m.down = mv[6] and f == 0; m.swap_press = f == mv[2]; m.dash_press = f == mv[4]; m.plunge_press = f == mv[5]; m.thread_press = mv.size() > 7 and f in mv[7]
+		if climbs and m.wall != 0 and m.vel.y > -20: m.jump_press = true; way = -m.wall   # from wall to wall
 		m.step(DT, r)
 		if "spike" in m.events: return out
 		var n: Room = Game.cross(m, r)

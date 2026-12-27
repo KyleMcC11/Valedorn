@@ -38,9 +38,17 @@ Hit sparks, parry flash and landing dust come from pixelfx (MIT, see `art/PIXELF
 Few flat tones, no grain: far things pale, the walk lit at its edges, the ground black. `sh tools/build_all.sh <v0.9.1 folder>` rebuilds every picture.
 Colours for each place are in `tools/make_far.py`, `tools/make_ground.py` and `AIR` in `scripts/view.gd`.
 
+## Painted rooms
+Old Steps is the first room painted whole instead of built from repeated stone. `tools/paint_old_steps.py` paints its pictures (`art/room_old_steps_back`, `_front`, `_near`), and `scripts/painted.gd` lists what moves in it: light, dust, crows, ropes, cloth, drips. The tiles in `rooms.txt` still decide where you can stand.
+
+`scripts/story.gd` holds the words of the prologue, the tales after each boss and the people you can talk to, from `STORY.md`.
+
+`data/draft_fields.txt` holds unfinished rooms for the Starving Kingdom. The game does not load them.
+
 ## Tests
     godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half
     godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
+    godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
 
 Font: Crimson Text, SIL Open Font License (see fonts/OFL.txt).

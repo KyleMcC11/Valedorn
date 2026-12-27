@@ -21,7 +21,7 @@ var blood: Array = []
 var victim: Foe
 var cut := 0
 const FX := preload("res://art/fx.json")
-const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), general = Color("d9481e")}
+const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), famine = Color("c98a2a"), general = Color("d9481e")}
 var clock := 0.0
 var hold := 0.0             # hit-stop
 var shake := 0.0
@@ -40,6 +40,10 @@ var darkness := 1.0
 var hurt_glow := 0.0
 var has_save := false
 var songs := {}
+var tale: Array = []        # the story pictures being shown
+var leaf := 0
+var speech: Array = []      # [who, line] pairs being spoken
+var awaiting := ""          # a tale to tell once a fallen Horseman is still
 
 func _ready() -> void:
 	hero = Hero.new(); hero.main = self; add_child(hero)
@@ -54,14 +58,14 @@ func _ready() -> void:
 	has_save = Game.read_save()
 	if not has_save: Game.fresh()
 	respawn(); mode = "title"
-	for n in ["chapel", "depths", "citadel", "battle"]:
+	for n in ["chapel", "depths", "citadel", "battle", "fields"]:
 		var p := AudioStreamPlayer.new(); var w: AudioStreamOggVorbis = load("res://sound/music_%s.ogg" % n).duplicate(); w.loop = true
 		p.stream = w; p.volume_db = -60; add_child(p); songs[n] = p
 
 ## Each part of the kingdom has its own piece; a boss has the last. They fade across one another.
 func _music(dt: float) -> void:
 	if DisplayServer.get_name() == "headless": return
-	var want := "battle" if room.sealed else ("citadel" if room.theme == "iron" else ("depths" if room.theme in ["sanctuary", "roots"] else "chapel"))
+	var want := "battle" if room.sealed else ("citadel" if room.theme == "iron" else ("fields" if room.theme == "wheat" else "depths" if room.theme in ["sanctuary", "roots"] else "chapel"))
 	if mode in ["dead", "end"]: want = ""
 	for n in songs:
 		var p: AudioStreamPlayer = songs[n]; var to := (-9.0 if mode in ["play", "finish", "rest"] else -15.0) if n == want else -60.0
@@ -86,12 +90,15 @@ func last_breath() -> void:
 	if Game.hp > 0 or Game.spared or not Game.vow("breath"): return
 	Game.hp = 1; Game.spared = true; say("One breath is given back."); Game.sfx("relic", 0.8); burst(hero.m.pos + Vector2(0, -26), Color(1.0, 1.7, 2.2), 30)
 
+func tell(id: String) -> void: tale = Story.TALES[id]; leaf = 0; set_mode("tale")
+func speak(lines: Array) -> void: speech = lines; leaf = 0; set_mode("talk")
+
 func set_mode(m: String) -> void: mode = m; mode_time = 0.0; choice = 0
 func say(s: String) -> void: toast = s; toast_time = 5.0
 
 func respawn() -> void:
 	Game.hp = Game.max_hp; Game.flasks = Game.max_flasks; Game.mana = 100; Game.spared = false
-	hero.dead = false; hero.act = ""; hero.m = Motor.new(); hero.m.elara = bool(Game.home.elara) and Game.has("ring")
+	awaiting = ""; hero.dead = false; hero.act = ""; hero.m = Motor.new(); hero.m.elara = bool(Game.home.elara) and Game.has("ring")
 	hero.m.pos = Vector2(Game.home.x, Game.home.y); hero.safe_time = 0; hero.last_safe = hero.m.pos; hero.skin()
 	enter(Game.find(Game.home.room)); darkness = 1.0
 
@@ -109,6 +116,8 @@ func enter(r: Room) -> void:
 				"doctor": f = Doctor.new()
 				"general": f = General.new()
 				"guard": f = Guard.new()
+				"reaper": f = Reaper.new()
+				"famine": f = Famine.new()
 				_: f = Foe.new()
 			view.add_child(f); f.setup(th.kind, Vector2(th.x, th.y), self); foes.append(f)
 	banner_time = 2.6
@@ -145,7 +154,10 @@ func _physics_process(dt: float) -> void:
 				if Game.has("ring"):   # one falls silent and the other gets up
 					hero.m.elara = other; hero.skin(); view.set_realm(other, Vector2.ZERO, true); say("One breath returns. The other falls silent.")
 		"finish": _finishing(dt)
-		"rest": if mode_time > 0.9: set_mode("play")
+		"rest":
+			if mode_time > 0.9:
+				set_mode("play")
+				if Game.has("ring") and Story.SHRINES.has(room.name) and not Game.flags.has("said:" + room.name): Game.flags["said:" + room.name] = true; speak(Story.SHRINES[room.name])
 		_: _menus()
 	_music(dt); hero.show_frame(dt); _place_cam(); over.queue_redraw(); hud.queue_redraw()
 
@@ -154,7 +166,15 @@ func _menus() -> void:
 	match mode:
 		"title":
 			if has_save and (Input.is_action_just_pressed("up") or Input.is_action_just_pressed("down")): choice = 1 - choice
-			if go and mode_time > 0.3: start(not has_save or choice == 1)
+			if go and mode_time > 0.3:
+				var anew := not has_save or choice == 1
+				start(anew)
+				if anew: tell("prologue")
+		"tale", "talk":
+			var all: Array = tale if mode == "tale" else speech; var kept := mode
+			if Input.is_action_just_pressed("pause"): leaf = all.size(); mode_time = 1.0
+			elif go and mode_time > (0.5 if mode == "tale" else 0.15): leaf += 1; mode_time = 0.0
+			if leaf >= all.size(): leaf = 0; set_mode("play"); darkness = 1.0 if kept == "tale" else 0.0; banner_time = 3.0 if kept == "tale" else 0.0
 		"vows":
 			if Input.is_action_just_pressed("left"): choice = choice / 4 * 4 + (choice + 3) % 4
 			if Input.is_action_just_pressed("right"): choice = choice / 4 * 4 + (choice + 1) % 4
@@ -196,9 +216,10 @@ func _play(dt: float) -> void:
 	for f in foes: if is_instance_valid(f) and f.state == "dying": fallen.append(f)
 	foes = foes.filter(func(f): return is_instance_valid(f) and f.state != "dying")
 	_vents(dt)
+	if awaiting != "" and fallen.is_empty(): var a := awaiting; awaiting = ""; tell(a); return
 	var boss: Foe = null
 	for f in foes: if f.boss: boss = f
-	if boss and hero.m.pos.x > 90 and not room.sealed: room.sealed = true; say(Foe.INFO[boss.kind].name + " bars the way."); Game.sfx("break", 0.8)
+	if boss and hero.m.pos.x > 90 and not room.sealed: room.sealed = true; say(Story.GREET[boss.kind]); Game.sfx("break", 0.8)
 	_bolts(dt); _nearby()
 	look = lerpf(look, hero.m.face * 34.0, 1.0 - exp(-2.2 * dt))
 	cam_pos = cam_pos.lerp(_cam_goal(), 1.0 - exp(-9.0 * dt))
@@ -218,7 +239,7 @@ func taken(th: Dictionary) -> bool:
 func _nearby() -> void:
 	near = {}
 	for th in room.things:
-		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "hint"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
+		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
 	if Game.flags.has("boss:doctor") and room.name == "Plague Doctor" and not Game.has("breath") and absf(hero.m.pos.x - 320) < 30: near = {kind = "relic", note = "breath", x = 320, y = 260}
 	if near.is_empty() or near.kind == "hint" or not Input.is_action_just_pressed("use") or not hero.m.grounded: return
 	match near.kind:
@@ -234,6 +255,7 @@ func _nearby() -> void:
 			words = near.note; Game.flags["memory:" + room.name] = true; Game.sfx("shrine", 1.3); set_mode("read")
 		"lever": Game.flags[near.note] = true; say("Far off, a gate grinds open."); Game.sfx("break", 0.7); shake = 5
 		"door": set_mode("end")
+		"talk": hero.m.face = 1 if near.x > hero.m.pos.x else -1; var w: Array = Story.TALKS[near.note]; speak(w[1].map(func(l): return [w[0], l]))
 
 # ---- blows
 
@@ -257,7 +279,8 @@ func felled(f: Foe) -> void:
 	impact(8, 6); spray(f.pos + Vector2(0, -34), signf(f.pos.x - hero.m.pos.x), 34, f.kind)
 	if f.boss:
 		f.quiet()
-		Game.flags["boss:" + f.kind] = true; room.sealed = false; bolts.clear(); view.rebuild(); say(Foe.INFO[f.kind].last); Game.flasks = Game.max_flasks; Game.sfx("relic", 0.7); shake = 12
+		Game.flags["boss:" + f.kind] = true; room.sealed = false; bolts.clear(); view.rebuild(); say(Foe.INFO[f.kind].last); awaiting = f.kind; if f.kind == "famine": Game.max_hp += 1; Game.hp = Game.max_hp
+		Game.flasks = Game.max_flasks; Game.sfx("relic", 0.7); shake = 12
 
 func shoot(p: Vector2, v: Vector2, ours: bool, heavy := false, hot := false) -> void: bolts.append({p = p, v = v, ours = ours, back = false, g = 420.0 if heavy else 0.0, t = 3.0, hot = hot})
 
@@ -265,7 +288,7 @@ func _bolts(dt: float) -> void:
 	for b in bolts:
 		b.v.y += b.g * dt; b.p += b.v * dt; b.t -= dt
 		if randf() < 0.6: bits.append({p = b.p, v = Vector2(randf_range(-14, 14), randf_range(-14, 14)), t = 0.3, g = 0.0, c = _bolt_color(b), s = 1})
-		if room.solid(floori(b.p.x / 20), floori(b.p.y / 20)) and b.p.y > 40: b.t = 0; burst(b.p, _bolt_color(b), 8)
+		if room.deep(b.p) and b.p.y > 40: b.t = 0; burst(b.p, _bolt_color(b), 8)
 		elif b.ours:
 			for f in foes:
 				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(5 if Game.vow("cold") else 3, b.p.x - b.v.x, false); b.t = 0; if b.back and f.floats and f.state != "dying": f.go("kneel", 2.6)
@@ -313,6 +336,7 @@ func spiked() -> void:
 	Game.hp -= 1; Game.sfx("hurt"); impact(6, 7); hurt_glow = 1; hero.safe_time = 1.2; hero.blink = true; hero.act = ""
 	hero.m.pos = hero.last_safe; hero.m.vel = Vector2.ZERO; hero.m.plunge = false; hero.m.dash = 0; darkness = 0.8
 func exchanged() -> void:
+	Game.swaps += 1; if Story.WHISPERS.has(Game.swaps): say(Story.WHISPERS[Game.swaps])
 	view.set_realm(hero.m.elara, hero.m.pos - Vector2(0, 24)); Game.sfx("swap", 1.0 if hero.m.elara else 0.8)
 	burst(hero.m.pos + Vector2(0, -26), Color(0.5, 1.5, 2.0) if hero.m.elara else Color(2, 1.2, 0.5), 20)
 func burst(p: Vector2, c: Color, n: int) -> void:
@@ -334,8 +358,8 @@ func _drops(dt: float) -> void:
 	for b in blood:
 		b.v.y += 640 * dt; var to: Vector2 = b.p + b.v * dt; b.t -= dt
 		var cx := floori(to.x / 20); var cy := floori(to.y / 20)
-		if room.solid(cx, cy) or room.ledge(cx, cy, hero.m.elara):
-			if b.v.y > 0 and floori(b.p.y / 20) < cy: view.stain(Vector2(to.x, cy * 20), b.c, b.s)
+		if room.deep(to) or room.ledge(cx, cy, hero.m.elara):
+			if b.v.y > 0 and floori(b.p.y / 20) < cy and not room.slope(cx, cy): view.stain(Vector2(to.x, cy * 20), b.c, b.s)
 			b.t = 0
 		b.p = to
 	blood = blood.filter(func(b): return b.t > 0)

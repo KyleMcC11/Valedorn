@@ -1,6 +1,7 @@
 # Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air
+#   ab slope rising to the right     yz slope falling to the right
 # Header:  @ name | map column,row | width,height in screens | stone theme | backdrop | fog
 # Then things to place:  + kind column ground-row extra
 @ First Vow | 2,3 | 2,1 | chapel | nave | 0.3
@@ -33,8 +34,9 @@
 + urn 37 15 We carved our names beneath the chapel steps.
 + window 32 6
 + grave 8 15
++ talk 10 15 digger
 
-@ Old Steps | 1,3 | 1,3 | chapel | belltower | 0.45
+@ Old Steps | 1,3 | 1,3 | chapel | oldsteps | 0.45
 ##############.....#############
 ##############.....#############
 #######........................#
@@ -353,6 +355,7 @@
 + shrine 56 13
 + candles 53 13
 + candles 59 13
++ talk 61 13 nun
 + lantern 10 2
 + lantern 33 2
 + lantern 50 2
@@ -535,6 +538,7 @@
 + beacon 13 11
 + shrine 24 13
 + brazier 28 13
++ talk 27 13 soldier
 + brazier 3 13
 + urn 19 13 One fire on the wall, so the dead could find the road home.
 

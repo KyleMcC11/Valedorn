@@ -12,7 +12,7 @@ func wait(n: int) -> void:
 func tap(a: String, n := 2) -> void:
 	Input.action_press(a); await wait(n); Input.action_release(a); await wait(1)
 func put(room: String, p: Vector2, elara := false) -> void:
-	main.set_mode("play"); main.hero.m = Motor.new(); main.hero.m.pos = p; main.hero.m.elara = elara; main.hero.act = ""; main.hero.dead = false; main.hero.safe_time = 0
+	main.awaiting = ""; main.set_mode("play"); main.hero.m = Motor.new(); main.hero.m.pos = p; main.hero.m.elara = elara; main.hero.act = ""; main.hero.dead = false; main.hero.safe_time = 0
 	main.hero.skin(); main.enter(Game.find(room)); Game.hp = Game.max_hp; await wait(3)
 
 func _ready() -> void:
@@ -21,6 +21,7 @@ func _ready() -> void:
 	seed(5); main = load("res://main.tscn").instantiate(); add_child(main); await wait(25)
 	print("Starting")
 	check(main.mode == "title", "opens on the title"); await tap("jump"); await wait(5)
+	check(main.mode == "tale", "a new game tells the prologue"); await wait(40); await tap("jump"); await wait(4); check(main.leaf == 1, "which turns page by page"); await tap("pause"); await wait(4)
 	check(main.mode == "play" and main.room.name == "First Vow", "a new game begins in First Vow")
 	var x: float = main.hero.m.pos.x; Input.action_press("right"); await wait(30); Input.action_release("right"); await wait(20)
 	check(main.hero.m.pos.x > x + 50, "walks right")
