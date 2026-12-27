@@ -39,6 +39,7 @@ var toast_time := 0.0
 var darkness := 1.0
 var hurt_glow := 0.0
 var has_save := false
+var songs := {}
 
 func _ready() -> void:
 	hero = Hero.new(); hero.main = self; add_child(hero)
@@ -53,20 +54,43 @@ func _ready() -> void:
 	has_save = Game.read_save()
 	if not has_save: Game.fresh()
 	respawn(); mode = "title"
-	if DisplayServer.get_name() != "headless":
-		var p := AudioStreamPlayer.new(); var w: AudioStreamWAV = load("res://sound/drone.wav").duplicate()
-		w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate); p.stream = w; p.volume_db = -14; add_child(p); p.play()
+	for n in ["chapel", "depths", "citadel", "battle"]:
+		var p := AudioStreamPlayer.new(); var w: AudioStreamOggVorbis = load("res://sound/music_%s.ogg" % n).duplicate(); w.loop = true
+		p.stream = w; p.volume_db = -60; add_child(p); songs[n] = p
+
+## Each part of the kingdom has its own piece; a boss has the last. They fade across one another.
+func _music(dt: float) -> void:
+	if DisplayServer.get_name() == "headless": return
+	var want := "battle" if room.sealed else ("citadel" if room.theme == "iron" else ("depths" if room.theme in ["sanctuary", "roots"] else "chapel"))
+	if mode in ["dead", "end"]: want = ""
+	for n in songs:
+		var p: AudioStreamPlayer = songs[n]; var to := (-9.0 if mode in ["play", "finish", "rest"] else -15.0) if n == want else -60.0
+		if to > -60 and not p.playing: p.volume_db = -36; p.play()
+		p.volume_db = move_toward(p.volume_db, to, dt * 22.0)
+		if p.playing and p.volume_db <= -59: p.stop()
 
 func start(new_game: bool) -> void:
 	if new_game: Game.fresh()
 	respawn(); set_mode("play"); banner_time = 3.0
 	if new_game: say("A / D  move     Space  jump     J  strike     L  parry")
 
+## Every shot in the air near her burns away, and everything close is struck.
+func starfall(p: Vector2) -> void:
+	var c := p + Vector2(0, -26); Game.sfx("bolt", 0.6); Game.sfx("shrine", 1.6); shake = maxf(shake, 7)
+	effects.append({n = "ring", p = c, way = 1.0, t = 0.0, wide = 130.0}); effects.append({n = "ring", p = c, way = 1.0, t = -0.08, wide = 96.0})
+	burst(c, Color(0.6, 1.7, 2.3), 40)
+	for b in bolts: if not b.ours and b.p.distance_to(c) < 140: b.t = 0; burst(b.p, _bolt_color(b), 6)
+	strike(Rect2(p.x - 125, p.y - 100, 250, 110), 7, hero.struck, true)
+
+func last_breath() -> void:
+	if Game.hp > 0 or Game.spared or not Game.vow("breath"): return
+	Game.hp = 1; Game.spared = true; say("One breath is given back."); Game.sfx("relic", 0.8); burst(hero.m.pos + Vector2(0, -26), Color(1.0, 1.7, 2.2), 30)
+
 func set_mode(m: String) -> void: mode = m; mode_time = 0.0; choice = 0
 func say(s: String) -> void: toast = s; toast_time = 5.0
 
 func respawn() -> void:
-	Game.hp = Game.max_hp; Game.flasks = Game.max_flasks; Game.mana = 100
+	Game.hp = Game.max_hp; Game.flasks = Game.max_flasks; Game.mana = 100; Game.spared = false
 	hero.dead = false; hero.act = ""; hero.m = Motor.new(); hero.m.elara = bool(Game.home.elara) and Game.has("ring")
 	hero.m.pos = Vector2(Game.home.x, Game.home.y); hero.safe_time = 0; hero.last_safe = hero.m.pos; hero.skin()
 	enter(Game.find(Game.home.room)); darkness = 1.0
@@ -116,11 +140,14 @@ func _physics_process(dt: float) -> void:
 		"play": _play(dt)
 		"dead":
 			hero.age += dt
-			if mode_time > 2.2: respawn(); set_mode("play")
+			if mode_time > 2.2:
+				var other := not hero.m.elara; respawn(); set_mode("play")
+				if Game.has("ring"):   # one falls silent and the other gets up
+					hero.m.elara = other; hero.skin(); view.set_realm(other, Vector2.ZERO, true); say("One breath returns. The other falls silent.")
 		"finish": _finishing(dt)
 		"rest": if mode_time > 0.9: set_mode("play")
 		_: _menus()
-	hero.show_frame(dt); _place_cam(); over.queue_redraw(); hud.queue_redraw()
+	_music(dt); hero.show_frame(dt); _place_cam(); over.queue_redraw(); hud.queue_redraw()
 
 func _menus() -> void:
 	var go := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("use") or Input.is_action_just_pressed("light")
@@ -128,6 +155,12 @@ func _menus() -> void:
 		"title":
 			if has_save and (Input.is_action_just_pressed("up") or Input.is_action_just_pressed("down")): choice = 1 - choice
 			if go and mode_time > 0.3: start(not has_save or choice == 1)
+		"vows":
+			if Input.is_action_just_pressed("left"): choice = choice / 4 * 4 + (choice + 3) % 4
+			if Input.is_action_just_pressed("right"): choice = choice / 4 * 4 + (choice + 1) % 4
+			if Input.is_action_just_pressed("up") or Input.is_action_just_pressed("down"): choice = (choice + 4) % 8
+			if go: Game.sfx("shrine", 1.3) if Game.swear(choice) else Game.sfx("land")
+			if Input.is_action_just_pressed("vows") or Input.is_action_just_pressed("pause"): set_mode("play")
 		"map": if Input.is_action_just_pressed("map") or Input.is_action_just_pressed("pause"): set_mode("play")
 		"pause":
 			var n := Game.EFFECTS.size() + 1
@@ -147,6 +180,7 @@ func toggle(i: int) -> void:
 func _play(dt: float) -> void:
 	if hold > 0: hold -= dt; return
 	if Input.is_action_just_pressed("map"): set_mode("map"); return
+	if Input.is_action_just_pressed("vows"): set_mode("vows"); return
 	if Input.is_action_just_pressed("pause"): set_mode("pause"); return
 	hero.tick(dt, room)
 	var n: Room = Game.cross(hero.m, room)
@@ -190,12 +224,14 @@ func _nearby() -> void:
 	match near.kind:
 		"shrine":
 			Game.home = {room = room.name, x = near.x, y = near.y, elara = hero.m.elara}
-			Game.hp = Game.max_hp; Game.flasks = Game.max_flasks; Game.mana = 100; Game.write_save(); has_save = true
+			Game.hp = Game.max_hp; Game.flasks = Game.max_flasks; Game.mana = 100; Game.spared = false; Game.write_save(); has_save = true
 			var at := hero.m.pos; enter(room); hero.m.pos = at; hero.begin("rest", 0.9); set_mode("rest"); say("The vow is kept. Progress saved."); Game.sfx("shrine")
 			burst(Vector2(near.x, near.y - 50), Color(1.8, 1.2, 0.5), 26)
 		"relic": Game.abilities[near.note] = true; relic = near.note; Game.sfx("relic"); burst(Vector2(near.x, near.y - 46), Color(1.9, 1.4, 0.6), 34); set_mode("relic")
 		"vessel": Game.flags["vessel:" + room.name] = true; Game.max_hp += 1; Game.hp = Game.max_hp; say("A sealed vessel. Your life grows."); Game.sfx("relic"); burst(Vector2(near.x, near.y - 20), Color(1.9, 0.5, 0.5), 24)
-		"urn": words = near.note; Game.flags["memory:" + room.name] = true; Game.sfx("shrine", 1.3); set_mode("read")
+		"urn":
+			if not Game.flags.has("memory:" + room.name): say("A memory kept. One point for the Two Vows   ( T )")
+			words = near.note; Game.flags["memory:" + room.name] = true; Game.sfx("shrine", 1.3); set_mode("read")
 		"lever": Game.flags[near.note] = true; say("Far off, a gate grinds open."); Game.sfx("break", 0.7); shake = 5
 		"door": set_mode("end")
 
@@ -213,7 +249,8 @@ func strike(area: Rect2, damage: int, struck: Dictionary, strong: bool) -> void:
 			if hero.act == "plunge": hero.m.vel.y = -260; hero.m.plunge = false; hero.act = ""
 
 func parried(f: Foe) -> void:
-	f.go("kneel", 1.5 if f.boss and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; Game.mana = minf(100, Game.mana + 25)
+	f.go("kneel", 1.5 if f.boss and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; Game.mana = minf(100, Game.mana + (45 if Game.vow("kindling") else 15))
+	if Game.vow("mercy"): Game.hp = mini(Game.max_hp, Game.hp + 1)
 	burst(hero.m.pos + Vector2(hero.m.face * 24, -36), Color(2.4, 2.0, 1.2), 22)
 
 func felled(f: Foe) -> void:
@@ -231,7 +268,7 @@ func _bolts(dt: float) -> void:
 		if room.solid(floori(b.p.x / 20), floori(b.p.y / 20)) and b.p.y > 40: b.t = 0; burst(b.p, _bolt_color(b), 8)
 		elif b.ours:
 			for f in foes:
-				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(3, b.p.x - b.v.x, false); b.t = 0; if b.back and f.floats and f.state != "dying": f.go("kneel", 2.6)
+				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(5 if Game.vow("cold") else 3, b.p.x - b.v.x, false); b.t = 0; if b.back and f.floats and f.state != "dying": f.go("kneel", 2.6)
 				if b.t <= 0: Game.sfx("hit", 1.3); impact(2, 2)
 		elif _swinging() and b.v.x * hero.m.face < 0 and hero.reach().grow(5).has_point(b.p):
 			burst(b.p, _bolt_color(b), 10); Game.sfx("parry", 1.3)
@@ -264,12 +301,12 @@ func _bolt_color(b: Dictionary) -> Color: return Color(0.5, 1.6, 2.2) if (b.ours
 func quake(p: Vector2, way: int) -> void:
 	shake = maxf(shake, 6); Game.sfx("break", 1.2); play_fx("fx_heavy_landing", p + Vector2(way * 34, 0), way)
 	for i in 5: effects.append({n = "crack", p = p + Vector2(way * (34 + i * 20), 0), way = way, t = -i * 0.035})
-	strike(Rect2(p.x + (20 if way > 0 else -140), p.y - 26, 120, 30), 3, {}, true)
+	strike(Rect2(p.x + (20 if way > 0 else -140), p.y - 26, 120, 30), 5 if Game.vow("oath") else 3, {}, true)
 
 ## Elara's heavy blow is a ring of cold fire, on both sides at once.
 func ring(p: Vector2) -> void: Game.sfx("bolt", 0.8); effects.append({n = "ring", p = p + Vector2(0, -26), way = 1.0, t = 0.0}); strike(Rect2(p.x - 68, p.y - 62, 136, 66), 4, hero.struck, true)
 
-func slam(p: Vector2) -> void: play_fx("fx_heavy_landing", p, 1); shake = 6; Game.sfx("break", 1.3); dust(p, 16); strike(Rect2(p.x - 60, p.y - 30, 120, 34), 3, hero.struck, true)
+func slam(p: Vector2) -> void: play_fx("fx_heavy_landing", p, 1); shake = 6; Game.sfx("break", 1.3); dust(p, 16); var w := 125 if Game.vow("after") else 60; strike(Rect2(p.x - w, p.y - 30, w * 2, 34), 3, hero.struck, true); if w > 60: for i in 8: effects.append({n = "crack", p = p + Vector2((i / 2 * 26 + 34) * (1 if i % 2 else -1), 0), way = 1 if i % 2 else -1, t = -(i / 2) * 0.04})
 func broke() -> void: Game.sfx("break"); shake = 9; view.rebuild(); for i in 40: bits.append({p = hero.m.pos + Vector2(randf_range(-40, 40), randf_range(0, 40)), v = Vector2(randf_range(-90, 90), randf_range(-180, 20)), t = randf_range(0.5, 1.1), g = 600.0, c = Color(0.45, 0.4, 0.42), s = randi_range(2, 4)})
 func spiked() -> void:
 	if hero.dead: return
@@ -344,7 +381,8 @@ func _draw_over() -> void:
 			for j in 4: over.draw_rect(Rect2(e.p + Vector2(-8 + j * 4 + e.way * h * 0.2, -h * [0.55, 1.0, 0.8, 0.4][j]), Vector2(4, h * [0.55, 1.0, 0.8, 0.4][j])), [Color("7d1a26"), Color("f4efe0"), Color("e0575a"), Color("a3232f")][j])
 			continue
 		if e.n == "ring":
-			var k: float = e.t / 0.34; var w := lerpf(18, 72, 1.0 - pow(1.0 - k, 3)); var fat := 9.0 * (1.0 - k)
+			if e.t < 0: continue
+			var k: float = e.t / 0.34; var w := lerpf(18, e.get("wide", 72.0), 1.0 - pow(1.0 - k, 3)); var fat := 9.0 * (1.0 - k)
 			for i in 90:
 				var a := i / 90.0 * TAU + k * 2.0; var out := Vector2(cos(a) * w, sin(a) * w * 0.42); var f := fat * (0.55 + 0.45 * sin(a * 5 + k * 9))
 				if f < 0.8: continue

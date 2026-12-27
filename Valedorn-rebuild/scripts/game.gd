@@ -9,6 +9,16 @@ const RELICS := {
 	thread = ["The Red Thread", "I   Throw it to an iron ring and be drawn there"],
 	breath = ["Second Breath", "Space in the air   Jump once more"],
 }
+## The Two Vows, from v0.9.1: Caelen's four, then Elara's. The lower row needs the one above it and costs two.
+const VOWS := [
+	["kindling", "Kindling", "Each parry gives back far more of Elara's fire."],
+	["oath", "Iron Oath", "Caelen's heavy blows cut deeper."],
+	["cold", "Cold Fire", "Elara's bolts strike harder."],
+	["mist", "Long Mist", "Elara can dodge again much sooner."],
+	["mercy", "Mercy", "A parry also closes one wound."],
+	["after", "Aftershock", "The Iron Plunge shakes the ground twice as far."],
+	["starfall", "Starfall", "O, as Elara   Spend 55 fire on a blast that burns shots from the air."],
+	["breath", "Last Breath", "Once between shrines, a killing blow leaves you with one life."]]
 const EFFECTS := ["Stone depth", "Soft shadows", "Corner shade", "Glow", "Mist and light shafts", "Rim light", "Deep scenery", "Blood"]
 
 var rooms: Array[Room] = []
@@ -16,6 +26,8 @@ var by_cell := {}
 var abilities := {}
 var flags := {}          # opened gates, broken floors, collected things, defeated bosses
 var visited := {}
+var vows := {}
+var spared := false       # Last Breath has been spent since the last shrine
 var hp := 6
 var max_hp := 6
 var flasks := 2
@@ -34,7 +46,7 @@ func _ready() -> void:
 			for j in r.span.y: by_cell[r.cell + Vector2i(i, j)] = r
 	var keys := {left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
 		jump = [KEY_SPACE], light = [KEY_J], heavy = [KEY_K], parry = [KEY_L], dash = [KEY_SHIFT], swap = [KEY_Q],
-		use = [KEY_E], flask = [KEY_F], bolt = [KEY_U], thread = [KEY_I], map = [KEY_M, KEY_TAB], pause = [KEY_ESCAPE]}
+		use = [KEY_E], flask = [KEY_F], bolt = [KEY_U], thread = [KEY_I], star = [KEY_O], vows = [KEY_T], map = [KEY_M, KEY_TAB], pause = [KEY_ESCAPE]}
 	var pad := {jump = JOY_BUTTON_A, light = JOY_BUTTON_X, heavy = JOY_BUTTON_Y, dash = JOY_BUTTON_B, parry = JOY_BUTTON_LEFT_SHOULDER,
 		swap = JOY_BUTTON_RIGHT_SHOULDER, map = JOY_BUTTON_BACK, pause = JOY_BUTTON_START, use = JOY_BUTTON_DPAD_UP, flask = JOY_BUTTON_DPAD_DOWN,
 		left = JOY_BUTTON_DPAD_LEFT, right = JOY_BUTTON_DPAD_RIGHT, bolt = JOY_BUTTON_RIGHT_STICK, thread = JOY_BUTTON_LEFT_STICK}
@@ -46,6 +58,25 @@ func _ready() -> void:
 			var b := InputEventJoypadButton.new(); b.button_index = pad[a]; InputMap.action_add_event(a, b)
 	for s in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["down", JOY_AXIS_LEFT_Y, 1.0]]:
 		var m := InputEventJoypadMotion.new(); m.axis = s[1]; m.axis_value = s[2]; InputMap.action_add_event(s[0], m)
+
+func vow(a: String) -> bool: return vows.has(a)
+func vow_cost(i: int) -> int: return 1 if i < 4 else 2
+## One point to begin with, then one for every memory and two for every boss.
+func points() -> int:
+	var n := 1
+	for f in flags: n += 1 if f.begins_with("memory:") else (2 if f.begins_with("boss:") else 0)
+	for i in VOWS.size(): if vows.has(VOWS[i][0]): n -= vow_cost(i)
+	return n
+func vow_open(i: int) -> bool: return i < 4 or vows.has(VOWS[i - 4][0])
+## Learn a vow, or give it back along with the one that rests on it.
+func swear(i: int) -> bool:
+	var id: String = VOWS[i][0]
+	if vows.has(id):
+		vows.erase(id); if i < 4: vows.erase(VOWS[i + 4][0])
+		return true
+	if not vow_open(i) or points() < vow_cost(i): return false
+	vows[id] = true
+	return true
 
 func has(a: String) -> bool: return abilities.has(a)
 func find(n: String) -> Room:
@@ -60,18 +91,18 @@ func sfx(n: String, pitch := 1.0) -> void:
 	sounds[n].pitch_scale = pitch * randf_range(0.96, 1.04); sounds[n].play()
 
 func fresh() -> void:
-	abilities = {}; flags = {}; visited = {}; hp = 6; max_hp = 6; flasks = 2; mana = 100.0
+	abilities = {}; flags = {}; visited = {}; vows = {}; spared = false; hp = 6; max_hp = 6; flasks = 2; mana = 100.0
 	home = {room = "First Vow", x = 430.0, y = 300.0, elara = false}
 
 func write_save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({abilities = abilities, flags = flags, visited = visited, max_hp = max_hp, home = home, fx = fx}))
+	if f: f.store_string(JSON.stringify({abilities = abilities, flags = flags, visited = visited, vows = vows, max_hp = max_hp, home = home, fx = fx}))
 
 func read_save() -> bool:
 	if not FileAccess.file_exists(save_path): return false
 	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if typeof(d) != TYPE_DICTIONARY or not d.has("home") or find(str(d.home.get("room", ""))) == null: return false
-	abilities = d.get("abilities", {}); flags = d.get("flags", {}); visited = d.get("visited", {}); max_hp = int(d.get("max_hp", 6)); home = d.home
+	abilities = d.get("abilities", {}); flags = d.get("flags", {}); visited = d.get("visited", {}); vows = d.get("vows", {}); spared = false; max_hp = int(d.get("max_hp", 6)); home = d.home
 	var saved: Array = d.get("fx", [])
 	if saved.size() == fx.size(): fx = saved
 	hp = max_hp; flasks = max_flasks; mana = 100.0

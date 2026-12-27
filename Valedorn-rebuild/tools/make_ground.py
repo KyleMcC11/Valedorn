@@ -41,8 +41,9 @@ def ground(name,ramp,dark,seed):
     for _ in range(9):
         x,y,w,h=r.integers(0,W2),r.integers(0,H2),r.integers(16,34),r.integers(8,13);t[y%H2,np.arange(x,x+w)%W2]=1;t[np.arange(y,y+h)%H2,x%W2]=1
     save(O+'body_'+name,D[t],None,np.dstack([np.zeros((H2,W2)),np.zeros((H2,W2)),np.ones((H2,W2))]))
-ground('chapel','120d13 2a2028 49373c 6f5650 98796a c4a288 e6cda8','0d0a10 17121a',3)
-ground('sanctuary','0e0e11 24221f 443d31 6b5e45 948260 bfa97c e0cf9f','0c0c0f 16161a',14)
-ground('roots','0d0f0c 20241a 3b3f29 5c5b3a 81794e a99b67 cbbf8c','0a0c0a 141811',27)
-ground('cathedral','0e1017 222737 3e465b 616b80 8a95a3 b5bfc4 dde2dc','0b0c13 151824',41)
-ground('iron','0e0a0c 261a1d 43292a 66403a 8d5f4c b98a66 e0bd8c','0c090b 181013',52)
+if __name__=='__main__':
+  ground('chapel','120d13 2a2028 49373c 6f5650 98796a c4a288 e6cda8','0d0a10 17121a',3)
+  ground('sanctuary','0e0e11 24221f 443d31 6b5e45 948260 bfa97c e0cf9f','0c0c0f 16161a',14)
+  ground('roots','0d0f0c 20241a 3b3f29 5c5b3a 81794e a99b67 cbbf8c','0a0c0a 141811',27)
+  ground('cathedral','0e1017 222737 3e465b 616b80 8a95a3 b5bfc4 dde2dc','0b0c13 151824',41)
+  ground('iron','0e0a0c 261a1d 43292a 66403a 8d5f4c b98a66 e0bd8c','0c090b 181013',52)

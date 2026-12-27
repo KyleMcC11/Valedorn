@@ -1,10 +1,16 @@
 # Valedorn: Until One Remains
-Rebuild 2, for Godot 4.8. Import `project.godot`, let the art import, press F5.
+Rebuild 3, for Godot 4.8. Import `project.godot`, let the art import, press F5.
 
 ## Controls
 A D move, Space jump (hold for height), S + Space drop through a ledge, J strike, K heavy strike,
-L parry (Caelen), Shift dodge (Elara), U cold fire (Elara), Q exchange, I Red Thread, E use, F flask, M map, Esc lighting and controls.
+L parry (Caelen), Shift dodge (Elara), U cold fire (Elara), Q exchange, I Red Thread, E use, F flask, W S climb ladders,
+T the Two Vows, O Starfall (Elara, once sworn), M map, Esc lighting and controls.
 A gamepad is mapped but has not been tried on real hardware.
+
+## The Two Vows
+Eight skills, four for each lover. You start with one point; every memory gives one and every boss two. The upper row costs one, the lower row two.
+They can be taken back at any time. Pray at a shrine to keep them. The list is `VOWS` in `scripts/game.gd`.
+When one of them dies, the other wakes at the last shrine (once the Second Ring is found).
 
 ## Where things are
 - `data/rooms.txt` the whole map, drawn in letters. Edit it and press F5.
@@ -15,6 +21,7 @@ A gamepad is mapped but has not been tried on real hardware.
 - `scripts/depth.gd` the scenery planes for each backdrop: picture, speed, haze, brightness. `tools/make_layers.py` carves the pictures.
 - `scripts/main.gd` rooms, camera, shrines. `hud.gd` screens. `game.gd` abilities and the save.
 - `tools/` the Python scripts that made the pixel art, props and sounds from the v0.9.1 paintings.
+- `tools/make_vistas.py` the arcade, aqueduct, ruins, crypt hall, stone shelves, ladders, coffins. `tools/make_music.py` the four pieces of music.
 
 `tools/make_rooms.py` writes `rooms.txt` from scratch, so use one or the other. `tools/make_citadel.py` and `rig_citadel.py` draw the Crimson Citadel.
 
@@ -33,6 +40,7 @@ Colours for each place are in `tools/make_far.py`, `tools/make_ground.py` and `A
 
 ## Tests
     godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half
+    godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
 
 Font: Crimson Text, SIL Open Font License (see fonts/OFL.txt).

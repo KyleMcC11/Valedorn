@@ -3,22 +3,22 @@ extends Node2D
 ## The planes of scenery behind and in front of a room. Each slides at its own speed.
 ## Speed 0 would be glued to the screen edge of the world's far end; 1 moves with the stone; above 1 is nearer than the player.
 
-# picture, speed, haze, brightness, lit by candles, start offset
+# picture, speed, haze, brightness, lit by candles, start offset, how far its foot sinks into the mist (optional)
 const SETS := {
 	nave = [["lay_nave_mid", 0.66, 0.12, 0.8, true, 60], ["rail_chapel", 0.86, 0.1, 0.8, true, 30], ["fore_stone", 1.35, 0, 1, false, 250]],
-	bridge = [["lay_ruin_mid", 0.6, 0.3, 0.95, true, 130], ["fore_wild", 1.4, 0, 1, false, 0]],
+	bridge = [["van_aqueduct", 0.3, 0.34, 1.04, false, 60, 1.0], ["van_arcade", 0.72, 0.04, 0.86, true, 100], ["rail_chapel", 0.86, 0.1, 0.8, true, 30], ["fore_rags", 1.35, 0, 1, false, 300]],
 	reliquary = [["rail_sanctuary", 0.86, 0.1, 0.7, true, 0], ["fore_iron", 1.35, 0, 1, false, 0]],
-	belltower = [["lay_cathedral_far", 0.4, 0.66, 1.0, false, 40], ["lay_cathedral_mid", 0.68, 0.18, 0.85, true, 190], ["fore_stone", 1.35, 0, 1, false, 400]],
-	crypt = [["lay_sanctuary_mid", 0.7, 0.14, 0.62, true, 60], ["fore_iron", 1.35, 0, 1, false, 80]],
+	belltower = [["van_aqueduct_ash", 0.26, 0.5, 1.02, false, 700, 0.9], ["lay_cathedral_far", 0.42, 0.62, 1.0, false, 40], ["lay_cathedral_mid", 0.6, 0.42, 0.95, true, 190], ["van_ruins", 0.72, 0.16, 0.95, true, 190, 0.35], ["fore_stone", 1.35, 0, 1, false, 400]],
+	crypt = [["van_hall", 0.62, 0.0, 1.15, true, 60], ["fore_iron", 1.35, 0, 1, false, 80]],
 	vault = [["fore_roots", 1.35, 0, 1, false, 0]],
-	ossuary = [["lay_sanctuary_mid", 0.7, 0.14, 0.62, true, 200], ["fore_roots", 1.35, 0, 1, false, 200]],
+	ossuary = [["van_hall", 0.62, 0.05, 1.15, true, 200], ["fore_roots", 1.35, 0, 1, false, 200]],
 	tree = [["lay_roots_far", 0.42, 0.6, 1.0, false, 100], ["lay_roots_mid", 0.7, 0.12, 0.85, true, 330], ["fore_iron", 1.35, 0, 1, false, 300]],
 	ward = [["lay_ward_mid", 0.66, 0.12, 0.6, true, 90], ["fore_iron", 1.35, 0, 1, false, 500]],
 	citadel = [["lay_sanctuary_mid", 0.7, 0.12, 0.7, true, 100], ["fore_stone", 1.35, 0, 1, false, 900]],
-	rampart = [["lay_rampart_mid", 0.62, 0.34, 0.95, true, 60], ["fore_pikes", 1.35, 0, 1, false, 0]],
+	rampart = [["van_aqueduct", 0.3, 0.42, 0.9, false, 500, 1.0], ["lay_rampart_mid", 0.62, 0.34, 0.95, true, 60], ["fore_rags", 1.35, 0, 1, false, 900]],
 	foundry = [["lay_foundry_mid", 0.68, 0.16, 0.62, true, 0], ["fore_iron", 1.35, 0, 1, false, 60]],
-	keep = [["lay_keep_mid", 0.68, 0.12, 0.72, true, 80], ["fore_pikes", 1.35, 0, 1, false, 1015]],
-	cathedral = [["lay_cathedral_far", 0.42, 0.62, 1.0, false, 200], ["lay_cathedral_mid", 0.68, 0.14, 0.72, true, 40], ["rail_cathedral", 0.86, 0.1, 0.8, true, 60], ["fore_stone", 1.35, 0, 1, false, 820]]}
+	keep = [["lay_keep_mid", 0.68, 0.12, 0.72, true, 80], ["fore_rags", 1.35, 0, 1, false, 415]],
+	cathedral = [["van_aqueduct_ash", 0.26, 0.42, 1.05, false, 200, 1.0], ["van_arcade", 0.7, 0.08, 0.95, true, 40], ["rail_cathedral", 0.86, 0.1, 0.8, true, 60], ["fore_stone", 1.35, 0, 1, false, 820]]}
 var planes: Array = []
 var mists: Array = []
 var room: Room
@@ -40,7 +40,7 @@ func setup(r: Room) -> void:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader")
 		if not d[4]:
 			var flat: Shader = m.shader.duplicate(); flat.code = flat.code.replace("shader_type canvas_item;", "shader_type canvas_item;\nrender_mode unshaded;"); m.shader = flat
-		m.set_shader_parameter("depth", d[2]); m.set_shader_parameter("bright", d[3]); m.set_shader_parameter("front", d[1] > 1.0)
+		m.set_shader_parameter("depth", d[2]); m.set_shader_parameter("bright", d[3]); m.set_shader_parameter("sink", d[6] if d.size() > 6 else 0.0); m.set_shader_parameter("front", d[1] > 1.0)
 		s.material = m; add_child(s); planes.append({node = s, speed = d[1], start = d[5], mat = m, lit = d[4]})
 		i += 1
 	refresh()
@@ -70,6 +70,13 @@ func follow(cam: Vector2, hero: Vector2) -> void:
 			# a skyline: it sinks slowly as you climb
 			var up: float = (room.size().y - 360 - cam.y) * 0.12
 			s.position.y = cam.y + 40 + roundf(up); s.region_rect = Rect2(x, 0, 640, h)
+		elif s.get_meta("pic") == "van_ruins":
+			# stands once on the lowest floor; above it there is only air
+			var low: float = roundf((floor_y - cam.y - 356.0) * p.speed + (floor_y - room.size().y + 4.0) * (1.0 - p.speed)); s.visible = low < 360.0
+			s.position.y = cam.y + low; s.region_rect = Rect2(x, 0, 640, 360)
+		elif h > 360:
+			# a gallery whose floor is the floor of the walk
+			s.region_rect = Rect2(x, 360 - (floor_y - room.size().y + 360) + (cam.y - (room.size().y - 360)) * p.speed, 640, 360)
 		else:
 			# arcades stand on the lowest floor and repeat upward, storey on storey
 			s.region_rect = Rect2(x, roundf((cam.y - (room.size().y - 360)) * p.speed), 640, 360)

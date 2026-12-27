@@ -20,8 +20,3 @@ out('relic',verb(sum(np.r_[np.zeros(int(k*SR*.16)),bell(f,1.6),np.zeros(int((3-k
 q=t(.5);out('break',nz(len(q),60,1200)*np.exp(-q*9)+.4*nz(len(q),1500,5000)*np.exp(-q*14),.7)
 q=t(.35);out('hurt',nz(len(q),150,900)*np.exp(-q*12)+np.sin(2*np.pi*140*q*np.exp(-q*2))*np.exp(-q*10),.55)
 q=t(.35);out('bolt',np.sin(2*np.pi*(900-1400*q)*q)*np.exp(-q*9)+.4*nz(len(q),1500,5000)*np.exp(-q*12),.3)
-# a 24 s drone that loops: whole cycles only
-L=24;q=t(L);x=0
-for f,a in((55,.5),(82.5,.3),(110,.2),(130.75,.12),(164.75,.08)): f=round(f*L)/L;x=x+a*np.sin(2*np.pi*f*q)*(1+.35*np.sin(2*np.pi*q*rng.integers(1,4)/L+rng.uniform(0,6)))
-w=nz(len(q)*2,100,420);w=w[len(q)//2:len(q)//2+len(q)];k=SR;w[:k]=w[:k]*np.linspace(0,1,k)+w[-k:]*0;env=np.sin(np.pi*q/L)**2;x=x+w*.12*env/ w.std()
-w=wave.open(f'{O}/drone.wav','wb');x=x/abs(x).max()*.35;w.setparams((1,2,SR,0,'NONE',''));w.writeframes((x*32767).astype('<i2').tobytes());w.close()

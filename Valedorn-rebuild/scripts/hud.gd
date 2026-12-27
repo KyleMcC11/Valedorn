@@ -30,6 +30,7 @@ func _draw() -> void:
 	match main.mode:
 		"title": _title(); return
 		"map": _map(); return
+		"vows": _vows(); return
 	for n in main.numbers: text(str(n.n), n.p - main.cam_pos, 20 if n.big else 14, Color("ffd27a") if n.big else PAPER, true)
 	if main.mode != "finish": _bars()
 	if main.banner_time > 0 and main.mode == "play":
@@ -80,8 +81,8 @@ func _title() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.45))
 	text("Valedorn", Vector2(320, 130), 64, PAPER, true); draw_rect(Rect2(250, 144, 140, 1), GOLD); text("Until One Remains", Vector2(320, 168), 20, GOLD, true)
 	if main.has_save:
-		text("Continue", Vector2(320, 236), 20, PAPER if main.choice == 0 else DIM, true); text("New vow", Vector2(320, 262), 20, PAPER if main.choice == 1 else DIM, true)
-	else: text("Press Space", Vector2(320, 244), 20, Color(PAPER, 0.6 + 0.4 * sin(main.clock * 3)), true)
+		text("Continue", Vector2(320, 202), 20, PAPER if main.choice == 0 else DIM, true); text("New vow", Vector2(320, 224), 20, PAPER if main.choice == 1 else DIM, true)
+	else: text("Press Space", Vector2(320, 208), 20, Color(PAPER, 0.6 + 0.4 * sin(main.clock * 3)), true)
 
 const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488"), iron = Color("8a3a2c")}
 func _map() -> void:
@@ -117,6 +118,26 @@ func _wall(r: Room, p: Vector2, along: Vector2, edge: int, part: int, upright: b
 		var ch := r.at(edge, part * 18 + i) if upright else r.at(part * 32 + i, edge)
 		if ch == "#": draw_rect(Rect2(p + along * i / n, (Vector2(1, along.y / n + 0.5) if upright else Vector2(along.x / n + 0.5, 1))), c)
 
+func _vows() -> void:
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.93)); text("The Two Vows", Vector2(320, 34), 24, GOLD, true)
+	var n: int = Game.points(); text("%d %s to give" % [n, "point" if n == 1 else "points"], Vector2(320, 54), 14, PAPER, true)
+	var ice := Color("9ad4e6"); text("Caelen", Vector2(170, 84), 20, GOLD, true); text("Elara", Vector2(470, 84), 20, ice, true); draw_rect(Rect2(319, 74, 1, 176), Color(GOLD, 0.4))
+	for i in 8:
+		var c := Vector2([95, 245, 395, 545][i % 4], 132 + 84 * (i / 4)); var own: bool = Game.vow(Game.VOWS[i][0]); var open: bool = Game.vow_open(i); var tone := GOLD if i % 4 < 2 else ice
+		if i < 4: draw_rect(Rect2(c.x, c.y + 24, 1, 36), tone if own else Color(tone, 0.25))
+		for k in 13:   # a diamond with a stepped edge
+			var w := 26 - absi(k - 6) * 4; var y := c.y - 13 + k * 2
+			draw_rect(Rect2(c.x - w / 2.0 - 1, y, w + 2, 2), tone if own or main.choice == i else Color(tone, 0.35)); draw_rect(Rect2(c.x - w / 2.0 + 1, y, w - 2, 2), Color(tone.darkened(0.25), 1) if own else Color("15101a"))
+		if main.choice == i:
+			for s in [-1, 1]: draw_rect(Rect2(c.x + s * 24 - 2, c.y - 2, 4, 4), PAPER)
+		text(Game.VOWS[i][1], c + Vector2(0, 26 if i > 3 else 27), 14, PAPER if own or main.choice == i else (DIM if open else Color("574e4c")), true)
+	var v: Array = Game.VOWS[main.choice]; var has_it: bool = Game.vow(v[0]); draw_rect(Rect2(120, 262, 400, 1), Color(GOLD, 0.6)); text(v[2], Vector2(320, 286), 16, PAPER, true)
+	var cost: int = Game.vow_cost(main.choice); var line := "Space   Swear it   ( %d )" % cost
+	if has_it: line = "Space   Take it back"
+	elif not Game.vow_open(main.choice): line = "First swear " + Game.VOWS[main.choice - 4][1]
+	elif n < cost: line = "Needs %d. Find memories, or break a seal." % cost
+	text(line, Vector2(320, 308), 14, GOLD, true); text("Arrows choose     T return     Pray at a shrine to keep them", Vector2(320, 342), 14, DIM, true)
+
 func _pause() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.62)); text("Rest a moment", Vector2(150, 60), 24, GOLD)
 	text("Lighting", Vector2(150, 92), 16, DIM)
@@ -124,6 +145,6 @@ func _pause() -> void:
 		var y := 114 + i * 20; var on: bool = main.choice == i
 		text(Game.EFFECTS[i] if i < Game.EFFECTS.size() else "All of it", Vector2(150, y), 16, PAPER if on else DIM)
 		if i < Game.EFFECTS.size(): text("On" if Game.fx[i] else "Off", Vector2(300, y), 16, GOLD if Game.fx[i] else DIM)
-	var keys := [["A D", "Move"], ["Space", "Jump, hold for height"], ["S + Space", "Drop through a ledge"], ["J", "Strike, three in a row"], ["K", "Heavy strike"], ["L", "Parry, Caelen"], ["Shift", "Dodge, Elara"], ["U", "Cold fire, Elara"], ["Q", "Exchange"], ["I", "Red Thread"], ["E", "Use"], ["F", "Flask"], ["M", "Map"]]
-	for i in keys.size(): text(keys[i][0], Vector2(390, 88 + i * 17), 14, GOLD); text(keys[i][1], Vector2(460, 88 + i * 17), 14)
+	var keys := [["A D", "Move"], ["Space", "Jump, hold for height"], ["S + Space", "Drop through a ledge"], ["J", "Strike, three in a row"], ["K", "Heavy strike"], ["L", "Parry, Caelen"], ["Shift", "Dodge, Elara"], ["U", "Cold fire, Elara"], ["Q", "Exchange"], ["I", "Red Thread"], ["E", "Use"], ["F", "Flask"], ["W S", "Climb a ladder"], ["T", "The Two Vows"], ["M", "Map"]]
+	for i in keys.size(): text(keys[i][0], Vector2(390, 74 + i * 16), 14, GOLD); text(keys[i][1], Vector2(460, 74 + i * 16), 14)
 	text("Up / Down choose     Space switch     Esc return", Vector2(320, 338), 14, DIM, true)

@@ -23,20 +23,21 @@ for i,y in enumerate(range(15,50,3)):
     r.bar(8,12,y,'=') if i%2==0 else r.bar(14,18,y,'=')
 r.box(20,33,31,35).cut(31,29,31,32).box(7,51,31,53).cut(31,47,31,50).box(30,47,30,50,'D').box(20,36,31,46)
 r.put('candles 26 15','lantern 28 2','candelabrum 24 33','grave 28 33','candles 24 51','banner 25 3','hint 27 51 The gate is barred from the far side.','lantern 26 47','pilgrim 24 33')
-r.cut(14,0,18,1).put('anchor 16 9','anchor 16 3')
+r.bar(21,21,15,'=').box(21,16,21,32,'H').bar(19,19,33,'=').box(19,34,19,50,'H')   # ladders
+r.cut(14,0,18,1).put('anchor 16 9','anchor 16 3','bones 27 33')
 r=R('Undercrypt',2,4,2,1,'sanctuary','crypt',.6)
 r.box(0,15,63,17).cut(0,11,0,14).cut(63,11,63,14).box(28,15,32,17,'X').box(12,14,17,14).box(13,13,16,13).box(44,14,49,14)
 r.box(20,2,23,4).box(38,2,40,5)
-r.put('pilgrim 21 15','pilgrim 47 14','candles 14 13','candles 46 14','lantern 26 2','lantern 35 2','lantern 57 2','hint 30 15 Cracked mortar. A falling blade would break it.','grave 40 15','grave 7 15','urn 60 15 You tied the loose strap of my sword with red silk.')
+r.put('pilgrim 21 15','pilgrim 47 14','coffin 53 15','tallcandle 50 15','tallcandle 57 15','bones 24 15','bones 10 15','candles 14 13','candles 46 14','lantern 26 2','lantern 35 2','lantern 57 2','hint 30 15 Cracked mortar. A falling blade would break it.','coffin 37 15','urn 60 15 You tied the loose strap of my sword with red silk.')
 r=R('Burial Vault',4,4,1,1,'sanctuary','vault',.6)
 r.box(0,15,31,17).cut(0,11,0,14).cut(12,0,22,1)
 r.bar(12,15,12,'c').bar(18,21,9,'e').bar(12,15,6,'c').bar(18,21,3,'e').bar(12,15,0,'c')
-r.put('relic 26 15 ring','candles 24 15','candles 28 15','candelabrum 30 15','grave 7 15','grave 10 15','lantern 5 2')
+r.put('relic 26 15 ring','candles 24 15','candles 28 15','candelabrum 30 15','coffin 8 15','tallcandle 5 15','tallcandle 12 15','lantern 5 2')
 r=R('Broken Bridge',4,3,2,1,'chapel','bridge',.5)
 r.cut(0,0,63,1).cut(0,0,0,12).cut(63,0,63,12).box(0,0,0,8).box(63,0,63,8)
 r.box(0,13,11,17).box(23,13,31,17).box(55,13,63,17).box(32,16,54,17).box(32,15,54,15,'^')
 r.bar(14,17,13,'e').bar(18,21,15,'e').bar(34,37,12,'e').bar(40,43,12,'c').bar(46,49,12,'e').bar(51,53,12,'c')
-r.put('candelabrum 3 13','grave 26 13','candles 29 13','candelabrum 59 13','hint 27 13 Gold holds the living. Blue holds the dead. Exchange in mid-air.')
+r.put('candelabrum 3 13','bones 27 13','candles 29 13','candelabrum 59 13','hint 27 13 Gold holds the living. Blue holds the dead. Exchange in mid-air.')
 r=R('West Walk',6,3,1,1,'sanctuary','reliquary',.3)
 r.box(0,13,31,17).cut(0,9,0,12).cut(31,9,31,12).cut(13,13,17,17).bar(13,17,13,'=').bar(13,15,15,'=')
 r.put('shrine 23 13','candles 20 13','candles 26 13','candelabrum 4 13','banner 7 3','banner 26 3','lantern 15 2')
@@ -51,7 +52,7 @@ r.bar(8,13,25,'=').bar(17,22,19,'=').bar(8,13,13,'=').bar(17,22,7,'=').bar(13,19
 r.put('pilgrim 18 31','sister 12 22','grave 6 31','grave 22 31','candles 10 31','leaves 2 31','leaves 14 31','hint 24 31 Black thorns. Only something half a ghost could pass.','urn 21 7 I remember your voice before I remember my own.')
 r=R('Floodgate',2,5,2,1,'sanctuary','ossuary',.65)
 r.box(0,15,63,17).cut(0,11,0,14).cut(28,0,32,1).box(38,14,40,14).box(39,13,40,13).box(41,12,46,14).box(52,2,53,9)
-r.put('lever 6 15 gate','relic 58 15 mist','pilgrim 20 15','sister 48 10','candles 43 12','candles 55 15','candelabrum 61 15','lantern 12 2','lantern 36 2','water 8 30 15','urn 45 12 Our last harvest tasted of smoke.')
+r.put('lever 6 15 gate','relic 58 15 mist','pilgrim 20 15','coffin 25 15','tallcandle 22 15','bones 15 15','bones 32 15','bones 57 15','sister 48 10','candles 43 12','candles 55 15','candelabrum 61 15','lantern 12 2','lantern 36 2','water 8 30 15','urn 45 12 Our last harvest tasted of smoke.')
 r=R('Sick Ward',8,3,2,1,'roots','ward',.6)
 r.box(0,13,63,17).cut(0,9,0,12).cut(63,9,63,12).cut(18,13,22,14).box(18,15,22,15,'^').cut(36,13,42,14).box(36,15,42,15,'^').bar(38,40,11,'=').box(28,12,31,12)
 r.put('sister 14 9','pilgrim 27 13','sister 45 8','pilgrim 48 13','shrine 56 13','candles 53 13','candles 59 13','lantern 10 2','lantern 33 2','lantern 50 2','grave 8 13','grave 25 13')
@@ -99,7 +100,7 @@ r.box(0,13,31,17).cut(0,9,0,12).box(16,0,18,1,'B')
 r.put('general 23 13','anchor 7 6','anchor 25 6','anchor 17 4','brazier 3 13','brazier 29 13','warbanner 11 2','warbanner 23 2')
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
-#   ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air
+#   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air
 # Header:  @ name | map column,row | width,height in screens | stone theme | backdrop | fog
 # Then things to place:  + kind column ground-row extra
 '''+'\n\n'.join(x.text() for x in out)+'\n')

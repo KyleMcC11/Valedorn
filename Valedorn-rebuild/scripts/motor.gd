@@ -16,6 +16,7 @@ const DASH_SPEED := 400.0
 const DASH_WAIT := 0.5
 const THREAD := 190.0                # how far the Red Thread reaches
 const REEL := 540.0
+const CLIMB := 118.0
 
 var pos := Vector2(200, 300)         # the point between the feet
 var vel := Vector2.ZERO
@@ -46,11 +47,13 @@ var swap_press := false
 var plunge_press := false
 var thread_press := false
 var down := false
+var up := false
+var climb := false                   # on a ladder
 var rooted := false                  # attacking on the ground
 
 func copy() -> Motor:
 	var m := Motor.new()
-	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop", "reel", "ring", "ring_wait"]:
+	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop", "reel", "ring", "ring_wait", "climb"]:
 		m.set(k, get(k))
 	return m
 
@@ -75,7 +78,7 @@ func step(dt: float, r: Room) -> void:
 		elara = not elara; plunge = false; events.append("swap")
 	if dash_press and elara and dash_wait <= 0.0 and stun <= 0.0 and (grounded or (Game.has("mist") and air_dash)):
 		if not grounded: air_dash = false
-		dash = DASH_TIME; dash_wait = DASH_TIME + DASH_WAIT; dash_dir = ax if ax != 0 else face; face = dash_dir
+		dash = DASH_TIME; dash_wait = DASH_TIME + (DASH_WAIT if not Game.vow("mist") else 0.22); dash_dir = ax if ax != 0 else face; face = dash_dir
 		plunge = false; events.append("dash")
 	if plunge_press and not elara and not grounded and Game.has("plunge") and not plunge:
 		plunge = true; vel = Vector2(0, 60); events.append("plunge")
@@ -83,7 +86,8 @@ func step(dt: float, r: Room) -> void:
 		var a := reachable(r)
 		if a != Vector2.INF:
 			ring = a; reel = true; dash = 0.0; plunge = false; grounded = false; face = face if absf(a.x - pos.x) < 6 else (1 if a.x > pos.x else -1); events.append("thread")
-	if reel: _pull(dt, r); return
+	if reel: climb = false; _pull(dt, r); return
+	if _climb(dt, r): return
 	var side := int(elara)
 	if dash > 0.0:
 		dash -= dt
@@ -133,6 +137,36 @@ func _pull(dt: float, r: Room) -> void:
 		reel = false; ring_wait = 0.55; air_jump = true; air_dash = true; coyote = 0.0
 		if stun <= 0.0: vel = Vector2(ax * RUN[int(elara)], -300)
 		events.append("fling")
+
+func _rung(r: Room, y: float) -> bool:
+	var cx := floori(pos.x / Room.T); var cy := floori(y / Room.T)
+	return r.at(cx, cy) == "H" or (r.at(cx, cy) == "=" and cy < r.lines - 1 and r.at(cx, cy + 1) == "H")
+
+## Ladders: Up takes hold, Down from the head of one climbs onto it, Jump lets go.
+func _climb(dt: float, r: Room) -> bool:
+	if not climb:
+		if rooted or stun > 0.0 or dash > 0.0 or plunge or jump_press: return false
+		if up and _rung(r, pos.y - 6) and vel.y > -200: pass
+		elif down and grounded and _rung(r, pos.y + 24) and not _rung(r, pos.y - 6): pos.y += 8
+		else: return false
+		climb = true; grounded = false; coyote = 0.0
+	if stun > 0.0 or dash > 0.0 or plunge: climb = false; return false
+	air_jump = true; air_dash = true; vel = Vector2.ZERO
+	if ax != 0: face = ax
+	pos.x = move_toward(pos.x, (floorf(pos.x / Room.T) + 0.5) * Room.T, 120 * dt)
+	if jump_press:
+		climb = false; buffer = 0.0; vel = Vector2(ax * RUN[int(elara)], JUMP * (0.75 if not down else 0.0)); events.append("jump"); return false
+	var dy := (int(down) - int(up)) * CLIMB * dt
+	if dy == 0.0: return true
+	var to := pos + Vector2(0, dy)
+	if dy < 0.0 and not _rung(r, to.y - 2):       # over the top, onto the ledge there
+		pos.y = roundf(pos.y / Room.T) * Room.T
+		climb = false; grounded = true; return true
+	if dy > 0.0 and (hits(r, to) or not _rung(r, to.y - 6)):
+		climb = false; return false
+	if dy < 0.0 and hits(r, to): return true
+	pos = to
+	return true
 
 func _on_ledge(r: Room) -> bool:
 	var cy := floori((pos.y + 1) / Room.T)

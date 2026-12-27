@@ -33,7 +33,7 @@ def ridge(rgb,col,y0,amp,seed,rough=1.,towers=(),fade=None):
     H,W,_=rgb.shape;f=lambda s,k:noise(1,W,s,.1,k)[0]
     e=y0-(f(60,seed)*amp+f(18,seed+1)*amp*.38*rough+f(5,seed+2)*amp*.13*rough);e=np.round(e/2)*2;yy,xx=np.mgrid[0:H,0:W];m=yy>e[None,:]
     for x,w,h in towers:
-        b=e[int(x)%W];a=(abs(xx-x)<w/2)&(yy>b-h)&(yy<b+30);c=(yy<=b-h)&(abs(xx-x)<(yy-(b-h-w*1.6))/3.3);win=(abs(xx-x)<max(1,w*.09))&(((yy-int(b-h))%17)>8)&(yy<b-4)&(yy>b-h+6);m|=(a|c)&~win;m|=(abs(xx-x)<w/2+2)&(abs(yy-(b-h))<2)
+        b=e[int(x)%W];a=(abs(xx-x)<w/2)&(yy>b-h)&(yy<b+30);c=(yy<=b-h)&(abs(xx-x)<(yy-(b-h-w*1.6))/3.3);win=(abs(xx-x)<max(1,w*.09))&(((yy-int(b-h))%17)>8)&(yy<b-4)&(yy>b-h+6);m|=(a|c);m|=(abs(xx-x)<w/2+2)&(abs(yy-(b-h))<2)
     c=hexes(col);k=np.zeros((H,W),int)
     if len(c)>1:   # it dissolves into haze lower down, in steps
         d=(yy-e[None,:])/(fade or 70)+noise(H,W,14,3,seed+7)*.12
@@ -45,7 +45,7 @@ def scene(name,s,layers,cold_s,cold):
     b=cold_s
     for l,c in zip(layers,cold): b=ridge(b,c,*l[0][1:],**l[1])
     out(name,a,b)
-T1=((90,26,96),(126,14,60),(60,12,52),(470,34,140),(512,18,96),(436,16,84),(760,24,104),(792,12,62));T2=((250,20,70),(280,11,40),(640,22,84),(610,12,50))
+T1=((90,20,60),(118,10,38),(66,9,34),(470,22,78),(498,12,52),(446,10,46),(760,18,62),(784,9,38));T2=((250,14,44),(272,8,26),(640,16,50),(618,9,30))
 ice='1c3444 274557 345a6b 487483 65949d 8fb7b8 bcd6d0'
 scene('bridge',sky('b','8d4a4c a85a55 c06e60 d2866f e09f82 ebba98 f4d7b4',5,(560,190,34,None)),[(('b9776d c68977 d29c84',250,20,9),dict(towers=T2,fade=60)),(('925a5c a56a65 b97d70',296,16,21),dict(towers=T1,fade=80)),(('6a4048 7d4f52 93605c',362,13,33),dict(rough=1.8,fade=90))],
  sky('b',ice,5,(560,150,26,None)),['54808e 6793a0 7da6ae','3c6474 4b7585 5f8996','264655 325868 406c7b'])
@@ -105,7 +105,7 @@ build('ward',wall(5,arch=False,windows=(0,1,2,3),shafts=True),'25271e 34372a 424
 build('citadel',wall(8,cap=140,banners=((104,54,250),(313,54,220),(522,54,262),(731,54,236))),'0e0b0f 18131a 231b22 38292e 57403a 6b5e45 948260 bfa97c '+CL,'081118 0e1a24 142632 21394a 335468 477580 64969c 91b9b7 '+CC)
 
 # ---- the Crimson Citadel
-T3=((60,40,120),(110,20,70),(300,54,150),(352,22,90),(585,36,110),(700,60,170),(765,24,96));T4=((190,34,70),(450,46,96),(500,20,60),(810,30,64))
+T3=((60,24,70),(92,12,44),(300,30,84),(334,14,52),(585,22,62),(700,32,92),(738,14,56));T4=((190,18,40),(420,24,56),(446,12,36),(810,16,38))
 scene('rampart',sky('w','3a1720 58202a 7c2e30 a34638 c5663f dc8d52 efb878',45,(470,205,40,None),base=.7),[(('8a3f3a 9c4d40 b1604a',262,16,95),dict(towers=T4,fade=70)),(('4d222b 612c30 7a3a37',330,12,103),dict(towers=T3,rough=1.4,fade=90))],
  sky('w',ice,45,(470,190,30,None)),['4c7785 5d8896 729fa8','2c5060 3a6373 4b7685'])
 build('foundry',wall(12,cap=150,windows=(0,2),shafts=False),'0d090a 171012 221718 3a2521 5e3a28 a3391c d9692a f3b050 '+CL,'081118 0e1a24 142632 21394a 335468 2f7d93 58b0bf a8e0dc '+CC)

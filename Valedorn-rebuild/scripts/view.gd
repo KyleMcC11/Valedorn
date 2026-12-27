@@ -14,6 +14,7 @@ var depth: Depth
 var haze: ColorRect
 var shade: Sprite2D
 var tiles: Node2D
+var posts: Node2D
 var planks := {}
 var lights: Array[PointLight2D] = []
 var occluders: Array[LightOccluder2D] = []
@@ -60,6 +61,7 @@ func setup(r: Room, realm: bool) -> void:
 	back_mat.set_shader_parameter("dead", load("res://art/bg_%s_dead.png" % r.bg)); back.material = back_mat; add_child(back)
 	depth = Depth.new(); add_child(depth); depth.setup(r)
 	haze = _fog(-47); veil = _fog(-40); mist = _fog(2)
+	posts = Node2D.new(); posts.z_index = -1; posts.draw.connect(_draw_posts); posts.modulate = Color(0.62, 0.6, 0.64); add_child(posts)
 	tiles = Node2D.new(); tiles.draw.connect(_draw_tiles); add_child(tiles)
 	for k in PLANKS:
 		var n := Node2D.new(); n.draw.connect(_draw_planks.bind(n, k)); n.z_index = 1; add_child(n); planks[k] = n
@@ -109,10 +111,34 @@ func _draw_tiles() -> void:
 				"T": tiles.draw_texture_rect_region(thorn, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
 				"^": tiles.draw_texture(spike, Vector2(x * T, y * T + 6))
 				"B": if room.solid(x, y): tiles.draw_texture(art("grille"), Vector2(x * T, y * T))
+				"H":
+					tiles.draw_texture_rect_region(art("ladder"), Rect2(x * T - 1, y * T, 22, T), Rect2(0, y * T % 40, 22, T))
+					if room.at(x, y - 1) != "H": tiles.draw_texture_rect_region(art("ladder"), Rect2(x * T - 1, y * T - 10, 22, 10), Rect2(0, 10, 22, 10))
 				"D": if room.solid(x, y): tiles.draw_texture_rect_region(bars, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
 
+## Shelves are carried on columns, except where one hangs from a wall or bridges a gap between walls.
+func _draw_posts() -> void:
+	var a := art("post_" + room.theme)
+	for y in room.lines:
+		var x := 0
+		while x < room.cols:
+			if room.at(x, y) != "=": x += 1; continue
+			var e := x
+			while e < room.cols and room.at(e, y) == "=": e += 1
+			var held := e - x < 3 or (x > 0 and _cell(x - 1, y)) or (e < room.cols and _cell(e, y)) or x == 0 or e == room.cols
+			var spots := [(x + e) * T / 2] if e - x < 6 else [x * T + 34, e * T - 34]
+			if not held:
+				for px in spots:
+					var foot := y + 1
+					while foot < room.lines and not _cell(px / T, foot) and room.at(px / T, foot) != "=": foot += 1
+					var top := y * T + 8; var tall := foot * T - top; var at := 0
+					while at < tall:
+						var from := 0 if at == 0 else 34; var n := mini(tall - at, 120 - from)
+						posts.draw_texture_rect_region(a, Rect2(px - 23, top + at, 46, n), Rect2(0, from, 46, n)); at += n
+			x = e
+
 func _draw_planks(n: Node2D, k: String) -> void:
-	var a := art(PLANKS[k]); var w := a.get_width()
+	var a := art(PLANKS[k] if k != "=" else "shelf_" + room.theme); var w := a.get_width()
 	for y in room.lines:
 		var x := 0
 		while x < room.cols:
@@ -214,6 +240,10 @@ func _prop(th: Dictionary) -> void:
 		"anvil", "rack", "ballista": _spr(th.kind, p, -1)
 		"anchor": var s := _spr("anchor", p + Vector2(0, 22), 1); s.self_modulate = Color(1.7, 1.5, 1.3); rings.append(p + Vector2(0, -2))
 		"vent": _spr("vent", p + Vector2(0, 8), 2)
+		"coffin":
+			_spr("coffin", p, 2); _spr("pall", p + Vector2(22, 0), 2)
+		"bones": _spr("bones", p + Vector2(0, 2), 2)
+		"tallcandle": _spr("tallcandle", p, 2); flames.append(p + Vector2(0, -90)); lamp(p + Vector2(0, -88), Color(1, 0.62, 0.3), 170, 1.9)
 		"column", "grave", "bell", "door": _spr(th.kind, p + (Vector2(0, 70) if th.kind == "bell" else Vector2.ZERO), -1 if th.kind != "grave" else 2)
 		"leaves": var s := _spr("leaves", p + Vector2(190, 6), 1); s.region_enabled = false
 		"shrine":

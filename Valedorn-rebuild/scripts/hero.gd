@@ -71,7 +71,7 @@ func tick(dt: float, r: Room) -> void:
 	var locked := act in ["hurt", "rest", "drink"] or dead
 	m.ax = 0 if locked else int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left"))
 	m.jump_press = not locked and Input.is_action_just_pressed("jump")
-	m.jump_hold = Input.is_action_pressed("jump"); m.down = Input.is_action_pressed("down")
+	m.jump_hold = Input.is_action_pressed("jump"); m.down = Input.is_action_pressed("down"); m.up = Input.is_action_pressed("up") and not locked
 	m.swap_press = not locked and Input.is_action_just_pressed("swap") and swap_time < 0.0
 	m.dash_press = not locked and Input.is_action_just_pressed("dash")
 	m.thread_press = not locked and Input.is_action_just_pressed("thread")
@@ -80,7 +80,7 @@ func tick(dt: float, r: Room) -> void:
 	if act in ["light", "heavy"] and age > span * 0.62 and (m.jump_press or m.dash_press): act = ""
 	m.rooted = act in ["light", "heavy", "parry", "cast", "drink", "rest"] and m.grounded
 	if not locked and m.grounded and act in ["", "parry", "light"] and Input.is_action_just_pressed("heavy") and main.try_finish(): return
-	if not locked and not m.plunge and m.dash <= 0:
+	if not locked and not m.plunge and m.dash <= 0 and not m.climb:
 		if Input.is_action_just_pressed("light"):
 			if act == "": combo = 0; begin("light", 0.36 * (0.74 if m.elara else 1.0)); main.swing()
 			elif act == "light" and age > 0.08: queued = true
@@ -88,6 +88,8 @@ func tick(dt: float, r: Room) -> void:
 		elif Input.is_action_just_pressed("parry") and free and m.grounded and not m.elara: begin("parry", 0.42); parry_time = 0.26
 		elif Input.is_action_just_pressed("bolt") and free and m.elara and Game.mana >= 24:
 			Game.mana -= 24; begin("cast", 0.34); main.shoot(m.pos + Vector2(m.face * 22, -34), Vector2(m.face * 330, 0), true); Game.sfx("bolt")
+		elif Input.is_action_just_pressed("star") and free and m.elara and Game.vow("starfall") and Game.mana >= 55:
+			Game.mana -= 55; begin("cast", 0.5); main.starfall(m.pos)
 		elif Input.is_action_just_pressed("flask") and free and m.grounded and Game.flasks > 0 and Game.hp < Game.max_hp:
 			Game.flasks -= 1; begin("drink", 0.7); Game.hp = mini(Game.max_hp, Game.hp + 3); main.burst(m.pos + Vector2(0, -30), Color(1.8, 0.5, 0.5), 14); Game.sfx("shrine", 1.4)
 	var y0 := m.pos.y; var was_ground := m.grounded
@@ -110,7 +112,7 @@ func tick(dt: float, r: Room) -> void:
 	if act in ["light", "heavy"]:
 		var p := age / span
 		if p > (0.3 if act == "light" else 0.5) and p < (0.62 if act == "light" else 0.75):
-			if act == "light" or not m.elara: main.strike(reach(), (2 if combo < 2 else (3 if m.elara else 4)) if act == "light" else 5, struck, act == "heavy" or combo == 2)
+			if act == "light" or not m.elara: main.strike(reach(), (2 if combo < 2 else (3 if m.elara else 4)) if act == "light" else (7 if Game.vow("oath") and not m.elara else 5), struck, act == "heavy" or combo == 2)
 		if act == "heavy" and p > 0.52 and not struck.has("done"):
 			struck["done"] = true
 			if m.elara: main.ring(m.pos)
@@ -119,7 +121,7 @@ func tick(dt: float, r: Room) -> void:
 
 func harm(from_x: float, amount := 1) -> bool:
 	if safe_time > 0 or dead: return false
-	Game.hp -= amount; safe_time = 1.1; blink = true; begin("hurt", 0.32); m.plunge = false; m.dash = 0; m.reel = false
+	Game.hp -= amount; main.last_breath(); safe_time = 1.1; blink = true; begin("hurt", 0.32); m.plunge = false; m.dash = 0; m.reel = false
 	m.vel = Vector2(signf(m.pos.x - from_x) * 170, -170); m.stun = 0.28; m.grounded = false
 	Game.sfx("hurt")
 	return true
@@ -145,6 +147,7 @@ func pose() -> int:
 		"plunge": return 34 if not m.elara else 47
 	if m.dash > 0: return EVADE[clampi(int((1.0 - m.dash / Motor.DASH_TIME) * 6), 0, 5)] if m.elara else 32
 	if m.reel: return 50
+	if m.climb: return [6, 30][int(m.pos.y / 13.0) % 2]
 	if swap_time > 0 and m.grounded: return 12
 	if not m.grounded:
 		var v := m.vel.y
