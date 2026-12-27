@@ -1,0 +1,157 @@
+class_name Motor
+extends RefCounted
+## Movement rules only: no drawing, no input device. The game and the tests both run this.
+
+const HALF := 8.0
+const TALL := 46.0
+const GRAVITY := 1120.0
+const JUMP := -432.0
+const FALL_MAX := 460.0
+const RUN := [154.0, 196.0]          # Caelen, Elara
+const ACCEL := [1150.0, 1500.0]
+const COYOTE := 0.095
+const BUFFER := 0.13
+const DASH_TIME := 0.24
+const DASH_SPEED := 400.0
+const DASH_WAIT := 0.5
+
+var pos := Vector2(200, 300)         # the point between the feet
+var vel := Vector2.ZERO
+var elara := false
+var face := 1
+var grounded := true
+var coyote := 0.0
+var buffer := 0.0
+var air_jump := false
+var air_dash := false
+var dash := 0.0
+var dash_wait := 0.0
+var dash_dir := 1
+var plunge := false
+var stun := 0.0
+var drop := 0.0
+var events: Array[String] = []       # cleared each step: jump, land, dash, swap, break, spike
+
+# intent, set before each step
+var ax := 0
+var jump_press := false
+var jump_hold := false
+var dash_press := false
+var swap_press := false
+var plunge_press := false
+var down := false
+var rooted := false                  # attacking on the ground
+
+func copy() -> Motor:
+	var m := Motor.new()
+	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop"]:
+		m.set(k, get(k))
+	return m
+
+func ghostly() -> bool:
+	return dash > 0.0 and elara and Game.has("mist")
+
+func hits(r: Room, p: Vector2) -> bool:
+	var g := ghostly()
+	var y0 := floori((p.y - TALL) / Room.T); var y1 := floori((p.y - 0.01) / Room.T)
+	var x0 := floori((p.x - HALF) / Room.T); var x1 := floori((p.x + HALF - 0.01) / Room.T)
+	for cy in range(y0, y1 + 1):
+		for cx in range(x0, x1 + 1):
+			if r.solid(cx, cy, g): return true
+	return false
+
+func step(dt: float, r: Room) -> void:
+	events.clear()
+	coyote = COYOTE if grounded else coyote - dt
+	buffer = BUFFER if jump_press else buffer - dt
+	dash_wait -= dt; drop -= dt; stun -= dt
+	if swap_press and Game.has("ring") and dash <= 0.0:
+		elara = not elara; plunge = false; events.append("swap")
+	if dash_press and elara and dash_wait <= 0.0 and stun <= 0.0 and (grounded or (Game.has("mist") and air_dash)):
+		if not grounded: air_dash = false
+		dash = DASH_TIME; dash_wait = DASH_TIME + DASH_WAIT; dash_dir = ax if ax != 0 else face; face = dash_dir
+		plunge = false; events.append("dash")
+	if plunge_press and not elara and not grounded and Game.has("plunge") and not plunge:
+		plunge = true; vel = Vector2(0, 60); events.append("plunge")
+	var side := int(elara)
+	if dash > 0.0:
+		dash -= dt
+		vel = Vector2(dash_dir * DASH_SPEED, 0)
+		if dash <= 0.0:
+			vel.x = dash_dir * RUN[side]
+			# never end a dash inside thorns
+			if hits(r, pos): dash = dt * 0.5
+	elif stun <= 0.0:
+		if ax != 0 and not rooted: face = ax
+		var want: float = 0.0 if rooted or plunge else ax * RUN[side]
+		vel.x = move_toward(vel.x, want, ACCEL[side] * dt)
+	if dash <= 0.0:
+		if buffer > 0.0 and stun <= 0.0 and not plunge and not rooted:
+			if down and grounded and _on_ledge(r):
+				drop = 0.2; buffer = 0; grounded = false; coyote = 0; pos.y += 2
+			elif coyote > 0.0:
+				vel.y = JUMP; buffer = 0; coyote = 0; grounded = false; events.append("jump")
+			elif air_jump and jump_press and Game.has("breath"):
+				vel.y = JUMP * 0.94; air_jump = false; buffer = 0; events.append("jump2")
+		if vel.y < -140 and not jump_hold and stun <= 0.0: vel.y = move_toward(vel.y, -140, 2600 * dt)
+		vel.y = minf(vel.y + (2400.0 if plunge else GRAVITY) * dt, 620.0 if plunge else FALL_MAX)
+	_move_x(vel.x * dt, r)
+	_move_y(vel.y * dt, r)
+
+func _on_ledge(r: Room) -> bool:
+	var cy := floori((pos.y + 1) / Room.T)
+	for cx in range(floori((pos.x - HALF) / Room.T), floori((pos.x + HALF - 0.01) / Room.T) + 1):
+		if r.solid(cx, cy): return false
+	return true
+
+func _move_x(dx: float, r: Room) -> void:
+	if dx == 0.0: return
+	var to := pos + Vector2(dx, 0)
+	if not hits(r, to):
+		pos = to
+		# walk down single steps instead of hopping off them
+		if grounded and vel.y >= 0 and not _floor_at(r, pos.y) and _floor_at(r, pos.y + Room.T): pos.y += Room.T
+		return
+	if grounded and not hits(r, to - Vector2(0, Room.T)):
+		pos = to - Vector2(0, Room.T)
+		return
+	var edge := (floorf((to.x + signf(dx) * HALF) / Room.T) + (0.0 if dx > 0 else 1.0)) * Room.T
+	var stop := edge - signf(dx) * (HALF + 0.01)
+	if (stop - pos.x) * dx >= 0.0: pos.x = stop
+	vel.x = 0
+
+func _floor_at(r: Room, y: float) -> bool:
+	if absf(fposmod(y, Room.T)) > 0.01: return false
+	var cy := roundi(y / Room.T)
+	for cx in range(floori((pos.x - HALF) / Room.T), floori((pos.x + HALF - 0.01) / Room.T) + 1):
+		if r.solid(cx, cy) or r.ledge(cx, cy, elara): return true
+	return false
+
+func _move_y(dy: float, r: Room) -> void:
+	var was := grounded
+	var x0 := floori((pos.x - HALF) / Room.T); var x1 := floori((pos.x + HALF - 0.01) / Room.T)
+	grounded = false
+	if dash > 0.0 and not was: return
+	if dy >= 0.0:
+		var from := ceili(pos.y / Room.T - 0.001); var to := floori((pos.y + dy + 0.01) / Room.T)
+		for cy in range(from, to + 1):
+			for cx in range(x0, x1 + 1):
+				if r.solid(cx, cy, ghostly()) or (drop <= 0.0 and r.ledge(cx, cy, elara)):
+					if plunge and r.at(cx, cy) == "X":
+						events.append("break"); Game.flags["broken:" + r.name] = true
+						continue
+					pos.y = cy * Room.T; vel.y = 0; grounded = true
+					air_jump = true; air_dash = true
+					if plunge: plunge = false; events.append("slam")
+					elif not was: events.append("land")
+					return
+		pos.y += dy
+	else:
+		var head := pos.y - TALL
+		var cy := floori((head + dy) / Room.T)
+		for cx in range(x0, x1 + 1):
+			if r.solid(cx, cy):
+				pos.y = (cy + 1) * Room.T + TALL; vel.y = 0
+				return
+		pos.y += dy
+	if r.at(floori(pos.x / Room.T), floori((pos.y - 4) / Room.T)) == "^": events.append("spike")

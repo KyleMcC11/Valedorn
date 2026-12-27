@@ -1,0 +1,179 @@
+class_name Hero
+extends Node2D
+## Caelen and Elara: reads input, drives the Motor, plays the poses and lands the blows.
+
+const RUNS := [[16, 17, 18, 45, 19, 2, 20, 21, 22, 44, 23, 42], [16, 17, 18, 46, 19, 4, 20, 21, 22, 42, 5, 23]]
+const LIGHT := [
+	[[0, 48, 49, 50, 10, 11, 51, 40], [51, 40, 32, 49, 33, 50, 34, 48], [48, 50, 34, 9, 35, 11, 51, 40]],
+	[[0, 48, 49, 50, 10, 11, 51, 40], [51, 40, 32, 50, 33, 10, 11, 51], [40, 32, 49, 50, 33, 10, 51, 40]]]
+const HEAVY := [48, 50, 9, 9, 49, 9, 50, 10, 11, 51, 40]
+const PARRY := [24, 25, 25, 26, 26, 27]
+const EVADE := [24, 25, 25, 26, 26, 27]
+
+var m := Motor.new()
+var main: Node
+var spr: Sprite2D
+var mat: ShaderMaterial
+var act := ""            # light, heavy, parry, cast, hurt, drink, rest
+var age := 0.0
+var span := 0.0
+var combo := 0
+var queued := false
+var struck := {}
+var safe_time := 0.0
+var parry_time := 0.0
+var land_time := 0.0
+var swap_time := 0.0
+var run_phase := 0.0
+var lift := 0.0          # smooths single steps
+var last_safe := Vector2.ZERO
+var ghosts: Array = []
+var ghost_clock := 0.0
+var lamp: PointLight2D
+var dead := false
+
+func _ready() -> void:
+	z_index = 5
+	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = 7; spr.offset = Vector2(8, -38); add_child(spr)
+	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
+	lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.position = Vector2(0, -40); lamp.height = 40; add_child(lamp)
+	skin()
+
+func skin() -> void:
+	spr.texture = RoomView.art("elara" if m.elara else "caelen")
+	lamp.color = Color(0.45, 0.85, 1.0) if m.elara else Color(1.0, 0.8, 0.6)
+	lamp.energy = 1.15 if m.elara else 0.95; lamp.texture_scale = 2.4 if m.elara else 2.1
+	mat.set_shader_parameter("rim_color", Color(0.45, 0.85, 1.0) if m.elara else Color(1.0, 0.68, 0.42))
+	mat.set_shader_parameter("rim", 1.0 if Game.fx[5] else 0.0)
+
+func begin(a: String, time: float) -> void:
+	act = a; age = 0; span = time; struck.clear(); queued = false
+
+func body() -> Rect2: return Rect2(m.pos.x - 8, m.pos.y - 46, 16, 46)
+
+func reach() -> Rect2:
+	var w := 58.0 if act == "heavy" or m.elara else 52.0
+	return Rect2(m.pos.x + (0.0 if m.face > 0 else -w), m.pos.y - 56, w, 56)
+
+func tick(dt: float, r: Room) -> void:
+	safe_time -= dt; parry_time -= dt; land_time -= dt; swap_time -= dt; age += dt
+	Game.mana = minf(100, Game.mana + 6 * dt)
+	var free := act == ""
+	if act != "" and age >= span:
+		if act == "light" and queued: combo = (combo + 1) % 3; begin("light", 0.36 if combo < 2 else 0.44); main.swing()
+		else: act = ""; free = true
+	var locked := act in ["hurt", "rest", "drink"] or dead
+	m.ax = 0 if locked else int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left"))
+	m.jump_press = not locked and Input.is_action_just_pressed("jump")
+	m.jump_hold = Input.is_action_pressed("jump"); m.down = Input.is_action_pressed("down")
+	m.swap_press = not locked and Input.is_action_just_pressed("swap") and swap_time < 0.0
+	m.dash_press = not locked and Input.is_action_just_pressed("dash")
+	m.plunge_press = not locked and free and Input.is_action_just_pressed("heavy")
+	# a jump or dodge cancels the end of a swing
+	if act in ["light", "heavy"] and age > span * 0.62 and (m.jump_press or m.dash_press): act = ""
+	m.rooted = act in ["light", "heavy", "parry", "cast", "drink", "rest"] and m.grounded
+	if not locked and not m.plunge and m.dash <= 0:
+		if Input.is_action_just_pressed("light"):
+			if act == "": combo = 0; begin("light", 0.36); main.swing()
+			elif act == "light" and age > 0.08: queued = true
+		elif Input.is_action_just_pressed("heavy") and free and m.grounded: begin("heavy", 0.62); Game.sfx("heavy")
+		elif Input.is_action_just_pressed("parry") and free and m.grounded and not m.elara: begin("parry", 0.42); parry_time = 0.26
+		elif Input.is_action_just_pressed("bolt") and free and m.elara and Game.mana >= 24:
+			Game.mana -= 24; begin("cast", 0.34); main.shoot(m.pos + Vector2(m.face * 22, -34), Vector2(m.face * 330, 0), true); Game.sfx("bolt")
+		elif Input.is_action_just_pressed("flask") and free and m.grounded and Game.flasks > 0 and Game.hp < Game.max_hp:
+			Game.flasks -= 1; begin("drink", 0.7); Game.hp = mini(Game.max_hp, Game.hp + 3); main.burst(m.pos + Vector2(0, -30), Color(1.8, 0.5, 0.5), 14); Game.sfx("shrine", 1.4)
+	var y0 := m.pos.y; var was_ground := m.grounded
+	m.step(dt, r)
+	if was_ground and m.grounded and absf(m.pos.y - y0) > 1: lift += y0 - m.pos.y
+	lift = move_toward(lift, 0, 160 * dt)
+	for e in m.events:
+		match e:
+			"jump", "jump2": Game.sfx("jump"); main.dust(m.pos, 4 if e == "jump" else 9)
+			"land": land_time = 0.1; Game.sfx("land"); main.dust(m.pos, 5)
+			"dash": act = ""; safe_time = maxf(safe_time, 0.24); Game.sfx("dash"); main.dust(m.pos, 6)
+			"swap": act = ""; swap_time = 0.26; skin(); main.exchanged()
+			"plunge": begin("plunge", 9.0)
+			"slam": act = ""; land_time = 0.22; main.slam(m.pos)
+			"break": main.broke()
+			"spike": main.spiked()
+	if m.grounded and act != "plunge" and r.solid(floori(m.pos.x / 20), floori((m.pos.y + 2) / 20)): last_safe = m.pos
+	if act in ["light", "heavy"]:
+		var p := age / span
+		if p > (0.3 if act == "light" else 0.5) and p < (0.62 if act == "light" else 0.75):
+			main.strike(reach(), (2 if combo < 2 else 4) if act == "light" else 5, struck, act == "heavy" or combo == 2)
+	if act == "plunge": main.strike(Rect2(m.pos.x - 16, m.pos.y - 30, 32, 46), 4, struck, true)
+
+func harm(from_x: float, amount := 1) -> bool:
+	if safe_time > 0 or dead: return false
+	Game.hp -= amount; safe_time = 1.1; begin("hurt", 0.32); m.plunge = false; m.dash = 0
+	m.vel = Vector2(signf(m.pos.x - from_x) * 170, -170); m.stun = 0.28; m.grounded = false
+	Game.sfx("hurt")
+	return true
+
+func pose() -> int:
+	var s := int(m.elara)
+	if dead: return [14, 8, 15][mini(2, int(age * 5))]
+	var p := clampf(age / maxf(span, 0.01), 0, 0.999)
+	match act:
+		"light": return LIGHT[s][combo][int(p * 8)]
+		"heavy": return HEAVY[int(p * 11)]
+		"parry": return PARRY[int(p * 6)]
+		"cast": return 35 if p > 0.25 else 48
+		"hurt": return 14
+		"rest": return 15
+		"drink": return 1
+		"plunge": return 34 if not m.elara else 47
+	if m.dash > 0: return EVADE[clampi(int((1.0 - m.dash / Motor.DASH_TIME) * 6), 0, 5)] if m.elara else 32
+	if swap_time > 0 and m.grounded: return 12
+	if not m.grounded:
+		var v := m.vel.y
+		if v < -330: return 44
+		if v < -230: return 29
+		if v < -120: return 45
+		if v < -30: return 30
+		if v < 80: return 46
+		if v < 190: return 6
+		if v < 290: return 47
+		return 31
+	if land_time > 0: return 43 if land_time > 0.05 else 42
+	if absf(m.vel.x) > 20: return RUNS[s][int(run_phase) % 12]
+	return 0 if fmod(main.clock, 1.7) < 0.95 else 1
+
+func show_frame(dt: float) -> void:
+	position = (m.pos + Vector2(0, lift)).round()
+	run_phase = run_phase + absf(m.vel.x) * dt / (13.0 if m.elara else 11.5) if m.grounded and absf(m.vel.x) > 20 else 0.0
+	spr.frame = pose(); spr.flip_h = m.face < 0; spr.offset.x = 8.0 * m.face
+	mat.set_shader_parameter("rim_dir", Vector2(-1.0 if m.face > 0 else 1.0, -1))
+	mat.set_shader_parameter("flash", clampf(1.0 - age * 9, 0, 1) if act == "hurt" else clampf(swap_time * 3, 0, 0.7))
+	mat.set_shader_parameter("flash_color", Color(1, 0.9, 0.8) if act == "hurt" else (Color(0.5, 0.9, 1) if m.elara else Color(1, 0.8, 0.4)))
+	spr.visible = dead or act == "hurt" or safe_time < 0 or m.dash > 0 or fmod(safe_time, 0.12) < 0.07
+	ghost_clock -= dt
+	if (m.dash > 0 or m.plunge) and ghost_clock <= 0:
+		ghost_clock = 0.035; ghosts.append([m.pos, spr.frame, m.face, 0.22])
+	for g in ghosts: g[3] -= dt
+	ghosts = ghosts.filter(func(g): return g[3] > 0)
+	queue_redraw()
+
+func _draw() -> void:
+	if m.grounded:   # contact shadow
+		draw_rect(Rect2(-15, -1, 30, 2), Color(0, 0, 0, 0.35)); draw_rect(Rect2(-10, -2, 20, 4), Color(0, 0, 0, 0.3))
+	for g in ghosts:
+		var o: Vector2 = (g[0] - position).round(); var f: int = g[1]
+		draw_set_transform(o, 0, Vector2(g[2], 1))
+		draw_texture_rect_region(RoomView.art("elara" if m.elara else "caelen"), Rect2(-80, -94, 176, 112), Rect2(f % 8 * 176, f / 8 * 112, 176, 112), (Color(0.5, 1.2, 1.7) if m.elara else Color(1.7, 0.7, 0.4)) * Color(1, 1, 1, g[3] * 2.2))
+	draw_set_transform(Vector2.ZERO)
+	if act in ["light", "heavy"]:
+		var p := age / span; var a := 0.28 if act == "light" else 0.5
+		if p > a and p < a + 0.24: _arc((p - a) / 0.24)
+
+func _arc(k: float) -> void:
+	var c := Color(0.8, 1.7, 2.2) if m.elara else Color(2.2, 1.8, 1.4)
+	var rad := 46.0 if act == "light" else 54.0; var flat: float = [0.5, 0.95, 0.8][combo] if act == "light" else 1.0
+	for i in 30:
+		var u := i / 30.0
+		if u > k * 1.7 or u < k * 1.7 - 0.75: continue
+		var ang := lerpf(-1.35, 1.0, u) if combo != 1 or act == "heavy" else lerpf(1.0, -1.2, u)
+		var thick := 1 + int(5.0 * sin(PI * clampf((u - (k * 1.7 - 0.75)) / 0.75, 0, 1)))
+		for j in thick:
+			var q := Vector2(cos(ang) * (rad - j * 2) * m.face, sin(ang) * (rad - j * 2) * flat - 30)
+			draw_rect(Rect2(q.round(), Vector2(2, 2)), c if j < 2 else Color(c.r, c.g, c.b, 0.45))
