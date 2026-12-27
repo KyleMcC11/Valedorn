@@ -258,8 +258,8 @@ def dusk(tones,seed):
 save(O+'bg_oldsteps_living',dusk('2f2740 46364f 63465c 845763 a56c68 c4866f dba37a ebbf8a f6d9a2 fdedc4',52))
 save(O+'bg_oldsteps_dead',dusk('0c1a26 122a3a 1a3d50 255366 356c7d 4c8794 6ba2a8 90bcba b7d5cc def0e4',52))
 # the drowned city seen through the windows: two ranks of roofs and spires, lit from the right
-def city(name,seed,tones,base,big):
-    h,w=355,640;Y,X=np.mgrid[0:h,0:w].astype(np.float32);r=np.random.default_rng(seed);C=[np.array([int(c[i:i+2],16) for i in(0,2,4)]) for c in tones.split()];out=np.zeros((h,w,4),np.uint8)
+def city(name,seed,tones,base,big,w=640,far=0):
+    h=355;Y,X=np.mgrid[0:h,0:w].astype(np.float32);r=np.random.default_rng(seed);C=[np.array([int(c[i:i+2],16) for i in(0,2,4)]) for c in tones.split()];out=np.zeros((h,w,4),np.uint8)
     def fill(m,c): out[m,:3]=C[c];out[m,3]=255
     def body(x,wd,top):
         m=(abs(X-x)<wd)&(Y>=top);fill(m,1);fill(m&(X-x>wd*.35),2);fill(m&(X-x>wd-1.5),3);fill(m&(X-x<-wd*.55),0)
@@ -278,14 +278,16 @@ def city(name,seed,tones,base,big):
             for q in range(int(x-wd),int(x+wd),6): fill((abs(X-q-1.5)<1.6)&(Y>=t-4)&(Y<t+1),1)
         x+=wd*r.uniform(1.,1.7)
     if big:     # one ruined minster, its nave open to the sky
-        for x,wd,t,sp in((236,15,46,44),(276,15,58,0),(512,11,50,46)): body(x,wd,t);[spire(x+q*wd,3.2,t,18) for q in(-1,1)];(spire(x,wd*.8,t,sp) if sp else None)
-        if True:
-            m=(X>291)&(X<395)&(Y>100+smooth(h,w,4,6,3)*2);fill(m,1)
+        for x,wd,t,sp in[(x+o,wd,t,sp) for o in((0,) if w<700 else (120,820)) for x,wd,t,sp in((236,15,46,44),(276,15,58,0),(512,11,50,46))]: body(x,wd,t);[spire(x+q*wd,3.2,t,18) for q in(-1,1)];(spire(x,wd*.8,t,sp) if sp else None)
+        for o in((0,) if w<700 else (120,820)):
+            m=(X>291+o)&(X<395+o)&(Y>100+smooth(h,w,4,6,3)*2);fill(m,1)
             for q in range(7):
-                a=306+q*15;d=np.maximum(np.where(Y<126,np.hypot(abs(X-a)+3,Y-126)-8.5,abs(X-a)-5.5),Y-165);out[(d<0)&m]=0;fill((d>=0)&(d<1.6)&m&(X>a),3)
+                a=306+o+q*15;d=np.maximum(np.where(Y<126,np.hypot(abs(X-a)+3,Y-126)-8.5,abs(X-a)-5.5),Y-165);out[(d<0)&m]=0;fill((d>=0)&(d<1.6)&m&(X>a),3)
                 fill((abs(X-a-7.5)<2)&(Y>82+(q*7%5)*3)&(Y<h),1);fill((abs(X-a-8.8)<.8)&(Y>84+(q*7%5)*3),3)
     else:       # the long aqueduct
         top=base+18-X*.05;m=(Y>top)&(Y<top+70);fill(m,1);fill((abs(Y-top)<1.2),3);u=(X%34)-17;d=np.where(Y<top+26,np.hypot(u,Y-top-26)-12,abs(u)-12);out[(d<0)&m]=0;fill((d>=0)&(d<1.4)&m&(u<0),3)
     Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8),np.full((h,w),128,np.uint8),np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
 city('van_steps_far',5,'6d4a5c 7d5564 95656a c08872',30,False);city('van_steps_mid',9,'33263c 443146 5d3f50 a36a5e',84,True)
+city('van_parish_far',15,'6d4a5c 7d5564 95656a c08872',26,False,1100);city('van_parish_mid',29,'33263c 443146 5d3f50 a36a5e',80,True,1100)
+save(O+'bg_parish_living',dusk('332842 4a3750 684659 875662 a86a67 c78a70 deab7d edc592 f7dfab fef1ca',61));save(O+'bg_parish_dead',dusk('0c1a26 122a3a 1a3d50 255366 356c7d 4c8794 6ba2a8 90bcba b7d5cc def0e4',61))
 print('old steps painted')

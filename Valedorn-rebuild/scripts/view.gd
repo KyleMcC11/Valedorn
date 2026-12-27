@@ -124,7 +124,7 @@ func _draw_tiles() -> void:
 	for y in room.lines:
 		for x in room.cols:
 			match room.at(x, y):
-				"X": if _cell(x, y) : tiles.draw_texture_rect_region(crack, Rect2(x * T, y * T, T, T), Rect2(x * T % 100, y * T % 60, T, T))
+				"X": if _cell(x, y) and not painted: tiles.draw_texture_rect_region(crack, Rect2(x * T, y * T, T, T), Rect2(x * T % 100, y * T % 60, T, T))
 				"T": tiles.draw_texture_rect_region(thorn, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
 				"^": tiles.draw_texture(spike, Vector2(x * T, y * T + 6))
 				"B": if room.solid(x, y): tiles.draw_texture(art("grille"), Vector2(x * T, y * T))
@@ -297,6 +297,7 @@ func stain(p: Vector2, c: Color, s: int) -> void:
 	stains.queue_redraw()
 
 func rebuild() -> void:
+	if painted and painted.loose: painted.loose.visible = not Game.flags.has("broken:" + room.name)
 	tiles.queue_redraw(); occlude(); _shade()
 
 func set_realm(e: bool, from: Vector2, now := false) -> void:
@@ -313,22 +314,22 @@ func _ring(k: String, v) -> void:
 	if painted: painted.realm(k, v)
 
 ## Each place has its own air: the colour everything far away sinks into. Living, then dead.
-const AIR := {bridge = ["d09682", "65949d"], oldsteps = ["b87a70", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
+const AIR := {bridge = ["d09682", "65949d"], oldsteps = ["b87a70", "65949d"], parish = ["b87a70", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
 	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"],
 	wheat = ["8b7a58", "d9b05c"], rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
-const OPEN := ["oldsteps", "wheat", "rampart", "bridge", "belltower", "cathedral", "tree"]
+const OPEN := ["parish", "oldsteps", "wheat", "rampart", "bridge", "belltower", "cathedral", "tree"]
 
 func _paint() -> void:
-	var open: bool = room.bg in OPEN or room.bg == "ward"
+	var open: bool = room.bg in OPEN or painted != null or room.bg == "ward"
 	ambient.color = (Color(0.98, 0.96, 0.95) if open else Color(0.86, 0.83, 0.84)) if not elara else (Color(0.62, 0.84, 0.96) if open else Color(0.52, 0.72, 0.84))
 	if room.theme == "wheat": ambient.color = Color(0.93, 0.9, 0.86) if not elara else Color(1.04, 0.93, 0.76)   # the dead remember the harvest
 	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.3)
 	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.8, 0.95, 1.0, 0.3)
 	for k in planks: planks[k].queue_redraw()
-	var air := Color(AIR[room.bg][int(elara)])
+	var airs: Array = Painted.AIRS[painted.mood] if painted else AIR[room.bg]; var air := Color(airs[int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
 	if painted: painted.queue_redraw(); mist.material.set_shader_parameter("amount", 0.12)
-	depth.tint(Color(AIR[room.bg][0]), Color(AIR[room.bg][1]))
+	depth.tint(Color("b87a70") if painted else Color(airs[0]), Color("65949d") if painted else Color(airs[1]))
 	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:

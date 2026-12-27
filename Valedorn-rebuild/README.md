@@ -39,7 +39,12 @@ Few flat tones, no grain: far things pale, the walk lit at its edges, the ground
 Colours for each place are in `tools/make_far.py`, `tools/make_ground.py` and `AIR` in `scripts/view.gd`.
 
 ## Painted rooms
-Old Steps is the first room painted whole instead of built from repeated stone. `tools/paint_old_steps.py` paints its pictures (`art/room_old_steps_back`, `_front`, `_near`), and `scripts/painted.gd` lists what moves in it: light, dust, crows, ropes, cloth, drips. The tiles in `rooms.txt` still decide where you can stand.
+All fourteen rooms of the Weeping Parish are painted whole instead of built from repeated stone. The Crimson Citadel still uses the older tiles.
+
+- `tools/paintkit.py` is the shared kit: stone, windows, arches, roots, and the palettes for each part of the parish.
+- `tools/paint_parish.py` holds each room's own composition; `tools/paint_old_steps.py` paints Old Steps, the first one, and the city outside. To repaint one room: `python3 paint_parish.py smithy`.
+- Each room has `art/room_<name>_back`, `_front` and `_near`. `data/painted/<name>.json` lists what moves in it: light, crows, ropes, cloth, drips, embers.
+- `scripts/painted.gd` puts them together. The tiles in `rooms.txt` still decide where you can stand, so repaint a room after changing its tiles.
 
 `scripts/story.gd` holds the words of the prologue, the tales after each boss and the people you can talk to, from `STORY.md`.
 
@@ -50,5 +55,6 @@ Old Steps is the first room painted whole instead of built from repeated stone. 
     godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
+    godot --write-movie out.avi --fixed-fps 60 res://tests/film_parish.tscn  films every room of the parish
 
 Font: Crimson Text, SIL Open Font License (see fonts/OFL.txt).
