@@ -17,7 +17,7 @@ func _ready() -> void:
 	Game.save_path = "user://film.json"; seed(8); main = load("res://main.tscn").instantiate(); add_child(main); await wait(50); main.start(true); main.toast_time = 0
 	for s in ["ring", "plunge", "mist", "breath"]: Game.abilities[s] = true
 	# lighting off, then on
-	main.hero.m.pos = Vector2(520, 300); main.toggle(6); await wait(50); await snap("light_off"); main.toggle(6); await wait(40); await snap("light_on")
+	main.hero.m.pos = Vector2(520, 300); main.toggle(7); await wait(50); await snap("light_off"); main.toggle(7); await wait(40); await snap("light_on")
 	await keys([[50, ["right"]], [3, ["right", "light"]], [16, ["right"]], [3, ["light"]], [16, []], [3, ["light"]], [30, []], [22, ["right", "jump"]], [3, ["right", "jump", "swap"]], [34, ["right"]], [3, ["dash", "right"]], [40, ["right"]]])
 	await snap("realm")
 	await put("Burial Vault", Vector2(300, 300)); main.cam_pos = main._cam_goal(); await wait(16)

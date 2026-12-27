@@ -29,9 +29,6 @@
 + candelabrum 48 13
 + banner 38 3
 + banner 52 3
-+ column 12 15
-+ column 41 15
-+ column 58 13
 + lantern 29 2
 + urn 37 15 We carved our names beneath the chapel steps.
 + window 32 6
@@ -128,10 +125,6 @@
 + lantern 26 2
 + lantern 35 2
 + lantern 57 2
-+ column 9 15
-+ column 24 15
-+ column 36 15
-+ column 54 15
 + hint 30 15 Cracked mortar. A falling blade would break it.
 + grave 40 15
 + grave 7 15
@@ -214,8 +207,6 @@
 + candelabrum 4 13
 + banner 7 3
 + banner 26 3
-+ column 10 13
-+ column 29 13
 + lantern 15 2
 
 @ Smithy | 6,4 | 1,1 | sanctuary | citadel | 0.35
@@ -243,7 +234,6 @@
 + candelabrum 30 15
 + vessel 3 15
 + lantern 22 2
-+ column 19 15
 + urn 9 15 I left the forge lit for you. It never went out.
 
 @ Tree of Vows | 7,2 | 1,2 | roots | tree | 0.45
@@ -321,8 +311,6 @@
 + candelabrum 61 15
 + lantern 12 2
 + lantern 36 2
-+ column 16 15
-+ column 34 15
 + water 8 30 15
 + urn 45 12 Our last harvest tasted of smoke.
 
@@ -357,7 +345,6 @@
 + lantern 50 2
 + grave 8 13
 + grave 25 13
-+ column 5 13
 
 @ Plague Doctor | 10,3 | 1,1 | roots | ward | 0.7
 ################################
@@ -383,7 +370,6 @@
 + candelabrum 28 13
 + lantern 10 2
 + lantern 21 2
-+ column 2 13
 
 @ Bell Tower | 7,0 | 1,2 | cathedral | belltower | 0.4
 ################################

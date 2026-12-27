@@ -9,6 +9,8 @@ var elara := false
 var back: Sprite2D
 var back_mat: ShaderMaterial
 var mist: ColorRect
+var veil: ColorRect
+var depth: Depth
 var haze: ColorRect
 var shade: Sprite2D
 var tiles: Node2D
@@ -51,7 +53,8 @@ func setup(r: Room, realm: bool) -> void:
 	back.texture = load("res://art/bg_%s_living.png" % r.bg)
 	back_mat = ShaderMaterial.new(); back_mat.shader = load("res://shaders/backdrop.gdshader")
 	back_mat.set_shader_parameter("dead", load("res://art/bg_%s_dead.png" % r.bg)); back.material = back_mat; add_child(back)
-	haze = _fog(-40); mist = _fog(2)
+	depth = Depth.new(); add_child(depth); depth.setup(r)
+	haze = _fog(-47); veil = _fog(-40); mist = _fog(2)
 	tiles = Node2D.new(); tiles.draw.connect(_draw_tiles); add_child(tiles)
 	for k in PLANKS:
 		var n := Node2D.new(); n.draw.connect(_draw_planks.bind(n, k)); n.z_index = 1; add_child(n); planks[k] = n
@@ -207,7 +210,8 @@ func refresh() -> void:
 		l.shadow_enabled = Game.fx[1] and l.get_meta("s")
 	for k in _tex: art(k)
 	shade.visible = true; shade.modulate.a = 1.0 if Game.fx[2] else 0.0
-	mist.visible = Game.fx[4]; haze.visible = Game.fx[4]
+	mist.visible = Game.fx[4]; haze.visible = Game.fx[4]; veil.visible = Game.fx[4] and Game.fx[6]
+	depth.refresh()
 	_paint()
 
 func rebuild() -> void:
@@ -215,12 +219,14 @@ func rebuild() -> void:
 
 func set_realm(e: bool, from: Vector2, now := false) -> void:
 	elara = e
-	back_mat.set_shader_parameter("to_dead", e); back_mat.set_shader_parameter("origin", from)
-	if now: back_mat.set_shader_parameter("radius", 5000.0)
+	_ring("to_dead", e); _ring("origin", from)
+	if now: _ring("radius", 5000.0)
 	else:
-		var tw := create_tween(); tw.tween_method(func(v): back_mat.set_shader_parameter("radius", v), 0.0, 1300.0, 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tw.tween_callback(func(): back_mat.set_shader_parameter("radius", 5000.0))
+		var tw := create_tween(); tw.tween_method(func(v): _ring("radius", v), 0.0, 1300.0, 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_callback(func(): _ring("radius", 5000.0))
 	_paint()
+
+func _ring(k: String, v) -> void: back_mat.set_shader_parameter(k, v); depth.realm(k, v)
 
 func _paint() -> void:
 	var living := {chapel = Color(0.5, 0.39, 0.46), sanctuary = Color(0.48, 0.44, 0.48), roots = Color(0.5, 0.48, 0.41), cathedral = Color(0.47, 0.47, 0.56)}
@@ -232,19 +238,21 @@ func _paint() -> void:
 	for k in planks: planks[k].queue_redraw()
 	var f := Color("a2707c") if not elara else Color("6fb3c4")
 	if room.theme == "roots" and not elara: f = Color("8d9470")
-	for q in [mist, haze]:
-		q.material.set_shader_parameter("tint", f)
+	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", f)
+	depth.tint(Color("5e353c") if room.theme == "chapel" else (Color("565a3c") if room.theme == "roots" else Color("574a50")), Color("2a5a6e"))
+	veil.material.set_shader_parameter("amount", room.fog * 0.6); veil.material.set_shader_parameter("shafts", 0.12)
 	haze.material.set_shader_parameter("amount", room.fog * 0.8); haze.material.set_shader_parameter("shafts", 0.15)
 	mist.material.set_shader_parameter("amount", room.fog * 0.5); mist.material.set_shader_parameter("shafts", 0.0)
-	back_mat.set_shader_parameter("dim", 0.66)
+	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:
 		if l.has_meta("realm"): l.color = Color(0.35, 0.75, 0.9) if elara else Color(1, 0.36, 0.3)
 
-func follow(cam: Vector2) -> void:
+func follow(cam: Vector2, hero := Vector2.ZERO) -> void:
+	depth.follow(cam, hero)
 	var s := room.size(); var spare := Vector2(836 - 640, 470 - 360)
 	var f := Vector2(cam.x / maxf(1, s.x - 640) if s.x > 640 else 0.5, cam.y / maxf(1, s.y - 360) if s.y > 360 else 0.85)
 	back.position = (cam - spare * f.clamp(Vector2.ZERO, Vector2.ONE)).round()
-	for q in [mist, haze]: q.position = cam; q.material.set_shader_parameter("shift", cam * (0.6 if q == haze else 1.2))
+	for q in [mist, haze, veil]: q.position = cam; q.material.set_shader_parameter("shift", cam * (0.3 if q == haze else (0.55 if q == veil else 1.2)))
 
 func _process(dt: float) -> void:
 	t += dt

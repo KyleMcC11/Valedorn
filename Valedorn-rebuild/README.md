@@ -10,6 +10,7 @@ A gamepad is mapped but has not been tried on real hardware.
 - `data/rooms.txt` the whole map, drawn in letters. Edit it and press F5.
 - `scripts/motor.gd` how the heroes move. `hero.gd` attacks and poses. `foe.gd` enemies.
 - `scripts/view.gd` and `shaders/` the look and the lighting.
+- `scripts/depth.gd` the scenery planes for each backdrop: picture, speed, haze, brightness. `tools/make_layers.py` carves the pictures.
 - `scripts/main.gd` rooms, camera, shrines. `hud.gd` screens. `game.gd` abilities and the save.
 - `tools/` the Python scripts that made the pixel art, props and sounds from the v0.9.1 paintings.
 

@@ -81,7 +81,7 @@ func _cam_goal() -> Vector2:
 
 func _place_cam() -> void:
 	var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
-	cam.position = (cam_pos + j).round(); view.follow(cam_pos.round())
+	cam.position = (cam_pos + j).round(); view.follow(cam_pos.round(), hero.m.pos)
 
 func _physics_process(dt: float) -> void:
 	clock += dt; mode_time += dt; banner_time -= dt; toast_time -= dt

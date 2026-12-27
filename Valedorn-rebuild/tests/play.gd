@@ -58,8 +58,8 @@ func _ready() -> void:
 	await put("Sick Ward", Vector2(340, 250)); main.hero.last_safe = Vector2(330, 260); main.hero.m.pos = Vector2(410, 250); await wait(40); check(Game.hp == Game.max_hp - 1, "spikes cost one life and set you back")
 
 	print("Lighting switches")
-	for i in 7: main.toggle(i)
-	check(not Game.fx.has(false) , "single switches then the master switch turns all back on"); main.toggle(6); check(not Game.fx.has(true), "master switch turns everything off"); main.toggle(6)
+	for i in 8: main.toggle(i)
+	check(not Game.fx.has(false) , "single switches then the master switch turns all back on"); main.toggle(7); check(not Game.fx.has(true), "master switch turns everything off"); main.toggle(7)
 
 	print("The Plague Doctor")
 	Game.abilities["mist"] = true; var won := false; var tries := 0

@@ -8,7 +8,7 @@ const RELICS := {
 	mist = ["Mist Step", "Shift in the air, as Elara   Dash through thorns"],
 	breath = ["Second Breath", "Space in the air   Jump once more"],
 }
-const EFFECTS := ["Stone depth", "Soft shadows", "Corner shade", "Glow", "Mist and light shafts", "Rim light"]
+const EFFECTS := ["Stone depth", "Soft shadows", "Corner shade", "Glow", "Mist and light shafts", "Rim light", "Deep scenery"]
 
 var rooms: Array[Room] = []
 var by_cell := {}
@@ -20,7 +20,7 @@ var max_hp := 6
 var flasks := 2
 var mana := 100.0
 var home := {room = "First Vow", x = 430.0, y = 300.0, elara = false}
-var fx := [true, true, true, true, true, true]
+var fx := [true, true, true, true, true, true, true]
 var sounds := {}
 var save_path := SAVE
 
