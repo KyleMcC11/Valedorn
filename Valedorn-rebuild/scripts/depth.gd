@@ -5,23 +5,30 @@ extends Node2D
 
 # picture, speed, haze, brightness, lit by candles, start offset
 const SETS := {
-	nave = [["lay_nave_mid", 0.66, 0.1, 1.0, true, 60], ["fore_stone", 1.35, 0, 1, false, 250]],
-	bridge = [["lay_spires", 0.3, 0.55, 0.8, false, 330], ["lay_ruin_mid", 0.62, 0.22, 0.8, true, 130], ["fore_wild", 1.4, 0, 1, false, 0]],
-	reliquary = [["lay_sanctuary_mid", 0.7, 0.1, 0.95, true, 120], ["fore_iron", 1.35, 0, 1, false, 0]],
-	belltower = [["lay_spires", 0.28, 0.55, 0.8, false, 0], ["lay_cathedral_mid", 0.68, 0.14, 0.85, true, 190], ["fore_stone", 1.35, 0, 1, false, 400]],
-	crypt = [["lay_sanctuary_far", 0.44, 0.36, 0.6, false, 30], ["lay_sanctuary_mid", 0.7, 0.08, 1.0, true, 60], ["fore_iron", 1.35, 0, 1, false, 80]],
-	vault = [["lay_sanctuary_mid", 0.7, 0.1, 0.95, true, 100], ["fore_roots", 1.35, 0, 1, false, 0]],
-	ossuary = [["lay_sanctuary_mid", 0.7, 0.08, 1.0, true, 200], ["fore_roots", 1.35, 0, 1, false, 200]],
-	tree = [["lay_roots_far", 0.42, 0.42, 0.62, false, 100], ["lay_roots_mid", 0.7, 0.08, 0.95, true, 330], ["fore_iron", 1.35, 0, 1, false, 300]],
-	ward = [["lay_ward_mid", 0.66, 0.14, 0.95, true, 90], ["fore_iron", 1.35, 0, 1, false, 500]],
-	citadel = [["lay_chapel_far", 0.45, 0.36, 0.6, false, 0], ["lay_sanctuary_mid", 0.7, 0.1, 0.95, true, 100], ["fore_stone", 1.35, 0, 1, false, 900]],
-	cathedral = [["lay_spires", 0.3, 0.55, 0.85, false, 560], ["lay_cathedral_mid", 0.68, 0.12, 0.9, true, 40], ["fore_stone", 1.35, 0, 1, false, 820]]}
+	nave = [["lay_nave_mid", 0.66, 0.12, 0.8, true, 60], ["rail_chapel", 0.86, 0.1, 0.8, true, 30], ["fore_stone", 1.35, 0, 1, false, 250]],
+	bridge = [["lay_ruin_mid", 0.6, 0.3, 0.95, true, 130], ["fore_wild", 1.4, 0, 1, false, 0]],
+	reliquary = [["rail_sanctuary", 0.86, 0.1, 0.7, true, 0], ["fore_iron", 1.35, 0, 1, false, 0]],
+	belltower = [["lay_cathedral_far", 0.4, 0.66, 1.0, false, 40], ["lay_cathedral_mid", 0.68, 0.18, 0.85, true, 190], ["fore_stone", 1.35, 0, 1, false, 400]],
+	crypt = [["lay_sanctuary_mid", 0.7, 0.14, 0.62, true, 60], ["fore_iron", 1.35, 0, 1, false, 80]],
+	vault = [["fore_roots", 1.35, 0, 1, false, 0]],
+	ossuary = [["lay_sanctuary_mid", 0.7, 0.14, 0.62, true, 200], ["fore_roots", 1.35, 0, 1, false, 200]],
+	tree = [["lay_roots_far", 0.42, 0.6, 1.0, false, 100], ["lay_roots_mid", 0.7, 0.12, 0.85, true, 330], ["fore_iron", 1.35, 0, 1, false, 300]],
+	ward = [["lay_ward_mid", 0.66, 0.12, 0.6, true, 90], ["fore_iron", 1.35, 0, 1, false, 500]],
+	citadel = [["lay_sanctuary_mid", 0.7, 0.12, 0.7, true, 100], ["fore_stone", 1.35, 0, 1, false, 900]],
+	cathedral = [["lay_cathedral_far", 0.42, 0.62, 1.0, false, 200], ["lay_cathedral_mid", 0.68, 0.14, 0.72, true, 40], ["rail_cathedral", 0.86, 0.1, 0.8, true, 60], ["fore_stone", 1.35, 0, 1, false, 820]]}
 var planes: Array = []
 var mists: Array = []
 var room: Room
+var floor_y := 300.0
 
 func setup(r: Room) -> void:
 	room = r
+	var tally := {}
+	for cx in r.cols:
+		var cy := r.lines - 1
+		while cy > 0 and r.at(cx, cy - 1) == "#": cy -= 1
+		tally[cy] = tally.get(cy, 0) + 1
+	for cy in tally: if tally[cy] > tally.get(int(floor_y / 20), 0): floor_y = cy * 20.0
 	var i := 0
 	for d in SETS.get(r.bg, []):
 		var s := Sprite2D.new(); s.centered = false; s.region_enabled = true; s.texture_repeat = TEXTURE_REPEAT_ENABLED
@@ -53,6 +60,9 @@ func follow(cam: Vector2, hero: Vector2) -> void:
 		if s.get_meta("front"):
 			# hangs from the top of the view and grows from the bottom of it
 			s.region_rect = Rect2(x, 0, 640, 360); p.mat.set_shader_parameter("hero", hero)
+		elif h < 100:
+			# a balustrade along the back of the walk
+			s.position.y = floor_y - h; s.region_rect = Rect2(x, 0, 640, h)
 		elif h < 360:
 			# a skyline: it sinks slowly as you climb
 			var up: float = (room.size().y - 360 - cam.y) * 0.12

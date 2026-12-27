@@ -1,6 +1,8 @@
 extends Node2D
 ## Runs the game: rooms, camera, combat results, shrines and screens.
 
+const SHEETS := {fx_hit_spark = preload("res://art/fx_hit_spark.png"), fx_parry = preload("res://art/fx_parry.png"), fx_heavy_landing = preload("res://art/fx_heavy_landing.png")}
+const RISE := {fx_hit_spark = 32, fx_parry = 40}   # these are drawn above their own footing
 const PIC := {urn = preload("res://art/urn.png"), lever = preload("res://art/lever.png"), pedestal = preload("res://art/pedestal.png")}
 var room: Room
 var view: RoomView
@@ -10,9 +12,16 @@ var hud: Control
 var post: ShaderMaterial
 var over: Node2D            # sparks, bolts and numbers
 var foes: Array[Foe] = []
+var fallen: Array[Foe] = []
 var bolts: Array = []
 var bits: Array = []
 var numbers: Array = []
+var effects: Array = []     # short sprite effects from pixelfx
+var blood: Array = []
+var victim: Foe
+var cut := 0
+const FX := preload("res://art/fx.json")
+const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c")}
 var clock := 0.0
 var hold := 0.0             # hit-stop
 var shake := 0.0
@@ -67,7 +76,7 @@ func enter(r: Room) -> void:
 	room = r
 	if view: view.queue_free()
 	for f in foes: if is_instance_valid(f): f.queue_free()
-	foes.clear(); bolts.clear()
+	foes.clear(); fallen.clear(); bolts.clear(); blood.clear(); effects.clear()
 	view = RoomView.new(); add_child(view); move_child(view, 0); view.setup(r, hero.m.elara)
 	for th in r.things:
 		if th.kind in Foe.INFO and not (th.kind == "doctor" and Game.flags.has("boss:doctor")):
@@ -88,9 +97,12 @@ func _physics_process(dt: float) -> void:
 	darkness = move_toward(darkness, 1.0 if mode == "dead" and mode_time > 1.6 else 0.0, dt * 2.0); hurt_glow = move_toward(hurt_glow, 0, dt * 1.6); shake = move_toward(shake, 0, dt * 22)
 	post.set_shader_parameter("bloom", 1.0 if Game.fx[3] else 0.0); post.set_shader_parameter("dark", darkness)
 	post.set_shader_parameter("hurt", hurt_glow + (0.35 if Game.hp <= 1 and mode == "play" else 0.0))
-	post.set_shader_parameter("grade", Vector3(0.95, 1.02, 1.1) if hero.m.elara else Vector3(1.07, 1.0, 0.96))
+	post.set_shader_parameter("grade", Vector3(0.98, 1.0, 1.03) if hero.m.elara else Vector3(1.02, 1.0, 0.98))
 	for p in bits: p.v.y += p.g * dt; p.p += p.v * dt; p.t -= dt
 	bits = bits.filter(func(p): return p.t > 0)
+	_drops(dt)
+	for e in effects: e.t += dt
+	effects = effects.filter(func(e): return e.t * 30.0 < FX.data[e.n].count)
 	for n in numbers: n.p.y -= 26 * dt; n.t -= dt
 	numbers = numbers.filter(func(n): return n.t > 0)
 	if randf() < 0.12: bits.append({p = cam_pos + Vector2(randf() * 640, 360), v = Vector2(randf_range(-8, 8), randf_range(-30, -12)), t = 6.0, g = 0.0, c = Color(1.2, 0.6, 0.25, 0.7) if not hero.m.elara else Color(0.3, 0.9, 1.2, 0.7), s = 1})
@@ -99,6 +111,7 @@ func _physics_process(dt: float) -> void:
 		"dead":
 			hero.age += dt
 			if mode_time > 2.2: respawn(); set_mode("play")
+		"finish": _finishing(dt)
 		"rest": if mode_time > 0.9: set_mode("play")
 		_: _menus()
 	hero.show_frame(dt); _place_cam(); over.queue_redraw(); hud.queue_redraw()
@@ -135,8 +148,12 @@ func _play(dt: float) -> void:
 	var s := room.size(); var mid := hero.m.pos - Vector2(0, 23)
 	if mid.x < 4 or mid.x > s.x - 4: hero.m.pos.x = clampf(hero.m.pos.x, 4, s.x - 4) if not Game.by_cell.has(room.cell + Vector2i(floori((mid.x + signf(mid.x - 100) * 8) / 640), floori(mid.y / 360))) else hero.m.pos.x
 	Game.visited[_cell_key()] = true
+	for f in fallen:
+		if is_instance_valid(f): f.clock -= dt; f.t += dt; if f.clock <= 0: f.queue_free()
+	fallen = fallen.filter(func(f): return is_instance_valid(f) and not f.is_queued_for_deletion())
 	for f in foes:
 		if is_instance_valid(f): f.tick(dt, room, hero)
+	for f in foes: if is_instance_valid(f) and f.state == "dying": fallen.append(f)
 	foes = foes.filter(func(f): return is_instance_valid(f) and f.state != "dying")
 	var boss := foes.any(func(f): return f.kind == "doctor")
 	if boss and hero.m.pos.x > 90 and not room.sealed: room.sealed = true; say("The Plague Doctor bars the way."); Game.sfx("break", 0.8)
@@ -188,15 +205,15 @@ func strike(area: Rect2, damage: int, struck: Dictionary, strong: bool) -> void:
 			if hero.act == "plunge": hero.m.vel.y = -260; hero.m.plunge = false; hero.act = ""
 
 func parried(f: Foe) -> void:
-	f.go("stagger", 1.3); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; Game.mana = minf(100, Game.mana + 25)
+	f.go("kneel", 1.5 if f.kind == "doctor" and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; Game.mana = minf(100, Game.mana + 25)
 	burst(hero.m.pos + Vector2(hero.m.face * 24, -36), Color(2.4, 2.0, 1.2), 22)
 
 func felled(f: Foe) -> void:
-	impact(8, 6); burst(f.pos + Vector2(0, -36), Color(1.4, 0.9, 0.5), 30)
+	impact(8, 6); spray(f.pos + Vector2(0, -34), signf(f.pos.x - hero.m.pos.x), 34, f.kind)
 	if f.kind == "doctor":
 		Game.flags["boss:doctor"] = true; room.sealed = false; bolts.clear(); say("His lantern gutters out. Something still breathes."); Game.sfx("relic", 0.7); shake = 12
 
-func shoot(p: Vector2, v: Vector2, ours: bool, heavy := false) -> void: bolts.append({p = p, v = v, ours = ours, g = 420.0 if heavy else 0.0, t = 3.0})
+func shoot(p: Vector2, v: Vector2, ours: bool, heavy := false) -> void: bolts.append({p = p, v = v, ours = ours, back = false, g = 420.0 if heavy else 0.0, t = 3.0})
 
 func _bolts(dt: float) -> void:
 	for b in bolts:
@@ -205,19 +222,32 @@ func _bolts(dt: float) -> void:
 		if room.solid(floori(b.p.x / 20), floori(b.p.y / 20)) and b.p.y > 40: b.t = 0; burst(b.p, _bolt_color(b), 8)
 		elif b.ours:
 			for f in foes:
-				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(3, b.p.x - b.v.x, false); b.t = 0; Game.sfx("hit", 1.3); impact(2, 2)
-		elif hero.body().grow(3).has_point(b.p):
-			if hero.act in ["light", "heavy"] and signf(b.p.x - hero.m.pos.x) == hero.m.face: b.t = 0; burst(b.p, _bolt_color(b), 10); Game.sfx("parry", 1.3)
-			elif hero.harm(b.p.x - b.v.x * 0.1): b.t = 0; impact(3, 4)
+				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(3, b.p.x - b.v.x, false); b.t = 0; if b.back and f.kind == "sister" and f.state != "dying": f.go("kneel", 2.6)
+				if b.t <= 0: Game.sfx("hit", 1.3); impact(2, 2)
+		elif _swinging() and b.v.x * hero.m.face < 0 and hero.reach().grow(5).has_point(b.p):
+			burst(b.p, _bolt_color(b), 10); Game.sfx("parry", 1.3)
+			if b.g == 0.0: b.ours = true; b.back = true; b.v = _homeward(b.p); b.t = 2.0; impact(4, 3)   # her fire goes home
+			else: b.t = 0
+		elif hero.body().grow(1).has_point(b.p) and hero.harm(b.p.x - b.v.x * 0.1): b.t = 0; impact(3, 4)
 	bolts = bolts.filter(func(b): return b.t > 0)
+
+func _swinging() -> bool: return hero.act in ["light", "heavy"] and hero.age > 0.04 and hero.age < hero.span * 0.75
+
+## A struck bolt flies back to the nearest Sister ahead.
+func _homeward(p: Vector2) -> Vector2:
+	var best := Vector2(hero.m.face * 330, 0); var near_by := 460.0
+	for f in foes:
+		var to: Vector2 = f.pos + Vector2(0, -44) - p
+		if f.kind == "sister" and to.x * hero.m.face > 0 and to.length() < near_by: near_by = to.length(); best = to.normalized() * 350
+	return best
 
 func _bolt_color(b: Dictionary) -> Color: return Color(0.5, 1.6, 2.2) if b.ours or b.g == 0.0 else Color(2.2, 1.1, 0.35)
 
-func slam(p: Vector2) -> void: shake = 6; Game.sfx("break", 1.3); dust(p, 16); strike(Rect2(p.x - 60, p.y - 30, 120, 34), 3, hero.struck, true)
+func slam(p: Vector2) -> void: play_fx("fx_heavy_landing", p, 1); shake = 6; Game.sfx("break", 1.3); dust(p, 16); strike(Rect2(p.x - 60, p.y - 30, 120, 34), 3, hero.struck, true)
 func broke() -> void: Game.sfx("break"); shake = 9; view.rebuild(); for i in 40: bits.append({p = hero.m.pos + Vector2(randf_range(-40, 40), randf_range(0, 40)), v = Vector2(randf_range(-90, 90), randf_range(-180, 20)), t = randf_range(0.5, 1.1), g = 600.0, c = Color(0.45, 0.4, 0.42), s = randi_range(2, 4)})
 func spiked() -> void:
 	if hero.dead: return
-	Game.hp -= 1; Game.sfx("hurt"); impact(6, 7); hurt_glow = 1; hero.safe_time = 1.2; hero.act = ""
+	Game.hp -= 1; Game.sfx("hurt"); impact(6, 7); hurt_glow = 1; hero.safe_time = 1.2; hero.blink = true; hero.act = ""
 	hero.m.pos = hero.last_safe; hero.m.vel = Vector2.ZERO; hero.m.plunge = false; hero.m.dash = 0; darkness = 0.8
 func exchanged() -> void:
 	view.set_realm(hero.m.elara, hero.m.pos - Vector2(0, 24)); Game.sfx("swap", 1.0 if hero.m.elara else 0.8)
@@ -228,7 +258,64 @@ func dust(p: Vector2, n: int) -> void:
 	for i in n: bits.append({p = p + Vector2(randf_range(-10, 10), -1), v = Vector2(randf_range(-40, 40), randf_range(-30, -5)), t = randf_range(0.2, 0.45), g = 30.0, c = Color(0.5, 0.45, 0.45, 0.5), s = 2})
 func number(p: Vector2, n: int, big: bool) -> void: numbers.append({p = p + Vector2(randf_range(-6, 6), 0), n = n, t = 0.7, big = big})
 
+func play_fx(n: String, p: Vector2, way: float) -> void: effects.append({n = n, p = (p + Vector2(0, RISE.get(n, 0))).round(), way = -1.0 if way < 0 else 1.0, t = 0.0})
+
+## Blood flies away from the blow, falls, and marks whatever stone it lands on.
+func spray(p: Vector2, way: float, n: int, kind: String) -> void:
+	if not Game.fx[7]: burst(p, Color(1.4, 1.1, 0.8), n / 2); return
+	for i in n:
+		var fast := randf()
+		blood.append({p = p + Vector2(randf_range(-4, 4), randf_range(-8, 8)), v = Vector2(way * lerpf(20, 230, fast * fast) + randf_range(-30, 30), randf_range(-190, 10)), c = GORE[kind].lerp(Color(0.12, 0.01, 0.03), randf() * 0.55), s = 1 if randf() < 0.55 else (2 if randf() < 0.8 else 3), t = 2.5})
+
+func _drops(dt: float) -> void:
+	for b in blood:
+		b.v.y += 640 * dt; var to: Vector2 = b.p + b.v * dt; b.t -= dt
+		var cx := floori(to.x / 20); var cy := floori(to.y / 20)
+		if room.solid(cx, cy) or room.ledge(cx, cy, hero.m.elara):
+			if b.v.y > 0 and floori(b.p.y / 20) < cy: view.stain(Vector2(to.x, cy * 20), b.c, b.s)
+			b.t = 0
+		b.p = to
+	blood = blood.filter(func(b): return b.t > 0)
+
+# ---- the finishing blow
+
+func _open_foe() -> Foe:
+	for f in foes:
+		if is_instance_valid(f) and f.helpless() and absf(f.pos.x - hero.m.pos.x) < 80 and absf(f.pos.y - hero.m.pos.y) < 40: return f
+	return null
+
+func try_finish() -> bool:
+	var f := _open_foe()
+	if f == null: return false
+	victim = f; cut = 0; hero.m.face = 1 if f.pos.x > hero.m.pos.x else -1; f.face = -hero.m.face
+	hero.begin("finish", 9.0); hero.m.vel = Vector2.ZERO; hero.safe_time = 0; f.go("kneel", 9.0); set_mode("finish"); near = {}
+	return true
+
+func _finishing(dt: float) -> void:
+	if hold > 0: hold -= dt; return
+	hero.age += dt; victim.t += dt; victim.clock -= dt
+	var way := float(hero.m.face); var stand := victim.pos.x - way * (34 if victim.kind != "doctor" else 42)
+	if hero.age < 0.3 and not room.solid(floori(stand / 20), floori((hero.m.pos.y - 4) / 20)): hero.m.pos.x = move_toward(hero.m.pos.x, stand, 190 * dt)
+	var wound := victim.pos + Vector2(-way * 2, -30)
+	if cut == 0 and hero.age >= 0.52:
+		cut = 1; victim.go("impaled", 9.0); hold = 0.12; shake = 7; Game.sfx("hit", 0.7); Game.sfx("heavy", 0.7)
+		spray(wound + Vector2(way * 10, 0), way, 46, victim.kind); play_fx("fx_hit_spark", wound, way)
+	elif cut == 1 and hero.age < 1.12:
+		if randf() < 0.45: spray(wound, way * 0.25, 1, victim.kind)
+	elif cut == 1:
+		cut = 2; hold = 0.07; shake = 5; Game.sfx("slash", 0.8); spray(wound, -way, 26, victim.kind); spray(wound, way, 16, victim.kind)
+		victim.go("dying", {pilgrim = 2.6, sister = 1.5, doctor = 3.2}[victim.kind]); if victim.kind == "doctor": felled(victim)
+		Game.mana = minf(100, Game.mana + 40); Game.hp = mini(Game.max_hp, Game.hp + 1)
+	elif cut == 2 and hero.age > 1.6:
+		foes.erase(victim); fallen.append(victim); hero.act = ""; hero.safe_time = 0.5; set_mode("play")
+
 func _draw_over() -> void:
+	for b in blood: over.draw_rect(Rect2(b.p.round(), Vector2(b.s, b.s + (1 if absf(b.v.y) > 120 else 0))), b.c)
+	for e in effects:
+		var d: Dictionary = FX.data[e.n]; var i := int(e.t * 30.0); var w := int(d.w); var h := int(d.h)
+		over.draw_set_transform(e.p, 0, Vector2(e.way, 1))
+		over.draw_texture_rect_region(SHEETS[e.n], Rect2(-d.px, -d.py, w, h), Rect2(i % int(d.cols) * w, i / int(d.cols) * h, w, h))
+	over.draw_set_transform(Vector2.ZERO)
 	for p in bits: over.draw_rect(Rect2(p.p.round(), Vector2(p.s, p.s)), Color(p.c, p.c.a * clampf(p.t * 4, 0, 1)))
 	for b in bolts:
 		var c := _bolt_color(b); var q: Vector2 = b.p.round(); var k := int(clock * 20) % 2
@@ -241,7 +328,7 @@ func _draw_over() -> void:
 		elif th.kind == "vessel" and not taken(th): over.draw_texture(PIC.urn, Vector2(th.x - 9, th.y - 24), Color(1.6, 0.6, 0.6)); _halo(Vector2(th.x, th.y - 32 + y), Color(2, 0.5, 0.5))
 		elif th.kind == "urn": over.draw_texture(PIC.urn, Vector2(th.x - 9, th.y - 24), Color(0.8, 0.75, 0.75) if not Game.flags.has("memory:" + room.name) else Color(0.4, 0.38, 0.4))
 		elif th.kind == "lever": over.draw_texture(PIC.lever, Vector2(th.x - 11, th.y - 30), Color(0.8, 0.75, 0.75))
-	if room.name == "Plague Doctor" and Game.flags.has("boss:doctor"): _relic({x = 320, y = 260}, "breath", y)
+	if room.name == "Plague Doctor" and Game.flags.has("boss:doctor") and mode != "finish" and fallen.is_empty(): _relic({x = 320, y = 260}, "breath", y)
 
 func _halo(p: Vector2, c: Color) -> void:
 	over.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), c)

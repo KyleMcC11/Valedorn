@@ -31,11 +31,15 @@ func _draw() -> void:
 		"title": _title(); return
 		"map": _map(); return
 	for n in main.numbers: text(str(n.n), n.p - main.cam_pos, 20 if n.big else 14, Color("ffd27a") if n.big else PAPER, true)
-	_bars()
+	if main.mode != "finish": _bars()
 	if main.banner_time > 0 and main.mode == "play":
 		var a := clampf(minf(main.banner_time, 1.0), 0, 1); text(main.room.name, Vector2(320, 74), 24, Color(PAPER, a), true); draw_rect(Rect2(270, 82, 100, 1), Color(GOLD, a))
 	if main.toast_time > 0 and main.mode in ["play", "rest"]: text(main.toast, Vector2(320, 286), 14, Color(PAPER, clampf(main.toast_time, 0, 1)), true)
-	if main.mode == "play" and not main.near.is_empty():
+	if main.mode == "finish":
+		var k: float = clampf(minf(main.mode_time * 6, (1.7 - main.hero.age) * 6), 0, 1); draw_rect(Rect2(0, 0, 640, 34 * k), Color.BLACK); draw_rect(Rect2(0, 360 - 34 * k, 640, 34 * k), Color.BLACK)
+	if main.mode == "play" and main._open_foe() != null:
+		var f: Foe = main._open_foe(); text("K   Finish", f.pos - main.cam_pos + Vector2(0, -66), 14, Color("e0483c"), true)
+	elif main.mode == "play" and not main.near.is_empty():
 		var th: Dictionary = main.near; var p: Vector2 = Vector2(th.x, th.y - 74) - main.cam_pos
 		if th.kind == "hint": text(th.note, Vector2(320, 312), 14, PAPER, true)
 		else: text({shrine = "E   Pray and save", relic = "E   Take", vessel = "E   Take", urn = "E   Remember", lever = "E   Pull", door = "E   Approach"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
@@ -53,17 +57,21 @@ func _draw() -> void:
 		"dead": text("One remains.", Vector2(320, 170), 34, Color(0.75, 0.16, 0.18, clampf(main.mode_time - 0.4, 0, 1)), true)
 		"pause": _pause()
 
+const FRAME := preload("res://art/hud_frame.png")
+const FLASK := preload("res://art/hud_flask.png")
+var shown := 1.0      # the pale part of the bar that drains after a hit
 func _bars() -> void:
-	var h: Hero = main.hero; var c := Color("9ad4e6") if h.m.elara else GOLD
-	draw_circle(Vector2(27, 27), 15, Color(0.05, 0.03, 0.07)); draw_arc(Vector2(27, 27), 15, 0, TAU, 24, c, 1)
-	draw_arc(Vector2(23, 27), 6, 0, TAU, 16, GOLD if not h.m.elara else DIM, 2)
-	if Game.has("ring"): draw_arc(Vector2(31, 27), 6, 0, TAU, 16, Color("9ad4e6") if h.m.elara else DIM, 2)
-	for i in Game.max_hp:
-		var r := Rect2(48 + i * 15, 16, 13, 9); draw_rect(r.grow(1), Color(0.05, 0.03, 0.07)); draw_rect(r, Color("a3202c") if i < Game.hp else Color("2a1c22"))
-		if i < Game.hp: draw_rect(Rect2(r.position, Vector2(13, 2)), Color("dc5a52"))
-	draw_rect(Rect2(47, 28, 92, 5), Color(0.05, 0.03, 0.07)); draw_rect(Rect2(48, 29, Game.mana * 0.9, 3), Color("4d8fb0"))
-	for i in 2: draw_rect(Rect2(48 + i * 10, 37, 7, 9), Color(0.05, 0.03, 0.07)); draw_rect(Rect2(49 + i * 10, 38, 5, 7), Color("d8a24a") if i < Game.flasks else Color("2a2420"))
-	text("Elara" if h.m.elara else "Caelen", Vector2(72, 47), 12, c)
+	var h: Hero = main.hero; var o := Vector2(8, 6); draw_texture(FRAME, o)
+	var full := float(Game.hp) / Game.max_hp; shown = maxf(full, shown - 0.006)
+	draw_rect(Rect2(o + Vector2(42, 13), Vector2(115 * shown, 5)), Color("d9b48a")); draw_rect(Rect2(o + Vector2(42, 13), Vector2(115 * full, 5)), Color("a51f2b")); draw_rect(Rect2(o + Vector2(42, 13), Vector2(115 * full, 1)), Color("e2574c")); draw_rect(Rect2(o + Vector2(42, 17), Vector2(115 * full, 1)), Color("6f121c"))
+	for i in range(1, Game.max_hp): draw_rect(Rect2(o + Vector2(42 + roundf(115.0 * i / Game.max_hp), 13), Vector2(1, 5)), Color(0.04, 0.02, 0.04, 0.6))
+	draw_rect(Rect2(o + Vector2(42, 26), Vector2(roundf(85 * Game.mana / 100.0), 2)), Color("5fa9c4")); draw_rect(Rect2(o + Vector2(42, 26), Vector2(roundf(85 * Game.mana / 100.0), 1)), Color("a9dbe6"))
+	for i in 2: draw_texture_rect_region(FLASK, Rect2(o + Vector2(52 + i * 13, 32), Vector2(11, 16)), Rect2(0 if i < Game.flasks else 11, 0, 11, 16))
+	# the ring of whoever walks is lit
+	for e in [false, true]:
+		if e and not Game.has("ring"): continue
+		var c := o + Vector2(28 if e else 20, 23); var tone := (Color("9ad4e6") if e else Color("e8c367")) if h.m.elara == e else Color("5c4a42")
+		for i in 28: draw_rect(Rect2((c + Vector2.from_angle(i / 28.0 * TAU) * 7).round(), Vector2(2, 2)), tone)
 	for f in main.foes:
 		if f.kind == "doctor" and main.room.sealed:
 			text(Foe.INFO.doctor.name, Vector2(320, 318), 16, PAPER, true); draw_rect(Rect2(169, 325, 302, 8), Color(0.05, 0.03, 0.07)); draw_rect(Rect2(170, 326, 300.0 * f.hp / 60.0, 6), Color("a3202c")); draw_rect(Rect2(170, 326, 300.0 * f.hp / 60.0, 1), Color("dc5a52"))

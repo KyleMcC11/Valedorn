@@ -41,13 +41,19 @@ func _ready() -> void:
 	print("Fighting")
 	await put("Undercrypt", Vector2(380, 300)); var f: Foe = main.foes[0]; var hp0 := f.hp
 	f.pos = Vector2(418, 300); main.hero.m.face = 1; await tap("light"); await wait(20); check(f.hp < hp0, "a strike wounds the pilgrim")
-	await wait(30); f.pos = Vector2(420, 300); f.hp = 9; f.go("windup", 0.5); f.face = -1; await wait(24); await tap("parry"); await wait(14); check(f.state == "stagger", "a timed parry staggers him"); check(Game.hp == Game.max_hp, "and costs no life")
+	await wait(30); f.pos = Vector2(420, 300); f.hp = 9; f.go("windup", 0.5); f.face = -1; await wait(24); await tap("parry"); await wait(14); check(f.state == "kneel", "a timed parry brings him to his knees"); check(Game.hp == Game.max_hp, "and costs no life")
+	Game.hp -= 2; main.hero.m.face = 1; await tap("heavy"); await wait(4); check(main.mode == "finish", "the finishing blow begins"); await wait(140)
+	check(main.mode == "play" and f not in main.foes and Game.hp == Game.max_hp - 1, "it kills him, gives back a life and returns control"); await wait(150); check(not is_instance_valid(f), "the body fades")
+	await put("Undercrypt", Vector2(380, 300)); f = main.foes[0]; f.pos = Vector2(420, 300)
 	for i in 14:
 		if is_instance_valid(f) and f.state != "dying": main.hero.m.face = 1 if f.pos.x > main.hero.m.pos.x else -1; await tap("light"); await wait(24)
 	check(not is_instance_valid(f) or f.state == "dying", "he can be killed")
 	await put("Sick Ward", Vector2(140, 260), true); var s: Foe = main.foes[0]; s.pos = Vector2(260, 230); main.hero.m.face = 1; Game.mana = 100; hp0 = s.hp
 	await tap("bolt"); await wait(30); check(s.hp < hp0 and Game.mana < 90, "Elara's cold fire costs mana and hits")
 
+	await put("Sick Ward", Vector2(140, 260)); s = main.foes[0]; s.pos = Vector2(330, 250); s.go("none", 99.0); main.hero.m.face = 1
+	main.shoot(Vector2(215, 232), Vector2(-165, 0), false); await wait(9); await tap("light"); await wait(50); check(s.state == "kneel", "her own fire, struck back, brings the Sister down")
+	main.hero.m.pos.x = s.pos.x - 50; await wait(20); await tap("heavy"); await wait(4); check(main.mode == "finish", "and she can be finished"); await wait(150); check(main.foes.all(func(q): return q.kind != "sister" or q.pos.x > 600), "she is gone")
 	print("Shrines, dying and saving")
 	await put("West Walk", Vector2(460, 260), true); Game.hp = 2; await tap("use"); await wait(70)
 	check(Game.hp == Game.max_hp, "a shrine heals"); check(FileAccess.file_exists(Game.save_path), "and writes a save")
@@ -58,8 +64,8 @@ func _ready() -> void:
 	await put("Sick Ward", Vector2(340, 250)); main.hero.last_safe = Vector2(330, 260); main.hero.m.pos = Vector2(410, 250); await wait(40); check(Game.hp == Game.max_hp - 1, "spikes cost one life and set you back")
 
 	print("Lighting switches")
-	for i in 8: main.toggle(i)
-	check(not Game.fx.has(false) , "single switches then the master switch turns all back on"); main.toggle(7); check(not Game.fx.has(true), "master switch turns everything off"); main.toggle(7)
+	for i in 9: main.toggle(i)
+	check(not Game.fx.has(false) , "single switches then the master switch turns all back on"); main.toggle(8); check(not Game.fx.has(true), "master switch turns everything off"); main.toggle(8)
 
 	print("The Plague Doctor")
 	Game.abilities["mist"] = true; var won := false; var tries := 0
@@ -75,17 +81,21 @@ func _duel() -> bool:
 	for i in 60 * 90:
 		if not is_instance_valid(d) or d.state == "dying": _free(); return true
 		if Game.hp <= 0: _free(); await wait(170); return false
-		var gap := d.pos.x - h.m.pos.x; _free()
+		if Input.is_action_pressed("light") or Input.is_action_pressed("parry") or Input.is_action_pressed("heavy"): _free(); await wait(1); continue
+		var gap := d.pos.x - h.m.pos.x
+		if absf(gap) <= 48 or h.act != "" or main.mode != "play": _free()
+		Input.action_release("jump"); Input.action_release("flask")
 		var threat := false
 		for b in main.bolts: if not b.ours and absf(b.p.x - h.m.pos.x) < 60 and absf(b.p.y - h.m.pos.y + 20) < 50: threat = true
-		if i % 2 == 0: await wait(1); continue
-		if h.act == "" or (h.act == "light" and not h.queued and d.state in ["stagger", "recover"]):
+		if main.mode == "finish": await wait(1); continue
+		if d.helpless() and absf(gap) < 66 and h.act in ["", "parry"]: Input.action_press("heavy"); await wait(1); continue
+		if h.act == "" or (h.act == "light" and not h.queued and d.state in ["kneel", "recover"]):
 			if d.state == "windup" and d.attack in [0, 2] and d.clock < 0.1: h.m.face = 1 if gap > 0 else -1; Input.action_press("parry")
 			elif threat: Input.action_press("jump")
-			elif Game.hp <= 2 and Game.flasks > 0 and d.state in ["stagger", "recover"]: Input.action_press("flask")
+			elif Game.hp <= 2 and Game.flasks > 0 and d.state in ["kneel", "recover"]: Input.action_press("flask")
 			elif absf(gap) > 48: Input.action_press("right" if gap > 0 else "left")
-			elif d.state in ["stagger", "recover", "chase"]: h.m.face = 1 if gap > 0 else -1; Input.action_press("light")
+			elif d.state in ["kneel", "recover", "chase"]: h.m.face = 1 if gap > 0 else -1; Input.action_press("light")
 		await wait(1)
 	_free(); return false
 func _free() -> void:
-	for a in ["left", "right", "jump", "light", "parry", "flask"]: Input.action_release(a)
+	for a in ["left", "right", "jump", "light", "parry", "flask", "heavy"]: Input.action_release(a)

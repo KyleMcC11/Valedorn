@@ -4,11 +4,11 @@ import sys,numpy as np,cv2
 from PIL import Image
 OUT=sys.argv[1];R=np.random.default_rng(11)
 def hexes(s): return np.array([[int(c[i:i+2],16) for i in(0,2,4)] for c in s.split()],np.float32)
-RAMP=dict(chapel=hexes('120b14 1e131d 2c1c27 3d2832 51363c 684a4a 82625a a08470'),
- sanctuary=hexes('0f0e13 1a191f 28262c 38353b 4b474b 615c5b 7a736c 978e80'),
- roots=hexes('0f0d0c 1a1613 28211b 382f25 4a3f30 5f523d 78694e 948463'),
- cathedral=hexes('10121a 1b1f2a 292e3b 3a404e 4e5563 666c77 82868b a3a39f'),
- front=hexes('050308 08060c 0c0911 120d17 1a131e 251b28'))
+RAMP=dict(chapel=hexes('1a1319 2c2028 43303a 5e444a 7d5d5c 9f7c70 c4a28a'),
+ sanctuary=hexes('15151a 23232a 36353c 4e4b4e 6c6661 8f8674 b8aa8b'),
+ roots=hexes('1a1c1a 292b26 3b3c32 52503f 6d6850 8d8562 b3a77c'),
+ cathedral=hexes('171b29 252c3f 3a4459 556177 75828f 9ca7a8 c9ccbf'),
+ front=hexes('070609 070609 0b090e 0f0c13 141019'))
 def noise(h,w,s,wrap=True):
     n=R.normal(size=(h,w)).astype(np.float32);n=np.tile(n,(3,3));n=cv2.GaussianBlur(n,(0,0),s)[h:2*h,w:2*w];return n/n.std()
 def bricks(h,w,ch=15):
@@ -21,18 +21,20 @@ def bricks(h,w,ch=15):
         g[y:y+1]=1;y+=q
     return g,t
 LEAF=dict(red=hexes('2a0b12 4a1219 6e1c22 93302c b54c3a'),moss=hexes('1a1a0e 2b2d15 41441f 5d5e2c 7c7a3c'))
-def carve(name,h,m,ramp,tone=0,gain=1,k=.62,leaf=None,lc='red'):
-    h=h.astype(np.float32);H,W=h.shape;s=cv2.GaussianBlur(np.pad(h,8,mode='edge'),(0,0),.7)[8:-8,8:-8]
-    gx=cv2.Sobel(s,cv2.CV_32F,1,0)/8;gy=cv2.Sobel(s,cv2.CV_32F,0,1)/8
-    n=np.dstack([-gx*1.1,-gy*1.1,np.ones_like(gx)]);n/=np.linalg.norm(n,axis=2,keepdims=True)
-    L=n@np.array([-.5,-.55,.67],np.float32);hm=np.where(m,h,0);ao=(h-cv2.GaussianBlur(hm,(0,0),7)).clip(-6,3)
-    t=.1+k*L*gain+ao*.022+tone+noise(H,W,5)*.028+R.normal(size=(H,W))*.018
-    r=RAMP[ramp];b=np.array([[0,2],[3,1]])/4-.375;i=t*(len(r)-1)+np.tile(b,(H//2+1,W//2+1))[:H,:W]*.7
-    rgb=r[np.clip(np.round(i),0,len(r)-1).astype(int)]
-    e=m&~(cv2.erode(np.pad(m,1,mode='wrap').astype(np.uint8),np.ones((3,3),np.uint8))[1:-1,1:-1]>0);rgb[e]=r[0] if ramp!='front' else r[3]
+LEAF=dict(red=hexes('3a0f18 5e1820 86262a ad3f35 cf6a4a'))
+sys.path.insert(0,__file__.rsplit('/',1)[0] if '/' in __file__ else '.')
+from flat import mode
+def carve(name,h,m,ramp,tone=0,gain=1,k=.8,leaf=None,lc='red'):
+    """light from the upper left, settled into a few flat tones with crisp edges"""
+    h=h.astype(np.float32);H,W=h.shape;s=cv2.GaussianBlur(np.pad(h,8,mode='edge'),(0,0),.8)[8:-8,8:-8]
+    gx=cv2.Sobel(s,cv2.CV_32F,1,0)/8;gy=cv2.Sobel(s,cv2.CV_32F,0,1)/8;n=np.dstack([-gx*1.1,-gy*1.1,np.ones_like(gx)]);n/=np.linalg.norm(n,axis=2,keepdims=True)
+    L=n@np.array([-.62,-.5,.6],np.float32);t=.05+k*L*gain+np.round(tone*7)/7 if not np.isscalar(tone) else .05+k*L*gain+tone
+    r=RAMP[ramp];i=np.clip(np.round(t*(len(r)-1)),0,len(r)-1).astype(int);i=np.where(m,i,0);i=mode(i,3,2,m)
+    lit=m&~np.roll(m,1,0);i=np.where(lit,np.minimum(i+2,len(r)-1),i);rgb=r[i]
+    if leaf is not None: leaf=mode(leaf,3,2,leaf>0)*(leaf>0)
     if leaf is not None and ramp!='front': p=LEAF[lc];rgb=np.where(leaf[...,None]>0,p[np.clip(leaf-1,0,4)],rgb)
     Image.fromarray(np.dstack([rgb,m*255]).astype(np.uint8)).save(f'{OUT}/{name}.png')
-    Image.fromarray(np.dstack([(n*[1,-1,1]*.5+.5)*255,m*255]).astype(np.uint8)).save(f'{OUT}/{name}_n.png');print(name,W,H,round(float(m.mean()),2))
+    Image.fromarray(np.dstack([(n*[1,-1,1]*.5+.5)*255,m*255]).astype(np.uint8)).save(f'{OUT}/{name}_n.png')
 def shaft(h,m,cx,r,y0,y1,depth=0,wrap=True):
     W=h.shape[1]
     for x in range(int(cx-r),int(cx+r)+1):
@@ -107,14 +109,15 @@ def limb(h,m,x,y,a,r,l,lv,curl=.05,taper=.45,grav=0,dep=0,fork=2):
             j=int(len(pts)*R.uniform(.45,.98));limb(h,m,*pts[j],a+R.choice([-1,1])*R.uniform(.35,.95),max(.7,r*R.uniform(.45,.65)),l*R.uniform(.5,.78),lv-1,curl,taper,grav,dep,fork)
 def bark(h,m,a=1.2): H,W=h.shape;n=cv2.resize(R.normal(size=(H//9+1,W//2+1)).astype(np.float32),(W,H));return np.where(m,h+n*a,h)
 def leaves(h,m,L,x,y,n,sx,sy=None):
-    """a crown: many small leaf shapes, darker below and lighter above"""
+    """a crown: solid clumps with ragged edges, dark beneath and lit on top"""
     H,W=h.shape;sy=sy or sx*.5
-    for _ in range(n):
-        a,b=R.normal(),R.normal()
-        if a*a+b*b>4: continue
-        px,py=int(x+a*sx),int(y+b*sy);t=int(np.clip(3-b*1.1+R.normal()*.7,1,5))
-        for dx,dy in ((0,0),(1,0),(-1,0),(0,1),(0,-1),(2,0),(1,1),(-1,1))[:R.integers(4,9)]:
-            if 0<=py+dy<H: q=(px+dx)%W;L[py+dy,q]=max(1,t-(dy>0));m[py+dy,q]=True;h[py+dy,q]=max(h[py+dy,q],6)
+    for _ in range(max(6,n//26)):
+        cx,cy=x+R.normal()*sx*.75,y+R.normal()*sy*.8;r=R.uniform(6,13);tone=int(np.clip(2.4-(cy-y)/sy*.9+R.normal()*.5,1,4))
+        for dy in range(int(-r),int(r)+1):
+            for dx in range(int(-r*1.5),int(r*1.5)+1):
+                d=(dx/1.5)**2+dy*dy+R.uniform(-1,1)*r*3.2
+                if d<r*r and 0<=int(cy+dy)<H:
+                    X=int(cx+dx)%W;Y=int(cy+dy);L[Y,X]=np.clip(tone+(1 if dy<-r*.35 else (-1 if dy>r*.4 else 0)),1,5);m[Y,X]=True;h[Y,X]=6
 def blank(H,W): return np.zeros((H,W),np.float32),np.zeros((H,W),bool)
 
 # ---- architecture
@@ -134,7 +137,7 @@ def wood(name,trees,W,crowns,n,sx,tone):
         limb(h,m,x,372,-1.57+a,r,150,3,.03,.66,0)
         if r>12:
             for s in(-1,1): limb(h,m,x+s*r*.5,338,np.pi/2-s*1.15,r*.45,46,1,.05,.3)
-    h=bark(h,m,1.4)
+    h=bark(h,m,1.1)
     for x,y,k in crowns: leaves(h,m,L,x,y,int(n*k),sx*k**.5,sx*.42*k**.5)
     carve(name,h,m,'roots',tone,leaf=L)
 wood('lay_roots_mid',((130,19,.06),(560,25,-.05),(900,16,.1)),1100,((60,60,1),(150,26,1.3),(230,72,.8),(330,30,.6),(470,54,1.1),(560,20,1.6),(660,64,1.1),(760,34,.6),(850,70,.9),(930,28,1.3),(1030,60,.9)),420,44,.02)
@@ -166,7 +169,6 @@ h,m=blank(360,1400);L=np.zeros((360,1400),int)      # branches above, thicket be
 for x,a,r in((-10,.35,11),(330,.9,7),(700,2.7,10),(760,.5,7),(1150,2.4,9),(1390,2.9,8)): limb(h,m,x,-8,a,r,150,3,.05,.35,0)
 for x in range(0,1400,7):
     l=int(R.integers(8,34) if R.random()>.25 else R.integers(30,56));limb(h,m,x,364,-1.57+R.normal()*.25,1.6,l,0,.03,.3)
-for x in (40,120,360,430,640,720,900,1120,1200,1340): leaves(h,m,L,x,int(R.integers(0,40)),120,32,15)
 for x in range(20,1400,170): limb(h,m,x,362,-1.1 if (x//170)%2 else -2.0,5,70,2,.09,.3)
 carve('fore_wild',h,m,'front',.1)
 h,m=blank(360,1400)      # an iron fence and rubble along the bottom
@@ -181,3 +183,13 @@ for x in range(10,1400,34):
     if R.random()>.3: limb(h,m,x,-6,1.57+R.normal()*.2,R.uniform(1.5,6),R.integers(30,130),1,.06,.2,0)
 for x in range(0,1400,120): limb(h,m,x,366,-1.57+R.normal()*.4,4,R.integers(20,60),2,.08,.3)
 carve('fore_roots',h,m,'front',.1)
+
+# ---- a balustrade that stands behind the walk
+h,m=blank(44,480);m[0:9]=True;m[36:44]=True;h[0:9]=6;h[1:3]=9;h[36:44]=6;h[37:39]=9;h[7:9]=2
+for x in range(10,480,20):
+    if x in(150,170,390): continue
+    for y in range(9,36): r=[3,3,4,5,6,7,7,6,5,4,3,2.5,2.5,3,4][min(14,int((y-9)/27*15))];shaft(h,m,x,r,y,y+1,2)
+for x in(80,320):
+    m[0:44,x-9:x+10]=True;h[0:44,x-9:x+10]=np.maximum(h[0:44,x-9:x+10],9);h[4:40,x-6:x+7]=7
+m[0:36,144:177]=False;m[0:30,384:397]=False
+for nm,rp in(('chapel','chapel'),('cathedral','cathedral'),('sanctuary','sanctuary')): carve('rail_'+nm,h.copy(),m.copy(),rp)

@@ -18,6 +18,8 @@ var planks := {}
 var lights: Array[PointLight2D] = []
 var occluders: Array[LightOccluder2D] = []
 var flames: Array = []
+var stains: Node2D
+var marks: Array = []
 var ambient: CanvasModulate
 var t := 0.0
 static var _tex := {}
@@ -40,7 +42,7 @@ static func glow_texture() -> Texture2D:
 			for x in 128:
 				var d := Vector2(x - 63.5, y - 63.5).length() / 63.5
 				var a := pow(clampf(1.0 - d, 0, 1), 1.7)
-				a = floorf(a * 12.0 + (0.5 if (x / 2 + y / 2) % 2 == 0 else 0.0)) / 12.0   # stepped falloff suits the pixels
+				a = floorf(a * 7.0 + 0.5) / 7.0   # a few clean rings, no grain
 				i.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0, 1)) * Color(a, a, a, 1))
 		_glow = ImageTexture.create_from_image(i)
 	return _glow
@@ -58,6 +60,7 @@ func setup(r: Room, realm: bool) -> void:
 	tiles = Node2D.new(); tiles.draw.connect(_draw_tiles); add_child(tiles)
 	for k in PLANKS:
 		var n := Node2D.new(); n.draw.connect(_draw_planks.bind(n, k)); n.z_index = 1; add_child(n); planks[k] = n
+	stains = Node2D.new(); stains.z_index = 2; stains.draw.connect(func(): for m in marks: stains.draw_rect(m[0], m[1])); add_child(stains)
 	shade = Sprite2D.new(); shade.centered = false; shade.z_index = 3; shade.scale = Vector2(4, 4); shade.texture_filter = TEXTURE_FILTER_NEAREST; add_child(shade)
 	for th in r.things: _prop(th)
 	occlude(); _shade(); refresh(); set_realm(realm, Vector2.ZERO, true)
@@ -72,23 +75,25 @@ func _cell(cx: int, cy: int) -> bool:
 	return room.at(cx, cy) == "#" or (room.at(cx, cy) == "X" and room.solid(cx, cy))
 
 func _draw_tiles() -> void:
-	var body := art("body_" + room.theme); var cap := art("cap_" + room.theme); var cw := cap.get_width(); var ch := cap.get_height()
-	var bw := 240; var bh := 120
+	# the mass of the ground is almost black; only its edges are stone that catches the light
+	var body := art("body_" + room.theme); var cap := art("cap_" + room.theme); var side := art("side_" + room.theme); var under := art("under_" + room.theme)
+	var ch := cap.get_height()
+	for y in room.lines:
+		for x in room.cols:
+			if _cell(x, y): tiles.draw_texture_rect_region(body, Rect2(x * T, y * T, T, T), Rect2(x * T % 240, y * T % 120, T, T))
 	for y in room.lines:
 		for x in room.cols:
 			if not _cell(x, y): continue
-			tiles.draw_texture_rect_region(body, Rect2(x * T, y * T, T, T), Rect2(x * T % bw, y * T % bh, T, T))
-			if not _cell(x - 1, y) and x > 0: tiles.draw_rect(Rect2(x * T, y * T, 1, T), Color(1, 0.9, 0.8, 0.22)); tiles.draw_rect(Rect2(x * T - 1, y * T, 1, T), Color(0.05, 0.03, 0.07))
-			if not _cell(x + 1, y) and x < room.cols - 1: tiles.draw_rect(Rect2(x * T + T - 1, y * T, 1, T), Color(0, 0, 0, 0.45)); tiles.draw_rect(Rect2(x * T + T, y * T, 1, T), Color(0.05, 0.03, 0.07))
-			if not _cell(x, y + 1) and y < room.lines - 1: tiles.draw_rect(Rect2(x * T, y * T + T - 3, T, 3), Color(0, 0, 0, 0.5))
-	# carved caps along every exposed top
+			if y < room.lines - 1 and not _cell(x, y + 1): tiles.draw_texture_rect_region(under, Rect2(x * T, y * T, T, T), Rect2(x * T % 480, 0, T, T))
+			if x > 0 and not _cell(x - 1, y): tiles.draw_texture_rect_region(side, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 480, T, T))
+			if x < room.cols - 1 and not _cell(x + 1, y): tiles.draw_texture_rect_region(side, Rect2(x * T + T, y * T, -T, T), Rect2(0, y * T % 480, T, T))
 	for y in range(1, room.lines):
 		for x in room.cols:
 			if _cell(x, y) and not _cell(x, y - 1):
 				var deep := 1
 				while deep * T < ch and _cell(x, y + deep): deep += 1
 				var h := mini(ch, deep * T)
-				tiles.draw_texture_rect_region(cap, Rect2(x * T, y * T - 3, T, h), Rect2(x * T % (cw - T), 0, T, h))
+				tiles.draw_texture_rect_region(cap, Rect2(x * T, y * T - 2, T, h), Rect2(x * T % 480, 0, T, h))
 	var crack := art("crack"); var thorn := art("thorn"); var spike := art("spike"); var bars := art("gate")
 	for y in room.lines:
 		for x in room.cols:
@@ -131,9 +136,9 @@ func _shade() -> void:
 	for y in h:
 		for x in w:
 			var s := soft.get_pixel(x, y).r; var d := wide.get_pixel(x, y).r; var a: float
-			if hard.get_pixel(x, y).r > 0.5: a = clampf((d - 0.7) * 2.4, 0, 0.8)
-			else: a = clampf(s * 0.55 + d * 0.3 - 0.04, 0, 0.6)
-			a = floorf(a * 16.0 + (0.5 if (x + y) % 2 == 0 else 0.0)) / 16.0
+			if hard.get_pixel(x, y).r > 0.5: a = 0.0
+			else: a = clampf(s * 0.5 + d * 0.2 - 0.12, 0, 0.36)
+			a = floorf(a * 12.0 + 0.5) / 12.0
 			out.set_pixel(x, y, Color(0.02, 0.01, 0.04, a))
 	shade.texture = ImageTexture.create_from_image(out)
 
@@ -173,7 +178,7 @@ func _block(r: Rect2) -> void:
 
 func lamp(at: Vector2, c: Color, reach: float, energy: float, shadow := true) -> PointLight2D:
 	var l := PointLight2D.new(); l.texture = glow_texture(); l.texture_scale = reach / 64.0; l.position = at; l.color = c; l.energy = energy; l.height = 26
-	l.set_meta("e", energy); l.set_meta("s", shadow); l.shadow_filter = Light2D.SHADOW_FILTER_PCF13; l.shadow_filter_smooth = 5.0; l.shadow_color = Color(0, 0, 0, 0.8)
+	energy *= 0.34; l.set_meta("e", energy); l.energy = energy; l.set_meta("s", shadow); l.shadow_filter = Light2D.SHADOW_FILTER_PCF13; l.shadow_filter_smooth = 5.0; l.shadow_color = Color(0, 0, 0, 0.8)
 	add_child(l); lights.append(l)
 	return l
 
@@ -214,6 +219,14 @@ func refresh() -> void:
 	depth.refresh()
 	_paint()
 
+## A spot of blood on the top of a stone, sometimes running down its face.
+func stain(p: Vector2, c: Color, s: int) -> void:
+	var x := roundf(p.x); c = Color(c.r * 1.5, c.g * 1.5, c.b * 1.5, 0.88)
+	marks.append([Rect2(x - s, p.y - 1 - randi() % 2, s * 2 + randi() % 3, 1), c]); marks.append([Rect2(x - s + 1, p.y, s + 1, 1), c.darkened(0.2)])
+	if s > 1 and randf() < 0.5: marks.append([Rect2(x, p.y + 1, 1, randi_range(2, 9)), c.darkened(0.25)])
+	while marks.size() > 700: marks.pop_front()
+	stains.queue_redraw()
+
 func rebuild() -> void:
 	tiles.queue_redraw(); occlude(); _shade()
 
@@ -228,21 +241,21 @@ func set_realm(e: bool, from: Vector2, now := false) -> void:
 
 func _ring(k: String, v) -> void: back_mat.set_shader_parameter(k, v); depth.realm(k, v)
 
+## Each place has its own air: the colour everything far away sinks into. Living, then dead.
+const AIR := {bridge = ["d09682", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
+	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"]}
+const OPEN := ["bridge", "belltower", "cathedral", "tree"]
+
 func _paint() -> void:
-	var living := {chapel = Color(0.5, 0.39, 0.46), sanctuary = Color(0.48, 0.44, 0.48), roots = Color(0.5, 0.48, 0.41), cathedral = Color(0.47, 0.47, 0.56)}
-	var c: Color = living[room.theme]
-	if elara: c = Color(c.get_luminance() * 0.72, c.get_luminance() * 1.05, c.get_luminance() * 1.32)
-	ambient.color = c
-	planks["c"].modulate = Color(1.35, 1.3, 1.2) if not elara else Color(1, 0.9, 0.8, 0.3)
-	planks["e"].modulate = Color(1.3, 1.45, 1.55) if elara else Color(0.8, 0.95, 1.0, 0.3)
+	var open: bool = room.bg in OPEN or room.bg == "ward"
+	ambient.color = (Color(0.98, 0.96, 0.95) if open else Color(0.86, 0.83, 0.84)) if not elara else (Color(0.62, 0.84, 0.96) if open else Color(0.52, 0.72, 0.84))
+	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.3)
+	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.8, 0.95, 1.0, 0.3)
 	for k in planks: planks[k].queue_redraw()
-	var f := Color("a2707c") if not elara else Color("6fb3c4")
-	if room.theme == "roots" and not elara: f = Color("8d9470")
-	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", f)
-	depth.tint(Color("5e353c") if room.theme == "chapel" else (Color("565a3c") if room.theme == "roots" else Color("574a50")), Color("2a5a6e"))
-	veil.material.set_shader_parameter("amount", room.fog * 0.6); veil.material.set_shader_parameter("shafts", 0.12)
-	haze.material.set_shader_parameter("amount", room.fog * 0.8); haze.material.set_shader_parameter("shafts", 0.15)
-	mist.material.set_shader_parameter("amount", room.fog * 0.5); mist.material.set_shader_parameter("shafts", 0.0)
+	var air := Color(AIR[room.bg][int(elara)])
+	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
+	depth.tint(Color(AIR[room.bg][0]), Color(AIR[room.bg][1]))
+	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:
 		if l.has_meta("realm"): l.color = Color(0.35, 0.75, 0.9) if elara else Color(1, 0.36, 0.3)
@@ -267,5 +280,5 @@ func _draw() -> void:
 		var p: Vector2 = flames[i]; var k := int(t * 9 + i * 1.7) % 4
 		var a := Color(1.6, 0.8, 0.25) if not elara else Color(0.5, 1.3, 1.6)
 		# drawn unlit-bright so the glow pass picks them up
-		draw_rect(Rect2(p.x - 1, p.y - 3 - k % 2, 3, 4 + k % 2), a * 2.2)
-		draw_rect(Rect2(p.x, p.y - 5 - (1 if k == 2 else 0), 1, 5), Color(3.5, 3.2, 2.2))
+		draw_rect(Rect2(p.x - 1, p.y - 3 - k % 2, 3, 4 + k % 2), a * 1.2)
+		draw_rect(Rect2(p.x, p.y - 5 - (1 if k == 2 else 0), 1, 5), Color(1.5, 1.45, 1.2))

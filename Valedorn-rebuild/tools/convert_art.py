@@ -66,10 +66,19 @@ for side,who in enumerate(['caelen','elara']):
         W[oy+sy:oy+h2,ox+sx:ox+w2]=c[sy:h2,sx:w2]
         rgb,al=shrink(W,CH/W.shape[0]);rgb=cv2.resize(rgb,(CW,CH),interpolation=cv2.INTER_NEAREST) if rgb.shape[:2]!=(CH,CW) else rgb
         al=cv2.resize(al,(CW,CH),interpolation=cv2.INTER_NEAREST) if al.shape!=(CH,CW) else al
-        bl=cv2.GaussianBlur(rgb,(0,0),1);rgb=np.clip((rgb+(rgb-bl)*.7-20)*1.18+16,0,255)
+        bl=cv2.GaussianBlur(rgb,(0,0),1);rgb=np.clip((rgb+(rgb-bl)*.7-20)*(1.08 if side else 1.18)+16,0,255)
         fr.append((rgb,al>.42))
-    pal=palette(np.concatenate([r[m] for r,m in fr]),30)
-    A=np.zeros((7*CH,8*CW,3),np.float32);M=np.zeros((7*CH,8*CW),bool)
+    import rig_heroes
+    stage,*extra=getattr(rig_heroes,who)(SRC)      # frames 52 on: standing, wounded, gesture
+    for group in extra:
+        for C in group:
+            q=cv2.resize(C,(CW,CH),interpolation=cv2.INTER_AREA);al=q[...,3]/255;rgb=q[...,:3]/np.maximum(al[...,None],1e-3);bl=cv2.GaussianBlur(rgb,(0,0),1);fr.append((np.clip((rgb+(rgb-bl)*.7-20)*(1.08 if side else 1.18)+16,0,255),al>.42))
+    # small but precious colours, such as skin and flame, are given extra weight
+    px=np.concatenate([r[m] for r,m in fr]);f=px.astype(int);skin=(f[:,0]>150)&(f[:,0]-f[:,2]>38)&(f[:,1]>95);fire=(f[:,2]-f[:,0]>45)&(f[:,2]>110)
+    pale=(f.min(1)>105)&(f.max(1)-f.min(1)<34)
+    if side: px=np.concatenate([px]+[px[skin]]*10+[px[fire]]*14+[px[pale]]*5)
+    pal=palette(px,38 if side else 30);RW=(len(fr)+7)//8
+    A=np.zeros((RW*CH,8*CW,3),np.float32);M=np.zeros((RW*CH,8*CW),bool)
     for i,(r,m) in enumerate(fr):
         r=snap(r,pal);edge=N.binary_dilation(m)&~m
         r[edge]=(16,11,20);m=m|edge
