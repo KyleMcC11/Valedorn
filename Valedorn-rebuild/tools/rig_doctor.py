@@ -12,20 +12,21 @@ def boot(poly,y,x0,x1):
     for k in range(5): a[y-12*(k+1):y-12*k,x0:x1]=s[::1 if k%2 else -1]
     return a
 foot,heel=boot(FOOT,584,100,140),boot(HEEL,592,262,308);heel[...,:3]*=.75
-body=without(P,[HEAD,HAND,LAMP,CANE,FIST,FOOT,HEEL],[CANE,FIST,[(112,100),(208,84),(240,102),(200,150),(118,150)],[(82,240),(100,240),(100,400),(82,400)]])
-tip=cane.copy();tip[:468]=0;y,x=grid(P);S=Stage(160,148,.158,(84,140),(178,630))
-def pose(dx=0,dy=0,lean=0,h=0,la=0,lamp_a=0,ca=0,f=(0,0,0),b=(0,0,0),ph=0,amp=6,drag=0,sink=0,fall=0,legs=True,smear=None,lamp_on=True):
+vial=cut(P,[(170,262),(192,262),(192,334),(170,334)]);body=without(P,[HEAD,HAND,LAMP,CANE,FIST,FOOT,HEEL],[CANE,FIST,[(112,100),(208,84),(240,102),(200,150),(118,150)],[(82,240),(100,240),(100,400),(82,400)]])
+y,x=grid(P);S=Stage(160,148,.158,(84,140),(178,630))
+def pose(dx=0,dy=0,lean=0,h=0,la=0,lamp_a=0,ca=0,f=(0,0,0),b=(0,0,0),ph=0,amp=6,drag=0,sink=0,fall=0,legs=True,lamp_on=True,up=0,held=False):
     C=S.new();G=R(fall,(130,625)) if fall else np.eye(3);B=G@T(dx,dy+sink)@R(lean,(190,540))
     if legs: S.put(C,heel,G@T(dx+b[0],-b[1])@R(b[2],(280,600)));S.put(C,foot,G@T(dx+f[0],-f[1])@R(f[2],(110,600)))
     # the cloak: swings from the shoulders, trails behind, and folds as he sinks
     t=ss(200,630,y);out=ss(230,440,x);w=(amp*np.sin(ph-y/62.-x/150.)*t*(.5+out)+drag*t*(.35+out));k=0.
     if sink: k=np.where(y>300,-(np.minimum(y,630)-300)/330*min(sink,240),0)
     S.put(C,warp(body,w,k),B);S.put(C,head,B@R(h,(172,120)))
-    A=B@R(ca,(258,262))
-    if smear: S.smear(C,tip,[B@R(smear+(ca-smear)*i/40,(258,262)) for i in range(41)])
+    A=B@T(0,-up)@R(ca,(258,262))
     S.put(C,cane,A);S.put(C,fist,A);L=B@R(la,(116,222))
     if lamp_on:
         q=L@np.array([52,236,1]);S.put(C,lamp,T(q[0]-52,q[1]-236)@R(lamp_a,(52,236)))
+    if held: q=L@np.array([52,214,1]);S.put(C,vial,T(q[0]-181,q[1]-318)@R(20,(181,318)))
+    q=S.o@L@np.array([52,232,1]);S.points.append([round(float(q[0]*S.s),1),round(float(q[1]*S.s),1)])
     S.put(C,hand,L);return S.floor(C,641)
 def step(t,back=False):
     t%=1;r=130
@@ -35,15 +36,17 @@ def step(t,back=False):
 A={};c=lambda i,n,o=0:sin(i/n*2*pi+o)
 A['idle']=(7,[pose(dy=5+4*c(i,12),h=2.5*c(i,12,-.9)+(5 if 7<=i<=9 else 0),la=2*c(i,12,-.6),lamp_a=7*c(i,12,-1.2),ca=0,ph=i/12*2*pi) for i in range(12)])
 A['walk']=(12,[pose(dy=6+5*cos(4*pi*i/12),lean=2.5,h=3*cos(4*pi*i/12-1.2),la=6*c(i,12),lamp_a=16*c(i,12,-1),ca=-13*c(i,12,.4)-4,f=step(i/12),b=step(i/12+.5,True),ph=4*pi*i/12,amp=8,drag=16) for i in range(12)])
-W=[(.15,-10,2),(.45,-60,-2),(.8,-125,-6),(1,-165,-9),(1,-172,-10),(1,-174,-10)]
-A['windup']=(0,[pose(dx=16*a,dy=6,sink=14*a,lean=l,h=5*a,ca=k,la=6*a,lamp_a=-12*a,drag=-14*a,b=(16*a,0,0),ph=i) for i,(a,k,l) in enumerate(W)])
-A['strike']=(0,[pose(dx=-24,lean=4,ca=-118,smear=-172,f=(-16,14,-6),b=(24,0,0),drag=26,lamp_a=20),pose(dx=-62,sink=20,lean=13,h=-6,ca=-46,smear=-112,f=(-36,0,0),b=(40,0,-8),drag=44,lamp_a=34,la=-10),pose(dx=-66,sink=26,lean=15,h=-7,ca=-34,smear=-50,f=(-38,0,0),b=(42,0,-9),drag=36,lamp_a=24,la=-8)]+[pose(dx=-66,sink=26,lean=15,h=-7,ca=-32+i,f=(-38,0,0),b=(42,0,-9),drag=22-8*i,lamp_a=8-10*i,la=-6) for i in range(2)])
-A['recover']=(0,[pose(dx=-60*(1-u),sink=22*(1-u),dy=5*u,lean=13*(1-u),h=-5*(1-u),ca=-30*(1-u),f=(-36*(1-u),0,0),b=(40*(1-u),7*sin(pi*u),0),drag=-10*sin(pi*u),lamp_a=-12*(1-u)) for u in(0,.25,.5,.75,.95)])
-A['lamp_up']=(0,[pose(dx=8*a,lean=-5*a,h=9*a,la=-78*a,lamp_a=14*(1-a)+3*sin(i*2),ca=-6*a,ph=i,drag=-8*a) for i,a in enumerate((.2,.5,.8,1,1,1))])
-A['lamp_throw']=(0,[pose(dx=-20,lean=5,h=-3,la=-44,lamp_a=46,ca=-6,drag=18),pose(dx=-34,sink=10,lean=9,h=-6,la=-6,lamp_a=58,ca=-10,f=(-20,0,0),drag=28),pose(dx=-34,sink=10,lean=9,h=-6,la=6,lamp_a=20,ca=-10,f=(-20,0,0),drag=14),pose(dx=-28,sink=6,lean=6,h=-3,la=4,lamp_a=-22,ca=-6,f=(-16,0,0),drag=4)])
-A['crouch']=(0,[pose(dx=14*a,sink=70*a,lean=8*a,h=-8*a,ca=-52*a,la=8*a,lamp_a=-10*a,drag=-20*a,b=(26*a,0,0)) for a in(.3,.7,1,1)])
-A['dash']=(0,[pose(dx=-40,sink=46,lean=21,h=-14,ca=-84,smear=-60 if i==0 else None,la=18,lamp_a=50+8*sin(i*2),f=(-34,6,-8),b=(52,10,-22),drag=60+8*sin(i*2.4),ph=i*2,amp=12) for i in range(4)])
-A['call']=(0,[pose(dy=-4*a,lean=-7*a,h=13*a,la=-88*a,lamp_a=5*sin(i*1.7),ca=-168*a,drag=12*sin(i*1.4),ph=i*1.6,amp=6+10*a) for i,a in enumerate((.25,.6,.9,1,1,1,1,1))])
+# Every attack comes from something he carries. The lantern on its chain is drawn by the game, so those frames leave the hand empty.
+A['whirl']=(12,[pose(dx=6*c(i,6),dy=3,lean=-4+4*c(i,6,1),h=6*c(i,6),la=-74+10*c(i,6),ca=-8,ph=i/6*2*pi,amp=13,drag=10*c(i,6,2),lamp_on=False) for i in range(6)])
+A['lash']=(0,[pose(dx=-18,lean=3,la=-84,ca=-10,f=(-14,10,-6),b=(22,0,0),drag=30,lamp_on=False),pose(dx=-46,sink=16,lean=11,h=-6,la=-34,ca=-14,f=(-30,0,0),b=(36,0,-6),drag=46,ph=1,lamp_on=False),pose(dx=-54,sink=24,lean=15,h=-8,la=2,ca=-16,f=(-36,0,0),b=(40,0,-9),drag=40,ph=2,lamp_on=False),pose(dx=-52,sink=22,lean=13,h=-6,la=-2,ca=-14,f=(-36,0,0),b=(40,0,-9),drag=24,ph=3,lamp_on=False)])
+A['draw']=(0,[pose(dx=22*a,sink=20*a,lean=-14*a,h=14*a,la=-64*a,ca=-6*a,drag=-14*a,ph=i,lamp_on=False,held=True) for i,a in enumerate((.3,.7,1,1))])
+A['toss']=(0,[pose(dx=-24,lean=6,h=-4,la=-96,ca=-8,drag=24,f=(-18,8,-5),lamp_on=False),pose(dx=-52,sink=24,lean=20,h=-14,la=-14,ca=-12,drag=36,f=(-26,0,0),b=(24,0,0),lamp_on=False),pose(dx=-50,sink=24,lean=18,h=-12,la=8,ca=-12,drag=20,f=(-26,0,0),b=(24,0,0),lamp_on=False),pose(dx=-28,sink=6,lean=6,h=-3,la=2,ca=-8,drag=6,f=(-18,0,0),b=(16,0,0),lamp_on=False)])
+A['inhale']=(0,[pose(dx=22*a,dy=-8*a,lean=-15*a,h=30*a,la=8*a,lamp_a=-10*a,ca=8*a,drag=-22*a,amp=6+8*a,ph=i*1.3) for i,a in enumerate((.25,.55,.85,1,1))])
+A['breathe']=(10,[pose(dx=-44+4*c(i,4),sink=34,lean=23+2*c(i,4),h=-30+4*c(i,4),la=12,lamp_a=16+8*c(i,4),ca=-12,f=(-24,0,0),b=(28,0,-5),drag=34+10*c(i,4),amp=14,ph=i/4*2*pi) for i in range(4)])
+A['raise']=(0,[pose(dx=14*a,dy=-14*a,lean=-9*a,h=22*a,la=-30*a,lamp_a=-14*a,up=190*a,ca=0,drag=-10*a,amp=6+9*a,ph=i*1.4) for i,a in enumerate((.25,.6,.9,1,1))])
+A['plant']=(0,[pose(dx=-8,sink=20,lean=5,h=-6,up=60,ca=-4,drag=30,la=6,lamp_a=22),pose(dx=-10,sink=84,lean=17,h=-24,up=-6,ca=-6,drag=40,la=14,lamp_a=34,amp=16),pose(dx=-10,sink=82,lean=16,h=-22,up=-6,ca=-6,drag=20,la=13,lamp_a=-12,amp=14,ph=2),pose(dx=-9,sink=78,lean=15,h=-20,up=-6,ca=-6,drag=8,la=12,lamp_a=8,amp=10,ph=4)])
+A['scatter']=(0,[pose(dy=-8*(1-a),sink=210*a,lean=-4,h=14*(1-a)-10*a,la=-30*a,lamp_a=20,ca=-20*a,amp=10+34*a,ph=i*1.7,drag=20*sin(i*2),legs=a<.3,lamp_on=a<.5) for i,a in enumerate((.12,.35,.62,.88))])
+A['unfurl']=(0,[pose(dy=-10,lean=-6,h=17,la=-38,lamp_a=10*c(i,4),up=26,ca=-10,amp=26,drag=14*c(i,4),ph=i/4*2*pi) for i in range(4)])
 A['hurt']=(0,[pose(dx=22,lean=-9,h=15,la=-14,lamp_a=-34,ca=10,drag=-26),pose(dx=14,lean=-5,h=7,la=-6,lamp_a=22,ca=5,drag=-12)])
 A['kneel']=(6,[pose(dx=6,sink=150,lean=8+2*c(i,8),h=-15-4*c(i,8,-1),ca=-24+c(i,8),la=16,lamp_a=-8+5*c(i,8),legs=False,ph=i/8*2*pi,amp=4) for i in range(8)])
 A['impaled']=(0,[pose(dx=0,sink=162,lean=-8,h=26,la=-34,lamp_a=-30,ca=14,legs=False),pose(dx=4,sink=166,lean=-4,h=20,la=-22,lamp_a=18,ca=6,legs=False),pose(dx=6,sink=168,lean=2,h=8,la=-8,lamp_a=-8,ca=-10,legs=False)])

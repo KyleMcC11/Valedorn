@@ -103,3 +103,10 @@ build('crypt',wall(3,niche=True),'0c0c10 15151a 1f1f24 353334 524d45 6b5e45 9482
 build('ossuary',wall(9,cap=130,heap=True),'0c0a0d 171319 241e24 3a3033 5c4d42 6b5e45 948260 bfa97c '+CL,'081118 0e1a24 142632 21394a 335468 477580 64969c 91b9b7 '+CC)
 build('ward',wall(5,arch=False,windows=(0,1,2,3),shafts=True),'25271e 34372a 42463560'[:20]+' 5b5e46 77785a a9a884 c9c69d e4e0b8 '+CL,'122029 1a303b 24404d 34586a 49778a 74a3ad 9cc2c4 c6dedb '+CC)
 build('citadel',wall(8,cap=140,banners=((104,54,250),(313,54,220),(522,54,262),(731,54,236))),'0e0b0f 18131a 231b22 38292e 57403a 6b5e45 948260 bfa97c '+CL,'081118 0e1a24 142632 21394a 335468 477580 64969c 91b9b7 '+CC)
+
+# ---- the Crimson Citadel
+T3=((60,40,120),(110,20,70),(300,54,150),(352,22,90),(585,36,110),(700,60,170),(765,24,96));T4=((190,34,70),(450,46,96),(500,20,60),(810,30,64))
+scene('rampart',sky('w','3a1720 58202a 7c2e30 a34638 c5663f dc8d52 efb878',45,(470,205,40,None),base=.7),[(('8a3f3a 9c4d40 b1604a',262,16,95),dict(towers=T4,fade=70)),(('4d222b 612c30 7a3a37',330,12,103),dict(towers=T3,rough=1.4,fade=90))],
+ sky('w',ice,45,(470,190,30,None)),['4c7785 5d8896 729fa8','2c5060 3a6373 4b7685'])
+build('foundry',wall(12,cap=150,windows=(0,2),shafts=False),'0d090a 171012 221718 3a2521 5e3a28 a3391c d9692a f3b050 '+CL,'081118 0e1a24 142632 21394a 335468 2f7d93 58b0bf a8e0dc '+CC)
+build('keep',wall(21,cap=140,windows=(1,3),banners=((104,60,268),(522,60,244))),'10090d 1b0f15 27161c 422329 6b3a37 6e1522 a02430 cf4a3e '+CL,'081118 0e1a24 142632 21394a 335468 2f6478 4b8c9e 86bcc4 '+CC)

@@ -64,10 +64,13 @@ for side,who in enumerate(['caelen','elara']):
         h,w=c.shape[:2];sy,sx=max(0,-oy),max(0,-ox)
         h2=min(h,W.shape[0]-oy);w2=min(w,W.shape[1]-ox)
         W[oy+sy:oy+h2,ox+sx:ox+w2]=c[sy:h2,sx:w2]
+        if not side: big=globals().setdefault('BIG',[]);q=W.copy();q[...,:3]*=q[...,3:]/255;big.append(cv2.resize(q,(273,174),interpolation=cv2.INTER_AREA))
         rgb,al=shrink(W,CH/W.shape[0]);rgb=cv2.resize(rgb,(CW,CH),interpolation=cv2.INTER_NEAREST) if rgb.shape[:2]!=(CH,CW) else rgb
         al=cv2.resize(al,(CW,CH),interpolation=cv2.INTER_NEAREST) if al.shape!=(CH,CW) else al
         bl=cv2.GaussianBlur(rgb,(0,0),1);rgb=np.clip((rgb+(rgb-bl)*.7-20)*(1.08 if side else 1.18)+16,0,255)
         fr.append((rgb,al>.42))
+    if not side:
+        import tempfile;np.save(tempfile.gettempdir()+'/valedorn_poses.npy',np.stack(BIG))   # the same poses, larger, for the General
     import rig_heroes
     stage,*extra=getattr(rig_heroes,who)(SRC)      # frames 52 on: standing, wounded, gesture
     for group in extra:

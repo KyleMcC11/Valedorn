@@ -14,6 +14,8 @@ const BUFFER := 0.13
 const DASH_TIME := 0.24
 const DASH_SPEED := 400.0
 const DASH_WAIT := 0.5
+const THREAD := 190.0                # how far the Red Thread reaches
+const REEL := 540.0
 
 var pos := Vector2(200, 300)         # the point between the feet
 var vel := Vector2.ZERO
@@ -30,6 +32,9 @@ var dash_dir := 1
 var plunge := false
 var stun := 0.0
 var drop := 0.0
+var reel := false                    # being drawn along the Red Thread
+var ring := Vector2.ZERO
+var ring_wait := 0.0
 var events: Array[String] = []       # cleared each step: jump, land, dash, swap, break, spike
 
 # intent, set before each step
@@ -39,12 +44,13 @@ var jump_hold := false
 var dash_press := false
 var swap_press := false
 var plunge_press := false
+var thread_press := false
 var down := false
 var rooted := false                  # attacking on the ground
 
 func copy() -> Motor:
 	var m := Motor.new()
-	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop"]:
+	for k in ["pos", "vel", "elara", "face", "grounded", "coyote", "buffer", "air_jump", "air_dash", "dash", "dash_wait", "dash_dir", "plunge", "stun", "drop", "reel", "ring", "ring_wait"]:
 		m.set(k, get(k))
 	return m
 
@@ -64,7 +70,7 @@ func step(dt: float, r: Room) -> void:
 	events.clear()
 	coyote = COYOTE if grounded else coyote - dt
 	buffer = BUFFER if jump_press else buffer - dt
-	dash_wait -= dt; drop -= dt; stun -= dt
+	dash_wait -= dt; drop -= dt; stun -= dt; ring_wait -= dt
 	if swap_press and Game.has("ring") and dash <= 0.0:
 		elara = not elara; plunge = false; events.append("swap")
 	if dash_press and elara and dash_wait <= 0.0 and stun <= 0.0 and (grounded or (Game.has("mist") and air_dash)):
@@ -73,6 +79,11 @@ func step(dt: float, r: Room) -> void:
 		plunge = false; events.append("dash")
 	if plunge_press and not elara and not grounded and Game.has("plunge") and not plunge:
 		plunge = true; vel = Vector2(0, 60); events.append("plunge")
+	if thread_press and Game.has("thread") and not reel and stun <= 0.0:
+		var a := reachable(r)
+		if a != Vector2.INF:
+			ring = a; reel = true; dash = 0.0; plunge = false; grounded = false; face = face if absf(a.x - pos.x) < 6 else (1 if a.x > pos.x else -1); events.append("thread")
+	if reel: _pull(dt, r); return
 	var side := int(elara)
 	if dash > 0.0:
 		dash -= dt
@@ -97,6 +108,31 @@ func step(dt: float, r: Room) -> void:
 		vel.y = minf(vel.y + (2400.0 if plunge else GRAVITY) * dt, 620.0 if plunge else FALL_MAX)
 	_move_x(vel.x * dt, r)
 	_move_y(vel.y * dt, r)
+
+## The nearest iron ring overhead, on the side they face, with nothing in the way.
+func reachable(r: Room) -> Vector2:
+	var best := Vector2.INF; var score := 1e9; var from := pos - Vector2(0, 30); var way := ax if ax != 0 else face
+	for a in r.anchors:
+		var to := a - from; var far := to.length()
+		if far > THREAD or to.y > -14 or (a == ring and ring_wait > 0.0): continue
+		var cost := far + to.y * 0.7 + (90.0 if to.x * way < -24 else 0.0)
+		if cost >= score: continue
+		var clear := true
+		for i in range(1, int(far / 8)):
+			var q := from + to * (i * 8.0 / far)
+			if r.solid(floori(q.x / Room.T), floori(q.y / Room.T)): clear = false; break
+		if clear: best = a; score = cost
+	return best
+
+## Drawn to the ring, then thrown a little past it with the air jump and dash restored.
+func _pull(dt: float, r: Room) -> void:
+	var goal := ring + Vector2(0, 50); var to := goal - pos; var was := pos
+	var stepv := to.limit_length(REEL * dt); vel = to.normalized() * REEL
+	_move_x(stepv.x, r); _move_y(stepv.y, r); grounded = false
+	if to.length() < 12 or pos.distance_to(was) < REEL * dt * 0.3 or stun > 0.0:
+		reel = false; ring_wait = 0.55; air_jump = true; air_dash = true; coyote = 0.0
+		if stun <= 0.0: vel = Vector2(ax * RUN[int(elara)], -300)
+		events.append("fling")
 
 func _on_ledge(r: Room) -> bool:
 	var cy := floori((pos.y + 1) / Room.T)
@@ -154,4 +190,4 @@ func _move_y(dy: float, r: Room) -> void:
 				pos.y = (cy + 1) * Room.T + TALL; vel.y = 0
 				return
 		pos.y += dy
-	if r.at(floori(pos.x / Room.T), floori((pos.y - 4) / Room.T)) == "^": events.append("spike")
+	if r.at(floori(pos.x / Room.T), floori((pos.y - 4) / Room.T)) in ["^", "m"]: events.append("spike")

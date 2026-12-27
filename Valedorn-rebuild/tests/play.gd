@@ -67,13 +67,53 @@ func _ready() -> void:
 	for i in 9: main.toggle(i)
 	check(not Game.fx.has(false) , "single switches then the master switch turns all back on"); main.toggle(8); check(not Game.fx.has(true), "master switch turns everything off"); main.toggle(8)
 
+	print("Fighting styles")
+	await put("Undercrypt", Vector2(300, 300)); var a1: Foe = main.foes[0]; a1.pos = Vector2(400, 300); a1.go("none", 99.0); main.hero.m.face = 1; hp0 = a1.hp; await tap("heavy"); await wait(45); check(a1.hp < hp0, "Caelen's heavy blow splits the floor and reaches further than his sword")
+	await put("Undercrypt", Vector2(400, 300), true); a1 = main.foes[0]; a1.pos = Vector2(345, 300); a1.go("none", 99.0); main.hero.m.face = 1; hp0 = a1.hp; await tap("heavy"); await wait(45); check(a1.hp < hp0, "Elara's ring strikes behind her too")
 	print("The Plague Doctor")
+	for mv in ["whirl", "vials", "breath", "bones", "crows"]:
+		await put("Plague Doctor", Vector2(250, 260)); var dd: Doctor = main.foes[0]; dd.pos = Vector2(400, 260); dd.fresh = false; dd.move = mv; dd.sweeps = 2; dd.beat = 0
+		if mv == "whirl": dd._begin_whirl(0.5)
+		else: dd.go({vials = "draw", breath = "inhale", bones = "raise", crows = "scatter"}[mv], 0.4)
+		var hurt_by := false
+		for i in 170:
+			Game.hp = Game.max_hp; await wait(1); if main.hero.act == "hurt": hurt_by = true
+		check(hurt_by, "his %s can hurt you" % mv)
 	Game.abilities["mist"] = true; var won := false; var tries := 0
 	while not won and tries < 6:
 		tries += 1; won = await _duel()
 	check(won, "can be beaten by parrying and striking (attempt %d, %d life left)" % [tries, Game.hp])
 	await wait(80); check(not main.room.sealed, "the door opens again")
 	main.hero.m.pos = Vector2(320, 260); await wait(4); await tap("use"); check(Game.has("breath"), "Second Breath is earned")
+	print("The Crimson Citadel")
+	await put("Barracks", Vector2(200, 260)); var g: Foe = main.foes[0]; g.pos = Vector2(245, 260); g.go("block", 9.0); g.face = -1; main.hero.m.face = 1; hp0 = g.hp
+	await tap("light"); await wait(16); check(g.hp == hp0, "the Iron Guard's blade turns a light blow"); await wait(50); g.pos = Vector2(250, 260); g.go("block", 9.0); g.face = -1; main.hero.m.pos.x = 200; main.hero.m.face = 1; main.hero.act = ""; await tap("heavy"); await wait(40); check(g.hp < hp0, "a heavy blow breaks his stance")
+	await wait(30); g.pos = Vector2(250, 260); main.hero.m.pos.x = 205; main.hero.act = ""; main.hero.safe_time = 0; main.hero.m.face = 1; g.face = -1; g.chain = 0; g._swing(0); await wait(28); await tap("parry"); await wait(12); check(g.state == "kneel", "his swing can be parried")
+	await put("Red Keep", Vector2(700, 200)); var w: Foe = main.foes[3]; w.pos = Vector2(880, 180); w.attack = 0; w.go("windup", 0.1); await wait(14); check(main.bolts.size() == 3, "the Ash Widow throws three embers")
+	await put("Cinder Well", Vector2(320, 595)); await tap("thread"); await wait(30); check(main.hero.m.pos.y > 560, "no thread before it is found"); Game.abilities["thread"] = true
+	main.hero.m.pos = Vector2(320, 599); await wait(3); await tap("thread"); var top := 999.0
+	for i in 40: await wait(1); top = minf(top, main.hero.m.pos.y)
+	check(top < 560, "the Red Thread draws you up to a ring (rose %d)" % (599 - top))
+	await put("Cinder Well", Vector2(200, 640)); main.hero.last_safe = Vector2(100, 620); await wait(30); check(Game.hp == Game.max_hp - 1, "molten iron burns")
+	await put("Iron Foundry", Vector2(630, 260)); main.foes[0].pos.x = 760; main.foes[0].go("none", 99.0); var burnt := false
+	for i in 190: await wait(1); if main.hero.act == "hurt": burnt = true
+	check(burnt, "flame vents hurt")
+	print("The Headless General")
+	for mv in ["ready", "crouch", "brace", "offer", "call"]:
+		await put("Headless General", Vector2(300, 260)); var gg: General = main.foes[0]; gg.pos = Vector2(430, 260); gg.fresh = false; gg.beat = 0; gg.face = -1; gg.move = {crouch = "leap"}.get(mv, mv); gg.go(mv, 0.4); var hurt_by := false
+		for i in 200:
+			Game.hp = Game.max_hp; await wait(1); if main.hero.act == "hurt": hurt_by = true
+		check(hurt_by, "his %s can hurt you" % {ready = "blade", crouch = "leap", brace = "charge", offer = "burning head", call = "falling swords"}[mv])
+	await put("Headless General", Vector2(300, 260)); var gen: General = main.foes[0]; gen.pos = Vector2(470, 260); gen.face = -1; gen.fresh = false; gen.go("offer", 0.1); main.hero.m.face = 1; hp0 = gen.hp
+	for i in 90:
+		await wait(1); var near_head := false
+		for q in gen.loose: if q.k == "helm" and absf(q.p.x - main.hero.m.pos.x) < 78: near_head = true
+		if near_head and main.hero.act == "": await tap("light")
+	check(gen.hp < hp0, "his head can be struck back at him")
+	won = false; tries = 0
+	while not won and tries < 8: tries += 1; won = await _war()
+	check(won, "he can be beaten (attempt %d, %d life left)" % [tries, Game.hp]); await wait(200)
+	check(not main.room.sealed and Game.flags.has("boss:general") and not main.room.solid(17, 0), "the doors and the grate above open"); check(Game.max_flasks == 3, "a third flask is earned")
 	print("\nPLAY: ", "all passed" if fails == 0 else "%d FAILED" % fails); DirAccess.remove_absolute(Game.save_path); get_tree().quit(fails)
 
 func _duel() -> bool:
@@ -90,11 +130,48 @@ func _duel() -> bool:
 		if main.mode == "finish": await wait(1); continue
 		if d.helpless() and absf(gap) < 66 and h.act in ["", "parry"]: Input.action_press("heavy"); await wait(1); continue
 		if h.act == "" or (h.act == "light" and not h.queued and d.state in ["kneel", "recover"]):
-			if d.state == "windup" and d.attack in [0, 2] and d.clock < 0.1: h.m.face = 1 if gap > 0 else -1; Input.action_press("parry")
+			var pool := false; var perch := false
+			for q in d.foul:
+				if q.k in ["pool"] and absf(q.p.x - h.m.pos.x) < 40: pool = true
+				if q.k in ["cloud", "rib"] and absf(q.p.x - h.m.pos.x) < 52 and (q.k == "cloud" or (q.wait < 0.2 and q.t > 0.3)): threat = true
+				if q.k in ["vial", "dive"] and absf(q.p.x - h.m.pos.x) < 60 and q.p.y > 170 : perch = true
+			if d.parry_due(h): h.m.face = 1 if gap > 0 else -1; Input.action_press("parry")
 			elif threat: Input.action_press("jump")
+			elif perch: Input.action_press("light")
+			elif pool: Input.action_press("jump"); Input.action_press("right" if gap > 0 else "left")
 			elif Game.hp <= 2 and Game.flasks > 0 and d.state in ["kneel", "recover"]: Input.action_press("flask")
 			elif absf(gap) > 48: Input.action_press("right" if gap > 0 else "left")
 			elif d.state in ["kneel", "recover", "chase"]: h.m.face = 1 if gap > 0 else -1; Input.action_press("light")
+		await wait(1)
+	_free(); return false
+func _war() -> bool:
+	await put("Headless General", Vector2(110, 260)); Game.flasks = 2; var d: General = main.foes[0]; var h: Hero = main.hero
+	for i in 60 * 120:
+		if not is_instance_valid(d) or d.state == "dying": _free(); return true
+		if Game.hp <= 0: _free(); await wait(170); return false
+		if Input.is_action_pressed("light") or Input.is_action_pressed("parry") or Input.is_action_pressed("heavy"): _free(); await wait(1); continue
+		var gap := d.pos.x - h.m.pos.x; var open := d.state in ["kneel", "recover", "daze", "slam", "rain"]
+		if absf(gap) <= 52 or h.act != "" or main.mode != "play" or not h.m.grounded: _free()
+		Input.action_release("flask")
+		if h.m.grounded: Input.action_release("jump")
+		if main.mode == "finish": await wait(1); continue
+		if d.helpless() and absf(gap) < 66 and h.act in ["", "parry"]: Input.action_press("heavy"); await wait(1); continue
+		if h.act == "" or (h.act == "light" and not h.queued and open):
+			var leap := false; var hit_back := false; var run := 0
+			for q in d.loose:
+				if q.k == "wave" and absf(q.p.x - h.m.pos.x) < 62 and (q.p.x - h.m.pos.x) * q.v.x < 0: leap = true
+				if q.k == "helm" and not q.back and absf(q.p.x - h.m.pos.x) < 84: hit_back = true
+				if q.k == "sword" and q.p.y < 60 and absf(q.p.x - h.m.pos.x) < 20: run = 1 if h.m.pos.x > q.p.x else -1
+			if d.state == "charge" and absf(gap) < 125: leap = true
+			if d.state == "leap" and absf(d.aim_x - h.m.pos.x) < 60 and d.clock > 0.15: run = 1 if h.m.pos.x >= d.aim_x else -1
+			if d.parry_due(h) and h.m.grounded: h.m.face = 1 if gap > 0 else -1; Input.action_press("parry")
+			elif leap: Input.action_press("jump")
+			elif hit_back: Input.action_press("light")
+			elif run != 0: Input.action_press("right" if run > 0 else "left")
+			elif Game.hp <= 2 and Game.flasks > 0 and open: Input.action_press("flask")
+			elif d.state in ["charge", "brace", "leap", "crouch"]: pass
+			elif absf(gap) > 52: Input.action_press("right" if gap > 0 else "left")
+			elif open or d.state == "chase": h.m.face = 1 if gap > 0 else -1; Input.action_press("light")
 		await wait(1)
 	_free(); return false
 func _free() -> void:

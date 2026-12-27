@@ -13,6 +13,7 @@ var rows: PackedStringArray = []
 var things: Array = []
 var cols := 0
 var lines := 0
+var anchors: Array[Vector2] = []   # iron rings the Red Thread can hold
 var sealed := false            # boss doors
 
 func size() -> Vector2:
@@ -36,6 +37,7 @@ func solid(cx: int, cy: int, ghost := false) -> bool:
 		"X": return not Game.flags.has("broken:" + name)
 		"T": return not ghost
 		"D": return not Game.flags.has("gate")
+		"B": return not Game.flags.has("boss:general")
 	return false
 
 ## Ledges that can be landed on from above. Realm ledges hold only one of the lovers.
@@ -67,6 +69,7 @@ static func load_all() -> Array[Room]:
 		elif line.begins_with("+"):
 			var q := line.substr(2).split(" ", false, 3)
 			r.things.append({kind = q[0], x = int(q[1]) * T + T / 2, y = int(q[2]) * T, note = q[3] if q.size() > 3 else ""})
+			if q[0] == "anchor": r.anchors.append(Vector2(int(q[1]) * T + T / 2, int(q[2]) * T + T / 2))
 		else:
 			r.rows.append(line)
 	return list

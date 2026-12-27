@@ -1,23 +1,28 @@
 # Valedorn: Until One Remains
-Rebuild 1, for Godot 4.8. Import `project.godot`, let the art import, press F5.
+Rebuild 2, for Godot 4.8. Import `project.godot`, let the art import, press F5.
 
 ## Controls
 A D move, Space jump (hold for height), S + Space drop through a ledge, J strike, K heavy strike,
-L parry (Caelen), Shift dodge (Elara), U cold fire (Elara), Q exchange, E use, F flask, M map, Esc lighting and controls.
+L parry (Caelen), Shift dodge (Elara), U cold fire (Elara), Q exchange, I Red Thread, E use, F flask, M map, Esc lighting and controls.
 A gamepad is mapped but has not been tried on real hardware.
 
 ## Where things are
 - `data/rooms.txt` the whole map, drawn in letters. Edit it and press F5.
 - `scripts/motor.gd` how the heroes move. `hero.gd` attacks and poses. `foe.gd` enemies.
+- `scripts/doctor.gd` the Plague Doctor: each attack is a named state, and `_choose` decides which comes next.
+- `scripts/general.gd` the Headless General, built the same way. `guard.gd` the Iron Guard.
 - `scripts/view.gd` and `shaders/` the look and the lighting.
 - `scripts/depth.gd` the scenery planes for each backdrop: picture, speed, haze, brightness. `tools/make_layers.py` carves the pictures.
 - `scripts/main.gd` rooms, camera, shrines. `hud.gd` screens. `game.gd` abilities and the save.
 - `tools/` the Python scripts that made the pixel art, props and sounds from the v0.9.1 paintings.
 
+`tools/make_rooms.py` writes `rooms.txt` from scratch, so use one or the other. `tools/make_citadel.py` and `rig_citadel.py` draw the Crimson Citadel.
+
 ## Enemies built from moving parts
 `tools/rig_pilgrim.py` cuts a painting into parts and poses them. Change the numbers for a pose, run it, and the game picks up the new frames.
 All the enemies are done this way (`rig_doctor.py`, `rig_sister.py`), and so are the heroes at rest (`rig_heroes.py`).
-To finish them with K: parry the Pilgrim; strike the Sister's fire back at her; parry the Doctor once he is nearly spent.
+To finish them with K: parry the Pilgrim; strike the Sister's fire back at her; parry the Doctor or the General once he is nearly spent; parry the Iron Guard.
+The Iron Guard blocks light blows from the front. Strike the General's head back at him to daze him.
 
 ## Borrowed
 Hit sparks, parry flash and landing dust come from pixelfx (MIT, see `art/PIXELFX_LICENSE.txt`), by way of winkidney/pixelfx-godot.
@@ -27,7 +32,7 @@ Few flat tones, no grain: far things pale, the walk lit at its edges, the ground
 Colours for each place are in `tools/make_far.py`, `tools/make_ground.py` and `AIR` in `scripts/view.gd`.
 
 ## Tests
-    godot --headless res://tests/world.tscn                  (several minutes) the map can be finished, gates hold
+    godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
 
 Font: Crimson Text, SIL Open Font License (see fonts/OFL.txt).

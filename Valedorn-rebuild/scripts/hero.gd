@@ -56,7 +56,8 @@ func begin(a: String, time: float) -> void:
 func body() -> Rect2: return Rect2(m.pos.x - 8, m.pos.y - 46, 16, 46)
 
 func reach() -> Rect2:
-	var w := 58.0 if act == "heavy" or m.elara else 52.0
+	if m.elara and act == "light": return Rect2(m.pos.x + (0.0 if m.face > 0 else -78.0), m.pos.y - 50, 78, 40)
+	var w := 60.0 if act == "heavy" else 54.0
 	return Rect2(m.pos.x + (0.0 if m.face > 0 else -w), m.pos.y - 56, w, 56)
 
 func tick(dt: float, r: Room) -> void:
@@ -65,7 +66,7 @@ func tick(dt: float, r: Room) -> void:
 	if act == "finish": return
 	var free := act == ""
 	if act != "" and age >= span:
-		if act == "light" and queued: combo = (combo + 1) % 3; begin("light", 0.36 if combo < 2 else 0.44); main.swing()
+		if act == "light" and queued: combo = (combo + 1) % 3; begin("light", (0.36 if combo < 2 else 0.44) * (0.74 if m.elara else 1.0)); main.swing()
 		else: act = ""; free = true
 	var locked := act in ["hurt", "rest", "drink"] or dead
 	m.ax = 0 if locked else int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left"))
@@ -73,6 +74,7 @@ func tick(dt: float, r: Room) -> void:
 	m.jump_hold = Input.is_action_pressed("jump"); m.down = Input.is_action_pressed("down")
 	m.swap_press = not locked and Input.is_action_just_pressed("swap") and swap_time < 0.0
 	m.dash_press = not locked and Input.is_action_just_pressed("dash")
+	m.thread_press = not locked and Input.is_action_just_pressed("thread")
 	m.plunge_press = not locked and free and Input.is_action_just_pressed("heavy")
 	# a jump or dodge cancels the end of a swing
 	if act in ["light", "heavy"] and age > span * 0.62 and (m.jump_press or m.dash_press): act = ""
@@ -80,7 +82,7 @@ func tick(dt: float, r: Room) -> void:
 	if not locked and m.grounded and act in ["", "parry", "light"] and Input.is_action_just_pressed("heavy") and main.try_finish(): return
 	if not locked and not m.plunge and m.dash <= 0:
 		if Input.is_action_just_pressed("light"):
-			if act == "": combo = 0; begin("light", 0.36); main.swing()
+			if act == "": combo = 0; begin("light", 0.36 * (0.74 if m.elara else 1.0)); main.swing()
 			elif act == "light" and age > 0.08: queued = true
 		elif Input.is_action_just_pressed("heavy") and free and m.grounded: begin("heavy", 0.62); Game.sfx("heavy")
 		elif Input.is_action_just_pressed("parry") and free and m.grounded and not m.elara: begin("parry", 0.42); parry_time = 0.26
@@ -99,6 +101,8 @@ func tick(dt: float, r: Room) -> void:
 			"dash": act = ""; safe_time = maxf(safe_time, 0.24); Game.sfx("dash"); main.dust(m.pos, 6)
 			"swap": act = ""; swap_time = 0.26; skin(); main.exchanged()
 			"plunge": begin("plunge", 9.0)
+			"thread": act = ""; Game.sfx("slash", 1.6); main.burst(m.ring, Color(1.8, 0.4, 0.4), 8)
+			"fling": Game.sfx("jump", 1.2); main.dust(m.pos, 3)
 			"slam": act = ""; land_time = 0.22; main.slam(m.pos)
 			"break": main.broke()
 			"spike": main.spiked()
@@ -106,12 +110,16 @@ func tick(dt: float, r: Room) -> void:
 	if act in ["light", "heavy"]:
 		var p := age / span
 		if p > (0.3 if act == "light" else 0.5) and p < (0.62 if act == "light" else 0.75):
-			main.strike(reach(), (2 if combo < 2 else 4) if act == "light" else 5, struck, act == "heavy" or combo == 2)
+			if act == "light" or not m.elara: main.strike(reach(), (2 if combo < 2 else (3 if m.elara else 4)) if act == "light" else 5, struck, act == "heavy" or combo == 2)
+		if act == "heavy" and p > 0.52 and not struck.has("done"):
+			struck["done"] = true
+			if m.elara: main.ring(m.pos)
+			else: main.quake(m.pos, m.face)
 	if act == "plunge": main.strike(Rect2(m.pos.x - 16, m.pos.y - 30, 32, 46), 4, struck, true)
 
 func harm(from_x: float, amount := 1) -> bool:
 	if safe_time > 0 or dead: return false
-	Game.hp -= amount; safe_time = 1.1; blink = true; begin("hurt", 0.32); m.plunge = false; m.dash = 0
+	Game.hp -= amount; safe_time = 1.1; blink = true; begin("hurt", 0.32); m.plunge = false; m.dash = 0; m.reel = false
 	m.vel = Vector2(signf(m.pos.x - from_x) * 170, -170); m.stun = 0.28; m.grounded = false
 	Game.sfx("hurt")
 	return true
@@ -136,6 +144,7 @@ func pose() -> int:
 			return 40
 		"plunge": return 34 if not m.elara else 47
 	if m.dash > 0: return EVADE[clampi(int((1.0 - m.dash / Motor.DASH_TIME) * 6), 0, 5)] if m.elara else 32
+	if m.reel: return 50
 	if swap_time > 0 and m.grounded: return 12
 	if not m.grounded:
 		var v := m.vel.y
@@ -189,9 +198,19 @@ func _draw() -> void:
 		draw_set_transform(o, 0, Vector2(g[2], 1))
 		draw_texture_rect_region(RoomView.art("elara" if m.elara else "caelen"), Rect2(-80, -94, 176, 112), Rect2(f % 8 * 176, f / 8 * 112, 176, 112), (Color(0.5, 1.2, 1.7) if m.elara else Color(1.7, 0.7, 0.4)) * Color(1, 1, 1, g[3] * 2.2))
 	draw_set_transform(Vector2.ZERO)
+	if m.reel: _thread()
 	if act in ["light", "heavy"]:
 		var p := age / span; var a := 0.28 if act == "light" else 0.5
-		if p > a and p < a + 0.4: _arc((p - a) / 0.4)
+		if p > a and p < a + 0.4:
+			if not m.elara: _arc((p - a) / 0.4)
+			elif act == "light": _lunge((p - a) / 0.4)
+
+## The thread that ties them: taut, with a little shiver in it.
+func _thread() -> void:
+	var a := Vector2(26 * m.face, -54); var b := m.ring - position; var n := int(a.distance_to(b) / 2.0); var side := (b - a).normalized().orthogonal()
+	for i in n:
+		var u := i / float(n); var q := a.lerp(b, u) + side * sin(u * 14.0 + still + Time.get_ticks_msec() * 0.03) * 2.0 * sin(PI * u)
+		draw_rect(Rect2(q.round() - Vector2(1, 1), Vector2(3, 3)), Color("7d1a26")); draw_rect(Rect2(q.round(), Vector2(2, 1)), Color("ff6a5a"))
 
 func _arc(k: float) -> void:
 	var pale := Color("f4efe0") if not m.elara else Color("e6fbff"); var mid := Color("c9343a") if not m.elara else Color("5fc3dc"); var deep := Color("7d1a26") if not m.elara else Color("2a6f92")
@@ -211,3 +230,15 @@ func _arc(k: float) -> void:
 		while j < thick:
 			var q := Vector2(cos(ang) * (rx - j) * m.face, sin(ang) * (ry - j * ry / rx) - 30)
 			draw_rect(Rect2(q.round(), Vector2(3, 3)), pale if j < thick * 0.34 else (mid if j < thick * 0.75 else deep)); j += 2.0
+
+## Elara's rapier: a needle of light, three heights in turn.
+func _lunge(k: float) -> void:
+	var y: float = [-31.0, -24.0, -36.0][combo]; var tip := 84.0 * minf(1.0, k * 3.0); var tail := 84.0 * clampf(k * 1.7 - 0.6, 0, 1); var x := tail
+	while x < tip:
+		var u := (x - tail) / maxf(1.0, tip - tail); var w := (10.0 if combo == 2 else 7.0) * sin(PI * pow(u, 0.6)) * (1.0 - k * 0.5)
+		if w >= 1:
+			var q := Vector2(x * m.face, y + (x * 0.05 if combo == 1 else 0.0))
+			draw_rect(Rect2((q - Vector2(1, w * 0.5)).round(), Vector2(3, ceilf(w))), Color("2a6f92")); draw_rect(Rect2((q - Vector2(1, w * 0.32)).round(), Vector2(3, ceilf(w * 0.64))), Color("5fc3dc")); draw_rect(Rect2((q - Vector2(1, w * 0.14)).round(), Vector2(3, maxf(1, w * 0.28))), Color("f2feff"))
+		x += 2.0
+	if k < 0.5:
+		for i in 6: var a := i / 6.0 * TAU; draw_rect(Rect2((Vector2(tip * m.face, y) + Vector2(cos(a) * 3, sin(a) * 9 * (0.4 + k))).round(), Vector2(2, 2)), Color("a9e6f2"))

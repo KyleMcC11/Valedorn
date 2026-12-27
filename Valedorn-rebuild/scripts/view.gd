@@ -18,6 +18,9 @@ var planks := {}
 var lights: Array[PointLight2D] = []
 var occluders: Array[LightOccluder2D] = []
 var flames: Array = []
+var fires: Array = []          # larger flames: where, and how tall
+var molten: Node2D
+var rings: Array[Vector2] = []
 var stains: Node2D
 var marks: Array = []
 var ambient: CanvasModulate
@@ -60,6 +63,10 @@ func setup(r: Room, realm: bool) -> void:
 	tiles = Node2D.new(); tiles.draw.connect(_draw_tiles); add_child(tiles)
 	for k in PLANKS:
 		var n := Node2D.new(); n.draw.connect(_draw_planks.bind(n, k)); n.z_index = 1; add_child(n); planks[k] = n
+	molten = Node2D.new(); molten.z_index = 2; molten.draw.connect(_draw_molten); add_child(molten)
+	var um := CanvasItemMaterial.new(); um.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; molten.material = um
+	for x in range(2, r.cols, 6):
+		for y in range(1, r.lines): if r.at(x, y) == "m" and r.at(x, y - 1) != "m": lamp(Vector2(x * T, y * T - 14), Color(1, 0.42, 0.16), 170, 1.5, false)
 	stains = Node2D.new(); stains.z_index = 2; stains.draw.connect(func(): for m in marks: stains.draw_rect(m[0], m[1])); add_child(stains)
 	shade = Sprite2D.new(); shade.centered = false; shade.z_index = 3; shade.scale = Vector2(4, 4); shade.texture_filter = TEXTURE_FILTER_NEAREST; add_child(shade)
 	for th in r.things: _prop(th)
@@ -101,6 +108,7 @@ func _draw_tiles() -> void:
 				"X": if _cell(x, y) : tiles.draw_texture_rect_region(crack, Rect2(x * T, y * T, T, T), Rect2(x * T % 100, y * T % 60, T, T))
 				"T": tiles.draw_texture_rect_region(thorn, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
 				"^": tiles.draw_texture(spike, Vector2(x * T, y * T + 6))
+				"B": if room.solid(x, y): tiles.draw_texture(art("grille"), Vector2(x * T, y * T))
 				"D": if room.solid(x, y): tiles.draw_texture_rect_region(bars, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
 
 func _draw_planks(n: Node2D, k: String) -> void:
@@ -200,6 +208,12 @@ func _prop(th: Dictionary) -> void:
 			lamp(p + Vector2(0, 50), Color(1, 0.66, 0.34), 200, 1.7)
 		"banner": var s := _spr("banner", p + Vector2(0, 84), -2); var m := ShaderMaterial.new(); m.shader = load("res://shaders/cloth.gdshader"); m.set_shader_parameter("glow", 0.55); s.material = m
 		"window": lamp(p, Color(1, 0.36, 0.3), 330, 0.8, false).set_meta("realm", true)
+		"brazier": _spr("brazier", p, 2); fires.append([p + Vector2(0, -38), 11.0]); lamp(p + Vector2(0, -48), Color(1, 0.55, 0.26), 200, 2.0)
+		"beacon": _spr("beacon", p, -1); fires.append([p + Vector2(0, -68), 30.0]); lamp(p + Vector2(0, -96), Color(1, 0.5, 0.24), 420, 2.6, false)
+		"warbanner": var s := _spr("warbanner", p + Vector2(0, 150), -2); var m := ShaderMaterial.new(); m.shader = load("res://shaders/cloth.gdshader"); m.set_shader_parameter("glow", 0.55); s.material = m
+		"anvil", "rack", "ballista": _spr(th.kind, p, -1)
+		"anchor": var s := _spr("anchor", p + Vector2(0, 22), 1); s.self_modulate = Color(1.7, 1.5, 1.3); rings.append(p + Vector2(0, -2))
+		"vent": _spr("vent", p + Vector2(0, 8), 2)
 		"column", "grave", "bell", "door": _spr(th.kind, p + (Vector2(0, 70) if th.kind == "bell" else Vector2.ZERO), -1 if th.kind != "grave" else 2)
 		"leaves": var s := _spr("leaves", p + Vector2(190, 6), 1); s.region_enabled = false
 		"shrine":
@@ -243,8 +257,9 @@ func _ring(k: String, v) -> void: back_mat.set_shader_parameter(k, v); depth.rea
 
 ## Each place has its own air: the colour everything far away sinks into. Living, then dead.
 const AIR := {bridge = ["d09682", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
-	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"]}
-const OPEN := ["bridge", "belltower", "cathedral", "tree"]
+	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"],
+	rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
+const OPEN := ["rampart", "bridge", "belltower", "cathedral", "tree"]
 
 func _paint() -> void:
 	var open: bool = room.bg in OPEN or room.bg == "ward"
@@ -272,7 +287,41 @@ func _process(dt: float) -> void:
 	for i in lights.size():
 		var l := lights[i]
 		if not l.has_meta("realm"): l.energy = l.get_meta("e") * (0.92 + 0.08 * sin(t * 7.0 + i * 2.1) + 0.05 * sin(t * 17.3 + i))
-	queue_redraw()
+	queue_redraw(); molten.queue_redraw()
+
+const HOT := [Color("fff0b8"), Color("ffb347"), Color("e8602a"), Color("9c2a1c"), Color("4a1218")]
+const COLD := [Color("effcff"), Color("a5e6ee"), Color("4fb0c6"), Color("27687f"), Color("133748")]
+
+## Molten iron: a bright skin that rolls, darker beneath. And every larger fire, in flat tongues.
+func _draw_molten() -> void:
+	var c: Array = COLD if elara else HOT
+	for y in room.lines:
+		for x in room.cols:
+			if room.at(x, y) != "m": continue
+			var top := y == 0 or room.at(x, y - 1) != "m"
+			molten.draw_rect(Rect2(x * T, y * T, T, T), c[3] if top else c[4])
+			if not top: continue
+			for i in range(0, T, 4):
+				var X := x * T + i; var h := roundf(sin(X * 0.05 + t * 1.6) * 2 + sin(X * 0.13 - t * 2.3) * 1.5); var cy := y * T + 3 + h
+				molten.draw_rect(Rect2(X, cy, 4, 9), c[2]); molten.draw_rect(Rect2(X, cy, 4, 4), c[1]); molten.draw_rect(Rect2(X, cy, 4, 1), c[0])
+				if (X / 4 + int(t * 1.5)) % 13 == 0: molten.draw_rect(Rect2(X, cy + 11, 8, 2), c[2])
+	for p in rings:   # each ring hangs on a chain, with a scrap of red thread to mark it
+		var y := p.y; var i := 0
+		while y > p.y - 150 and y > 0 and not room.solid(floori(p.x / T), floori((y - 4) / T)):
+			molten.draw_rect(Rect2(p.x - (2 if i % 2 == 0 else 1), y - 4, 4 if i % 2 == 0 else 2, 4), Color("8f7a68") if i % 2 == 0 else Color("544540")); y -= 4; i += 1
+		var w := sin(t * 2.0 + p.x) * 2; molten.draw_rect(Rect2(p.x + 3, p.y + 1, 3, 3), Color("d8433f"))
+		for j in 6: molten.draw_rect(Rect2(roundf(p.x + 5 + w * j / 6.0), p.y + 3 + j * 2, 2, 2), Color("d8433f") if j < 3 else Color("8e2530"))
+	for f in fires: tongues(molten, f[0], f[1], t + f[0].x, c)
+
+## A fire drawn as nested tongues, each a flat colour.
+static func tongues(n: CanvasItem, p: Vector2, size: float, time: float, c: Array) -> void:
+	for tone in [3, 2, 1, 0]:
+		var k: float = [0.36, 0.62, 0.84, 1.0][tone]; var w := size * k
+		var i := -w
+		while i <= w:
+			var u := i / maxf(1.0, w); var h := size * 2.0 * k * (1.0 - u * u) * (0.72 + 0.28 * sin(time * 9.0 + i * 0.55) * sin(time * 5.3 - i * 0.31))
+			if h > 1: n.draw_rect(Rect2(roundf(p.x + i + sin(time * 4.0) * h * 0.06), roundf(p.y - h), 2, ceilf(h)), c[tone])
+			i += 2.0
 
 func _draw() -> void:
 	z_index = 0

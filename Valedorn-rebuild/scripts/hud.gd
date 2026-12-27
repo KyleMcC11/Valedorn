@@ -53,7 +53,7 @@ func _draw() -> void:
 			for l in wrap(main.words, 360, 18): text(l, Vector2(320, y), 18, PAPER, true); y += 24
 		"end":
 			draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("The cathedral does not open.", Vector2(320, 150), 24, GOLD, true)
-			text("War, Famine and Death still hold their seals. This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true)
+			text(("War, Famine and Death still hold their seals." if not Game.flags.has("boss:general") else "Pestilence and War are broken. Famine and Death still hold their seals.") + " This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true)
 		"dead": text("One remains.", Vector2(320, 170), 34, Color(0.75, 0.16, 0.18, clampf(main.mode_time - 0.4, 0, 1)), true)
 		"pause": _pause()
 
@@ -66,15 +66,15 @@ func _bars() -> void:
 	draw_rect(Rect2(o + Vector2(42, 13), Vector2(115 * shown, 5)), Color("d9b48a")); draw_rect(Rect2(o + Vector2(42, 13), Vector2(115 * full, 5)), Color("a51f2b")); draw_rect(Rect2(o + Vector2(42, 13), Vector2(115 * full, 1)), Color("e2574c")); draw_rect(Rect2(o + Vector2(42, 17), Vector2(115 * full, 1)), Color("6f121c"))
 	for i in range(1, Game.max_hp): draw_rect(Rect2(o + Vector2(42 + roundf(115.0 * i / Game.max_hp), 13), Vector2(1, 5)), Color(0.04, 0.02, 0.04, 0.6))
 	draw_rect(Rect2(o + Vector2(42, 26), Vector2(roundf(85 * Game.mana / 100.0), 2)), Color("5fa9c4")); draw_rect(Rect2(o + Vector2(42, 26), Vector2(roundf(85 * Game.mana / 100.0), 1)), Color("a9dbe6"))
-	for i in 2: draw_texture_rect_region(FLASK, Rect2(o + Vector2(52 + i * 13, 32), Vector2(11, 16)), Rect2(0 if i < Game.flasks else 11, 0, 11, 16))
+	for i in Game.max_flasks: draw_texture_rect_region(FLASK, Rect2(o + Vector2(52 + i * 13, 32), Vector2(11, 16)), Rect2(0 if i < Game.flasks else 11, 0, 11, 16))
 	# the ring of whoever walks is lit
 	for e in [false, true]:
 		if e and not Game.has("ring"): continue
 		var c := o + Vector2(28 if e else 20, 23); var tone := (Color("9ad4e6") if e else Color("e8c367")) if h.m.elara == e else Color("5c4a42")
 		for i in 28: draw_rect(Rect2((c + Vector2.from_angle(i / 28.0 * TAU) * 7).round(), Vector2(2, 2)), tone)
 	for f in main.foes:
-		if f.kind == "doctor" and main.room.sealed:
-			text(Foe.INFO.doctor.name, Vector2(320, 318), 16, PAPER, true); draw_rect(Rect2(169, 325, 302, 8), Color(0.05, 0.03, 0.07)); draw_rect(Rect2(170, 326, 300.0 * f.hp / 60.0, 6), Color("a3202c")); draw_rect(Rect2(170, 326, 300.0 * f.hp / 60.0, 1), Color("dc5a52"))
+		if f.boss and main.room.sealed:
+			text(Foe.INFO[f.kind].name, Vector2(320, 318), 16, PAPER, true); draw_rect(Rect2(169, 325, 302, 8), Color(0.05, 0.03, 0.07)); draw_rect(Rect2(170, 326, 300.0 * f.hp / Foe.INFO[f.kind].hp, 6), Color("a3202c")); draw_rect(Rect2(170, 326, 300.0 * f.hp / Foe.INFO[f.kind].hp, 1), Color("dc5a52"))
 
 func _title() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.45))
@@ -83,7 +83,7 @@ func _title() -> void:
 		text("Continue", Vector2(320, 236), 20, PAPER if main.choice == 0 else DIM, true); text("New vow", Vector2(320, 262), 20, PAPER if main.choice == 1 else DIM, true)
 	else: text("Press Space", Vector2(320, 244), 20, Color(PAPER, 0.6 + 0.4 * sin(main.clock * 3)), true)
 
-const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488")}
+const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488"), iron = Color("8a3a2c")}
 func _map() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.94)); text("Valedorn", Vector2(320, 34), 24, GOLD, true)
 	var o := Vector2(42, 76); var k := Vector2(50, 38); var seen := 0
@@ -106,9 +106,9 @@ func _map() -> void:
 	var me: Vector2 = o + (Vector2(main.room.cell) + (main.hero.m.pos - Vector2(0, 23)) / Vector2(640, 360)) * k
 	if fmod(main.clock, 0.6) < 0.4: draw_rect(Rect2(me.round() - Vector2(2, 2), Vector2(5, 5)), PAPER)
 	text(main.room.name, Vector2(320, 322), 16, PAPER, true); text("%d of %d rooms" % [seen, Game.rooms.size()], Vector2(320, 342), 12, DIM, true)
-	var y := 70
+	var i := 0
 	for a in Game.RELICS:
-		if Game.has(a): main.icon(self, a, Vector2(66, y)); text(Game.RELICS[a][0], Vector2(84, y + 5), 14); y += 27
+		if Game.has(a): var p := Vector2(408 + (i % 2) * 114, 246 + (i / 2) * 26); main.icon(self, a, p); text(Game.RELICS[a][0], p + Vector2(20, 5), 12); i += 1
 
 ## A wall on the map, with a gap where the room is open.
 func _wall(r: Room, p: Vector2, along: Vector2, edge: int, part: int, upright: bool, c: Color) -> void:
@@ -124,6 +124,6 @@ func _pause() -> void:
 		var y := 114 + i * 20; var on: bool = main.choice == i
 		text(Game.EFFECTS[i] if i < Game.EFFECTS.size() else "All of it", Vector2(150, y), 16, PAPER if on else DIM)
 		if i < Game.EFFECTS.size(): text("On" if Game.fx[i] else "Off", Vector2(300, y), 16, GOLD if Game.fx[i] else DIM)
-	var keys := [["A D", "Move"], ["Space", "Jump, hold for height"], ["S + Space", "Drop through a ledge"], ["J", "Strike, three in a row"], ["K", "Heavy strike"], ["L", "Parry, Caelen"], ["Shift", "Dodge, Elara"], ["U", "Cold fire, Elara"], ["Q", "Exchange"], ["E", "Use"], ["F", "Flask"], ["M", "Map"]]
-	for i in keys.size(): text(keys[i][0], Vector2(390, 92 + i * 18), 14, GOLD); text(keys[i][1], Vector2(460, 92 + i * 18), 14)
+	var keys := [["A D", "Move"], ["Space", "Jump, hold for height"], ["S + Space", "Drop through a ledge"], ["J", "Strike, three in a row"], ["K", "Heavy strike"], ["L", "Parry, Caelen"], ["Shift", "Dodge, Elara"], ["U", "Cold fire, Elara"], ["Q", "Exchange"], ["I", "Red Thread"], ["E", "Use"], ["F", "Flask"], ["M", "Map"]]
+	for i in keys.size(): text(keys[i][0], Vector2(390, 88 + i * 17), 14, GOLD); text(keys[i][1], Vector2(460, 88 + i * 17), 14)
 	text("Up / Down choose     Space switch     Esc return", Vector2(320, 338), 14, DIM, true)

@@ -22,13 +22,15 @@ func _ready() -> void:
 			for e in [[0, -1], [r.lines - 1, r.lines]]: _edge(r, x, e[0], x, e[1])
 	if fails == 0: check(true, "every opening lines up with the next room")
 
+	var part := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "all"   # "explore" or "back" runs half
 	var stages := [
 		["with nothing", [], ["ring"], ["plunge", "mist", "breath"]],
 		["with the Second Ring", ["ring"], ["plunge"], ["mist", "breath"]],
 		["with Iron Plunge", ["ring", "plunge"], ["mist", "gate"], ["breath"]],
-		["with Mist Step", ["ring", "plunge", "mist"], ["breath"], []],
-		["with Second Breath", ["ring", "plunge", "mist", "breath"], [], []]]
-	for s in stages:
+		["with Mist Step", ["ring", "plunge", "mist"], ["breath"], ["thread"]],
+		["with Second Breath", ["ring", "plunge", "mist", "breath"], ["thread"], ["general"]],
+		["with the Red Thread", ["ring", "plunge", "mist", "breath", "thread"], ["general"], []]]
+	for s in (stages if part in ["all", "explore"] else (stages.slice(-1) if part == "last" else (stages.slice(-2, -1) if part == "gate" else []))):
 		print("Exploring ", s[0])
 		Game.fresh()
 		for a in s[1]: Game.abilities[a] = true
@@ -36,24 +38,29 @@ func _ready() -> void:
 		for w in s[2]: check(got.things.has(w), "can reach " + w)
 		for w in s[3]: check(not got.things.has(w), w + " is still out of reach")
 		print("        rooms: ", ", ".join(got.rooms.keys()))
-		if s[0] == "with Second Breath":
+		if s[0] == "with the Red Thread":
 			check(got.rooms.size() == Game.rooms.size(), "all %d rooms can be entered" % Game.rooms.size())
 			for r in Game.rooms:
 				for t in r.things:
 					if t.kind in ["vessel", "urn", "shrine", "lever", "relic", "door"]: check(got.seen.has("%s:%s" % [r.name, t.kind]), "%s in %s" % [t.kind, r.name])
 	# nowhere to get stuck: from each relic, with what you hold there, the first shrine is reachable
+	if part in ["explore", "last", "gate"]: _done(); return
 	print("Ways back")
 	for s in [["Burial Vault", 530, 300, ["ring"]], ["Smithy", 550, 300, ["ring", "plunge"]], ["Floodgate", 1170, 300, ["ring", "plunge", "mist"]],
-			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]]]:
+			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]],
+			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]]]:
 		Game.fresh()
 		for a in s[3]: Game.abilities[a] = true
-		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]))
+		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]), "First Vow:shrine")
 		check(got.seen.has("First Vow:shrine"), "from %s back to First Vow" % s[0])
 	print("The vault shaft")
 	Game.fresh(); Game.abilities["ring"] = true
 	var shut := Game.find("Burial Vault"); var kept := shut.rows.duplicate()
 	for y in range(11, 15): shut.rows[y] = "#" + shut.rows[y].substr(1)
 	check(explore(shut, Vector2(530, 300)).rooms.has("West Walk"), "exchanging between ledges climbs out to the bridge"); shut.rows = kept
+	_done()
+
+func _done() -> void:
 	print("\nWORLD: ", "all passed" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(fails)
 
@@ -67,7 +74,7 @@ func _edge(r: Room, x: int, y: int, ox: int, oy: int) -> void:
 		check(false, "%s %d,%d meets a wall in %s" % [r.name, x, y, n.name])
 
 ## Breadth-first search over standing places. Each place tries a set of runs, jumps, swaps and dashes.
-func explore(room: Room, at: Vector2) -> Dictionary:
+func explore(room: Room, at: Vector2, until := "") -> Dictionary:
 	var got := {things = {}, seen = {}, rooms = {}}
 	var again := true
 	while again:
@@ -79,6 +86,7 @@ func explore(room: Room, at: Vector2) -> Dictionary:
 		while not queue.is_empty():
 			var q: Array = queue.pop_back()
 			_touch(q[0], q[1], got)
+			if until != "" and got.seen.has(until): return got
 			for mv in moves:
 				for res in _play(q[0], q[1], mv, got):
 					var k := _key(res[0], res[1])
@@ -96,6 +104,7 @@ func _touch(m: Motor, r: Room, got: Dictionary) -> void:
 			got.seen["%s:%s" % [r.name, t.kind]] = true
 			if t.kind == "relic": got.things[t.note] = true
 			if t.kind == "doctor": got.things["breath"] = true
+			if t.kind == "general": got.things["general"] = true; Game.flags["boss:general"] = true
 			if t.kind == "lever": got.things["gate"] = true; Game.flags["gate"] = true
 
 func _moves() -> Array:
@@ -108,6 +117,9 @@ func _moves() -> Array:
 			for j in ([-1, 24] if Game.has("breath") else [-1]):
 				for h in ([-1, 20] if Game.has("mist") else [-1]): l.append([d, true, s, j, h, -1, false])
 		if Game.has("breath") and Game.has("ring"): l.append([d, true, 40, 24, -1, -1, false])
+		if Game.has("thread"):
+			for w in [[2], [14], [14, 44], [14, 60]]:
+				for j in [-1, 34, 52]: l.append([d, true, -1, j, -1, -1, false, w])
 	if Game.has("ring"):
 		l.append([0, false, 0, -1, -1, -1, false])
 		for d in [-1, 1]: l.append([d, false, -1, -1, 2, -1, false])
@@ -118,7 +130,7 @@ func _play(m0: Motor, r0: Room, mv: Array, got: Dictionary) -> Array:
 	var m := m0.copy(); var r := r0; var out := []
 	for f in 170:
 		m.ax = mv[0]; m.jump_press = (f == 0 and (mv[1] or mv[6])) or f == mv[3]; m.jump_hold = true
-		m.down = mv[6] and f == 0; m.swap_press = f == mv[2]; m.dash_press = f == mv[4]; m.plunge_press = f == mv[5]
+		m.down = mv[6] and f == 0; m.swap_press = f == mv[2]; m.dash_press = f == mv[4]; m.plunge_press = f == mv[5]; m.thread_press = mv.size() > 7 and f in mv[7]
 		m.step(DT, r)
 		if "spike" in m.events: return out
 		var n: Room = Game.cross(m, r)

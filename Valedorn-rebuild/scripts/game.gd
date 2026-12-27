@@ -6,6 +6,7 @@ const RELICS := {
 	ring = ["The Second Ring", "Q   Exchange Caelen and Elara, even in mid-air"],
 	plunge = ["Iron Plunge", "K in the air, as Caelen   Fall blade-first and break cracked stone"],
 	mist = ["Mist Step", "Shift in the air, as Elara   Dash through thorns"],
+	thread = ["The Red Thread", "I   Throw it to an iron ring and be drawn there"],
 	breath = ["Second Breath", "Space in the air   Jump once more"],
 }
 const EFFECTS := ["Stone depth", "Soft shadows", "Corner shade", "Glow", "Mist and light shafts", "Rim light", "Deep scenery", "Blood"]
@@ -18,6 +19,8 @@ var visited := {}
 var hp := 6
 var max_hp := 6
 var flasks := 2
+var max_flasks: int:
+	get: return 3 if flags.has("boss:general") else 2
 var mana := 100.0
 var home := {room = "First Vow", x = 430.0, y = 300.0, elara = false}
 var fx := [true, true, true, true, true, true, true, true]
@@ -31,10 +34,10 @@ func _ready() -> void:
 			for j in r.span.y: by_cell[r.cell + Vector2i(i, j)] = r
 	var keys := {left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
 		jump = [KEY_SPACE], light = [KEY_J], heavy = [KEY_K], parry = [KEY_L], dash = [KEY_SHIFT], swap = [KEY_Q],
-		use = [KEY_E], flask = [KEY_F], bolt = [KEY_U], map = [KEY_M, KEY_TAB], pause = [KEY_ESCAPE]}
+		use = [KEY_E], flask = [KEY_F], bolt = [KEY_U], thread = [KEY_I], map = [KEY_M, KEY_TAB], pause = [KEY_ESCAPE]}
 	var pad := {jump = JOY_BUTTON_A, light = JOY_BUTTON_X, heavy = JOY_BUTTON_Y, dash = JOY_BUTTON_B, parry = JOY_BUTTON_LEFT_SHOULDER,
 		swap = JOY_BUTTON_RIGHT_SHOULDER, map = JOY_BUTTON_BACK, pause = JOY_BUTTON_START, use = JOY_BUTTON_DPAD_UP, flask = JOY_BUTTON_DPAD_DOWN,
-		left = JOY_BUTTON_DPAD_LEFT, right = JOY_BUTTON_DPAD_RIGHT, bolt = JOY_BUTTON_RIGHT_STICK}
+		left = JOY_BUTTON_DPAD_LEFT, right = JOY_BUTTON_DPAD_RIGHT, bolt = JOY_BUTTON_RIGHT_STICK, thread = JOY_BUTTON_LEFT_STICK}
 	for a in keys:
 		InputMap.add_action(a, 0.4)
 		for k in keys[a]:
@@ -71,7 +74,7 @@ func read_save() -> bool:
 	abilities = d.get("abilities", {}); flags = d.get("flags", {}); visited = d.get("visited", {}); max_hp = int(d.get("max_hp", 6)); home = d.home
 	var saved: Array = d.get("fx", [])
 	if saved.size() == fx.size(): fx = saved
-	hp = max_hp; flasks = 2; mana = 100.0
+	hp = max_hp; flasks = max_flasks; mana = 100.0
 	return true
 
 ## When the hero's body leaves a room, find the neighbour and re-express the position there.
@@ -82,5 +85,5 @@ func cross(m: Motor, r: Room) -> Room:
 	var c := r.cell + Vector2i(floori(mid.x / 640.0), floori(mid.y / 360.0))
 	if not by_cell.has(c): return r
 	var n: Room = by_cell[c]
-	m.pos += Vector2(r.cell - n.cell) * Vector2(640, 360)
+	m.pos += Vector2(r.cell - n.cell) * Vector2(640, 360); m.ring += Vector2(r.cell - n.cell) * Vector2(640, 360)
 	return n

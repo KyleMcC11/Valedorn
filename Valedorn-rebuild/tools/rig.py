@@ -26,7 +26,7 @@ def warp(a,fx,fy=None):
 def grid(a): return np.mgrid[0:a.shape[0],0:a.shape[1]].astype(np.float32)
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 class Stage:
-    def __init__(s,cw,ch,scale,at,foot): s.cw,s.ch,s.s=cw,ch,scale;s.W,s.H=round(cw/scale),round(ch/scale);s.o=T(at[0]/scale-foot[0],at[1]/scale-foot[1]);s.at=at
+    def __init__(s,cw,ch,scale,at,foot): s.cw,s.ch,s.s=cw,ch,scale;s.W,s.H=round(cw/scale),round(ch/scale);s.o=T(at[0]/scale-foot[0],at[1]/scale-foot[1]);s.at=at;s.points=[]
     def new(s): return np.zeros((s.H,s.W,4),np.float32)
     def put(s,C,a,M=np.eye(3)): q=cv2.warpAffine(a,(s.o@M)[:2],(s.W,s.H),flags=cv2.INTER_LINEAR);k=q[...,3:]/255;C[:]=C*(1-k)+q
     def smear(s,C,a,Ms,tone=(236,226,204)):
@@ -49,4 +49,4 @@ def sheet(out,name,stage,anims,colors=30,cols=8):
         y,x=i//cols*CH,i%cols*CW;S[y:y+CH,x:x+CW]=np.dstack([r,a*255])
         h=np.sqrt(np.minimum(cv2.distanceTransform(a.astype(np.uint8),cv2.DIST_L2,3),10))*1.3+r.mean(2)*.035;h=cv2.GaussianBlur(h.astype(np.float32),(0,0),.7);gx,gy=cv2.Sobel(h,cv2.CV_32F,1,0)/4,cv2.Sobel(h,cv2.CV_32F,0,1)/4;v=np.dstack([-gx,gy,np.ones_like(gx)]);v/=np.linalg.norm(v,axis=2,keepdims=True);N[y:y+CH,x:x+CW]=np.dstack([(v*.5+.5)*255,a*255])
         if a[0].any() or a[:,0].any() or a[:,-1].any(): print(name,'touches the edge: frame',i,[k for k,q in info.items() if q['start']<=i<q['start']+q['count']])
-    Image.fromarray(S).save(f'{out}/{name}.png');Image.fromarray(N).save(f'{out}/{name}_n.png');json.dump(dict(w=CW,h=CH,cols=cols,rows=rows,foot=list(stage.at),anims=info),open(f'{out}/{name}.json','w'));print(name,n,'frames')
+    Image.fromarray(S).save(f'{out}/{name}.png');Image.fromarray(N).save(f'{out}/{name}_n.png');json.dump(dict(w=CW,h=CH,cols=cols,rows=rows,foot=list(stage.at),anims=info,**(dict(points=stage.points) if stage.points else {})),open(f'{out}/{name}.json','w'));print(name,n,'frames')

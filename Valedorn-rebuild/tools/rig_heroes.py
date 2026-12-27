@@ -1,15 +1,18 @@
 """Standing still, but alive: breathing, being wounded, and a private gesture each. Used by convert_art.py."""
 from rig import *
-def caelen(src):
+def caelen(src,k=1.,head_on=True):
     P=load(src+'/caelen-cels.png',(42,0,249,309));HEAD=[(106,6),(152,6),(153,54),(140,50),(124,46),(108,40),(102,24)]
     ARM=[(80,92),(92,88),(109,98),(108,128),(103,150),(120,150),(118,164),(192,264),(180,266),(108,186),(94,186),(84,178),(94,166),(86,158),(72,152),(68,136),(82,134),(78,108)]
     head,arm=cut(P,HEAD),cut(P,ARM);body=without(P,[HEAD,ARM],[[(76,90),(108,90),(108,190),(76,190)],[(104,160),(130,160),(150,200),(150,240),(104,196)],[(104,38),(136,46),(138,56),(104,56)]]);y,x=grid(P)
     # where the blade crossed open air between the legs, nothing is left behind
     gap=mask(P.shape,[(120,212),(132,212),(134,262),(112,262),(108,240)])>0;body[gap&(mask(P.shape,ARM)>0)]=0
-    S=Stage(176,112,.1914,(80,94),(124,303));cape=np.clip((86-x)/60,0,1)*ss(70,240,y)+np.clip((x-100)/30,0,1)*0
+    S=Stage(round(176*k),round(112*k),.1914*k,(80*k,94*k),(124,303));cape=np.clip((86-x)/60,0,1)*ss(70,240,y)+np.clip((x-100)/30,0,1)*0
     def pose(b=0,h=0,a=0,lift=0,ph=0,amp=7,gust=0,lean=0,sink=0,el=0,fwd=0):
         C=S.new();up=ss(170,70,y)*b;B=T(0,sink)@R(lean,(124,190));fy=-up-(np.where(y>170,(np.minimum(y,303)-170)/133*sink,0) if sink else 0)
-        fx=(amp*np.sin(ph-y/34.)+gust)*cape;S.put(C,warp(body,fx,fy),B);S.put(C,head,B@T(0,-b)@R(h,(126,50)));S.put(C,arm,B@T(fwd,-b*.8-lift)@R(a,(95,100)));return C
+        fx=(amp*np.sin(ph-y/34.)+gust)*cape;S.put(C,warp(body,fx,fy),B);q=S.o@B@T(0,-b)@R(h,(126,50))@np.array([126,40,1]);S.points.append([q[0]*S.s,q[1]*S.s])
+        if show: S.put(C,head,B@T(0,-b)@R(h,(126,50)))
+        S.put(C,arm,B@T(fwd,-b*.8-lift)@R(a,(95,100)));return C
+    show=head_on
     f=lambda i,n,o=0:sin(i/n*2*pi+o)
     idle=[pose(b=1.5+3.6*f(i,12),h=-1.5*f(i,12,-.8),a=1.6*f(i,12,-.7),ph=i/12*2*pi,gust=5*f(i,12,-1.4)) for i in range(12)]
     tired=[pose(b=2+6*f(i,10),h=-14-4*f(i,10,-.7),a=-7+3*f(i,10,-.7),lean=-9,sink=13+2*f(i,10),ph=i/10*2*pi,amp=5) for i in range(10)]
