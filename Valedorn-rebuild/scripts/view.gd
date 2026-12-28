@@ -329,7 +329,7 @@ func _paint() -> void:
 	var airs: Array = Painted.AIRS[painted.mood] if painted else AIR[room.bg]; var air := Color(airs[int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
 	if painted: painted.queue_redraw(); mist.material.set_shader_parameter("amount", 0.12)
-	depth.tint(Color("b87a70") if painted else Color(airs[0]), Color("65949d") if painted else Color(airs[1]))
+	depth.tint(Color("9c4a3c" if room.bg == "rampart" else "b87a70") if painted else Color(airs[0]), Color("65949d") if painted else Color(airs[1]))
 	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:

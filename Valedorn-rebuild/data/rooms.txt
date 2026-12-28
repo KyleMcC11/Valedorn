@@ -542,7 +542,7 @@
 + brazier 3 13
 + urn 19 13 One fire on the wall, so the dead could find the road home.
 
-@ Barracks | 1,0 | 2,1 | iron | keep | 0.3
+@ Barracks | 1,0 | 2,1 | iron | rampart | 0.3
 ################################################################
 ################################################################
 #...........................########....................T......#
@@ -576,7 +576,7 @@
 + vessel 60 6
 + urn 53 6 Forty beds, forty names. Yours was cut the deepest.
 
-@ Siege Lift | 0,0 | 1,3 | iron | foundry | 0.45
+@ Siege Lift | 0,0 | 1,3 | iron | rampart | 0.45
 ################################
 ################################
 #..............................#
@@ -645,7 +645,7 @@
 + anvil 17 49
 + hint 28 13 The lift has fallen. Its chains still hold.
 
-@ Cinder Well | 1,1 | 1,2 | iron | foundry | 0.5
+@ Cinder Well | 1,1 | 1,2 | iron | rampart | 0.5
 ################################
 ################################
 #..............................#
@@ -695,7 +695,7 @@
 + hint 4 31 I   Throw the Red Thread to an iron ring.
 + urn 29 31 The thread runs from my hand to yours. Pull.
 
-@ Iron Foundry | 2,1 | 2,1 | iron | foundry | 0.4
+@ Iron Foundry | 2,1 | 2,1 | iron | rampart | 0.4
 ################################################################
 ################################################################
 #.............................######...........................#
@@ -728,7 +728,7 @@
 + brazier 61 13
 + urn 53 13 They melted the bells first. Then the plows. Then the rings.
 
-@ Red Keep | 4,1 | 2,1 | iron | keep | 0.3
+@ Red Keep | 4,1 | 2,1 | iron | rampart | 0.3
 ################################################################
 ################################################################
 #..............................................................#
@@ -763,7 +763,7 @@
 + brazier 61 13
 + urn 12 8 Until one remains, I said. I never asked which.
 
-@ Headless General | 6,1 | 1,1 | iron | keep | 0.35
+@ Headless General | 6,1 | 1,1 | iron | rampart | 0.35
 ################BBB#############
 ################BBB#############
 #..............................#

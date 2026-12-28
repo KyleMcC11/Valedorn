@@ -39,11 +39,11 @@ Few flat tones, no grain: far things pale, the walk lit at its edges, the ground
 Colours for each place are in `tools/make_far.py`, `tools/make_ground.py` and `AIR` in `scripts/view.gd`.
 
 ## Painted rooms
-All fourteen rooms of the Weeping Parish are painted whole instead of built from repeated stone. The Crimson Citadel still uses the older tiles.
+All fourteen rooms of the Weeping Parish and all eight of the Crimson Citadel are painted whole instead of built from repeated stone.
 
 - `tools/paintkit.py` is the shared kit: stone, windows, arches, roots, and the palettes for each part of the parish.
-- `tools/paint_parish.py` holds each room's own composition; `tools/paint_old_steps.py` paints Old Steps, the first one, and the city outside. To repaint one room: `python3 paint_parish.py smithy`.
-- Each room has `art/room_<name>_back`, `_front` and `_near`. `data/painted/<name>.json` lists what moves in it: light, crows, ropes, cloth, drips, embers.
+- `tools/paint_parish.py` holds each room's own composition; `tools/paint_old_steps.py` paints Old Steps, the first one, and the city outside. `tools/paint_citadel.py` does the same for the Crimson Citadel. To repaint one room: `python3 paint_parish.py smithy`. Then run `python3 tools/check_ledges.py` from the project folder: it lists any ledge that is painted away from where you stand.
+- Each room has `art/room_<name>_back`, `_front` and `_near`. `data/painted/<name>.json` lists what moves in it: light, crows, ropes, cloth, drips, embers, gears, smoke, molten iron.
 - `scripts/painted.gd` puts them together. The tiles in `rooms.txt` still decide where you can stand, so repaint a room after changing its tiles.
 
 `scripts/story.gd` holds the words of the prologue, the tales after each boss and the people you can talk to, from `STORY.md`.

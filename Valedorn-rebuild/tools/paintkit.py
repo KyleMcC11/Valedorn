@@ -234,8 +234,9 @@ def corbels(x0,x1,y,step=19):
     z=(~S)&box(x0,y,x1,y+6);F.put(z,9,2,-.13)
     for X in np.arange(x0+step*.6,x1,step): F.put((abs(xx-X)<5)&(yy>=y)&(yy<y+16-abs(xx-X)*.8)&~S,12-abs(xx-X)*.5,2,-.11)
 def debris(*heaps):
+    nz=smooth(H,W,3,3,SEED+21)*.7
     for x0,x1,y,k in heaps:
-        for _ in range(k): x=R.uniform(x0,x1);s=R.uniform(2.2,6.);q=np.hypot((xx-x)/1.3,yy-(y-s*.55))+smooth(H,W,3,3,int(x)*3)*.7;F.put((q<s)&(yy<y),6+s-q,2,R.uniform(-.16,-.02))
+        for _ in range(k): x=R.uniform(x0,x1);s=R.uniform(2.2,6.);q=np.hypot((xx-x)/1.3,yy-(y-s*.55))+np.roll(nz,int(x*7),1);F.put((q<s)&(yy<y),6+s-q,2,R.uniform(-.16,-.02))
 def chain(P,x,y0,y1,s=4.,mat=3):
     y=y0;k=0
     while y<y1: q=((xx-x)/(s*.8 if k%2==0 else s*.38))**2+((yy-y)/(s*1.15))**2;P.put((q<1)&((q>.32) if k%2==0 else True)&(yy<y1),5+3*(1-q),mat,.10);y+=s*1.55;k+=1
@@ -270,6 +271,15 @@ def near(*items):
     N.save('room_%s_near'%KEY);canvas(w,h)
 def crows(*p): D['crows']+=[[x,y,int(f)] for x,y,f in p]     # f: sits on the near stone
 def finish(front=None):
+    for y,r in enumerate(ROWS):       # every ledge must be painted exactly where the tiles hold you
+        x=0
+        while x<len(r):
+            if r[x]!='=': x+=1;continue
+            e=x
+            while e<len(r) and r[e]=='=': e+=1
+            got=(F.m[y*20+1:y*20+6,x*20+3:e*20-3]>=0).mean();above=(F.m[max(0,y*20-9):max(1,y*20-4),x*20+3:e*20-3]>=0).mean()
+            if got<.93: print('  LEDGE NOT PAINTED',NAME,x*20,e*20,y*20,round(float(got),2))
+            x=e
     B.save('room_%s_back'%KEY,L);F.save('room_%s_front'%KEY,(front if front is not None else 0)+L*.3-.03)
     if any('X' in r for r in ROWS):       # stone that can be broken is kept apart
         global S;keep=S;X=np.kron(np.array([[c=='X' for c in r] for r in ROWS]),np.ones((20,20),bool));P=Plate();idx,gap=rubble(SEED+31,25,15);u=np.cumsum(X,0);z=X;P.put(z,1.5+np.minimum(gap,3.2)*1.35,2,-.06-np.clip(u-8,0,60)*.004+np.where(gap<1,-.16,0)+np.where(u<3,.18,0));ck=X&(abs(smooth(H,W,8,8,SEED+9))<.09);P.put(ck,-3,3,-.25);P.save('room_%s_loose'%KEY)

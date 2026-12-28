@@ -98,9 +98,9 @@ def smithy():
     B.put(box(20,220,142,226),6,1);niche(72,30,262,300,0,-.04);ossuary(26,136,232,1,12,-.05);cracks(6);B.put(box(140,206,404,209),7,IRON,0)
     wheel=np.hypot(xx-206,yy-190);B.put((wheel<34)&(wheel>27),9-abs(wheel-30),IRON,.05);an=np.arctan2(yy-190,xx-206);B.put((wheel<28)&(abs(((an/np.pi*4)+.5)%1-.5)*wheel*.78<2),8,IRON,.04);B.put(wheel<7,12,IRON,.1)
     footing(((70,30,66,150,74),));column(F,320,11,28,300,2,8,[y for y in range(70,290,60)],-.12,4);base(F,320,11,300,2,-.08)
-    slab(320,380,0,'r')
-    for y in(80,180): slab(260,320,y,'r')
-    for y in(120,240): slab(320,380,y,'l')
+    slab(300,360,0,'r')
+    for y in(60,180): slab(260,320,y,'r')
+    for y in(120,240): slab(300,360,y,'l')
     haunch(140,40,1,40,44);haunch(620,40,-1,50,50);debris((22,60,300,10),(590,618,300,14),(150,180,300,8))
     lamp(512,270,260,1.7,'fire');glow(512,280,140,.16);glow(300,270,150,.08);D['embers']=[[512,280,60]];D['ropes']=[[430,40,96,0],[232,40,40,0],[592,40,120,0]];D['cloths']=[]
     near(('chain',470,120,130),('chain',488,90,100),('grille',430,330,8),('pillar',14,0,16));finish()

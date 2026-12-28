@@ -220,6 +220,8 @@ for j in range(9): X=452+j*19;F.put((abs(xx-X)<5)&(yy>=360)&(yy<376-abs(xx-X)*.8
 for x0,x1,y,k in((142,176,1020,26),(300,398,1020,20),(560,618,660,18),(446,470,300,8)):
     for _ in range(k):
         x=R.uniform(x0,x1);s=R.uniform(2.2,6.);q=np.hypot((xx-x)/1.3,yy-(y-s*.55))+smooth(H,W,3,3,int(x)*3)*.7;F.put((q<s)&(yy<y),6+s-q,2,R.uniform(-.16,-.02))
+for x0,y in((420,300),(380,660)):      # the hatch over each ladder: old boards on two bearers, let into the stone
+    on=(xx>=x0-3)&(xx<x0+22);F.put(on&(yy>=y+6)&(yy<y+11),9,2,-.16);F.put(on&(yy>=y-1)&(yy<y+7),13+((xx-x0)%7<6)*1.5,2,-.04+np.where((xx-x0)%7<1,-.16,0)+np.where(yy<y+1,.16,0))
 LF=-.05*np.clip((yy-420)/500.,0,1)+gl(531,650,130,.05)+gl(500,300,170,.05)-.03
 F.save('room_old_steps_front',LF)
 
@@ -288,6 +290,7 @@ def city(name,seed,tones,base,big,w=640,far=0):
         top=base+18-X*.05;m=(Y>top)&(Y<top+70);fill(m,1);fill((abs(Y-top)<1.2),3);u=(X%34)-17;d=np.where(Y<top+26,np.hypot(u,Y-top-26)-12,abs(u)-12);out[(d<0)&m]=0;fill((d>=0)&(d<1.4)&m&(u<0),3)
     Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8),np.full((h,w),128,np.uint8),np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
 city('van_steps_far',5,'6d4a5c 7d5564 95656a c08872',30,False);city('van_steps_mid',9,'33263c 443146 5d3f50 a36a5e',84,True)
+city('van_war_far',35,'7e3330 90403a a6503e d58a52',26,False,1100);city('van_war_mid',49,'2c121b 401a24 5e2a2a 9c4832',80,True,1100)
 city('van_parish_far',15,'6d4a5c 7d5564 95656a c08872',26,False,1100);city('van_parish_mid',29,'33263c 443146 5d3f50 a36a5e',80,True,1100)
 save(O+'bg_parish_living',dusk('332842 4a3750 684659 875662 a86a67 c78a70 deab7d edc592 f7dfab fef1ca',61));save(O+'bg_parish_dead',dusk('0c1a26 122a3a 1a3d50 255366 356c7d 4c8794 6ba2a8 90bcba b7d5cc def0e4',61))
 print('old steps painted')

@@ -5,8 +5,8 @@ extends Node2D
 
 ## What moves in each is listed in data/painted/<name>.json, written by the painters in tools/.
 ## shafts: left x y, right x y, how far the light falls x y, strength. crows perch until someone comes near.
-const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"]}
-const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c"}
+const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"]}
+const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444"}
 const LAG := 0.04                 # the far wall slides this much behind the stone in front of it
 const RUSH := 0.35                # and what is near slides this much ahead
 const CROW := preload("res://art/crow.png")
@@ -18,6 +18,7 @@ var near: Node2D
 var loose: Node2D               # stone that a falling blade can break
 var mood := "dusk"
 var sparks: Array = []
+var gears: Array = []
 var air: Node2D
 var life: Node2D
 var mats: Array[ShaderMaterial] = []
@@ -43,6 +44,8 @@ func setup(v: RoomView) -> void:
 	if ResourceLoader.exists("res://art/room_%s_loose.png" % k): loose = _plate("room_%s_loose" % k, 0, 0.3); loose.visible = not Game.flags.has("broken:" + v.room.name)
 	air = Node2D.new(); air.z_index = -3; air.draw.connect(_draw_air); back.add_child(air); air.z_as_relative = false
 	var m := CanvasItemMaterial.new(); m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; air.material = m
+	for g in d.get("gears", []):   # wheels let into the wall; they turn by whole notches, never smoothly
+		var s := Sprite2D.new(); s.texture = RoomView.art("gear_%d" % int(g[2])); s.position = Vector2(g[0], g[1]); s.material = mats[0]; back.add_child(s); gears.append([s, g[3], g[4]])
 	life = Node2D.new(); life.z_index = 1; life.draw.connect(_draw_life); add_child(life)
 	for l in d.lamps:
 		var p: PointLight2D = v.lamp(Vector2(l[0], l[1]), Color.WHITE, l[2], l[3], false); lamps.append([p, l[4], Vector2(l[0], l[1])])
@@ -74,6 +77,7 @@ func _process(dt: float) -> void:
 	for l in lamps:
 		l[0].position = l[2] + back.position
 		l[0].color = (Color(0.45, 0.8, 0.95) if view.elara else {sky = Color(BEAMS[mood]).lightened(0.08), rose = Color(1, 0.4, 0.3) if mood != "ward" else Color(0.95, 0.9, 0.4), fire = Color(1, 0.62, 0.3)}[l[1]])
+	for g in gears: g[0].rotation = snappedf(t * g[1] * (-0.4 if view.elara else 1.0) + g[2], PI / 48)   # among the dead they run backwards
 	for i in motes.size():
 		var m: Vector3 = motes[i]
 		m.x += (sin(t * 0.5 + m.z) * 7.0 - 3.0) * dt; m.y += ((4.0 + 3.0 * sin(m.z)) * (-1.6 if view.elara else 1.0)) * dt; motes[i] = Vector3(fposmod(m.x, view.room.size().x), fposmod(m.y, 380), m.z)
@@ -101,7 +105,17 @@ func _draw_air() -> void:
 		air.draw_rect(Rect2(p.round(), Vector2.ONE), Color(c.lightened(0.4), k * (0.6 + 0.4 * sin(t * 1.3 + m.z * 3.0))))
 
 func _draw_life() -> void:
-	var lag := back.position
+	var lag := back.position; var hot: Array = RoomView.COLD if view.elara else RoomView.HOT
+	for q in d.get("smoke", []):
+		for i in 9:
+			var u := fposmod(t * 0.045 + i / 9.0 + q[0] * 0.013, 1.0); var p := Vector2(q[0] + sin(u * 5.0 + q[0]) * 14.0 + u * 46.0, q[1] - u * 170.0) + lag; var r := roundf(5.0 + u * 22.0)
+			for k in 3: life.draw_rect(Rect2((p - Vector2(r, r * 0.5) * [1.0, 0.8, 0.45][k] + Vector2(0, [0.0, -r * 0.3, -r * 0.6][k])).round(), Vector2(r * 2.0, r) * [1.0, 0.8, 0.45][k]), Color(0.05, 0.03, 0.05, 0.13 * sin(u * PI)))
+	for q in d.get("pours", []):       # iron running from the lip of a crucible: a dark skin, a bright heart, drops where it lands
+		var y: float = q[1]
+		while y < q[2]:
+			var w: float = q[3] + sin(y * 0.11 - t * 9.0) * 0.8 + (1.0 if y < q[1] + 8 else 0.0); var x: float = q[0] + sin(y * 0.03 + t * 0.7) * 0.8 + lag.x
+			life.draw_rect(Rect2(roundf(x - w - 1), roundf(y + lag.y), roundf(w * 2 + 2), 4), hot[2]); life.draw_rect(Rect2(roundf(x - w), roundf(y + lag.y), roundf(w * 2), 4), hot[1]); life.draw_rect(Rect2(roundf(x - w * 0.4), roundf(y + lag.y), 1, 4), hot[0]); y += 4
+		for i in 7: var u := fposmod(t * 1.6 + i * 0.37, 1.0); life.draw_rect(Rect2((Vector2(q[0] + (i - 3) * 5.0 * u, q[2] - sin(u * PI) * (7.0 + i % 3 * 5.0)) + lag).round(), Vector2.ONE), hot[1 if u < 0.6 else 2])
 	for c in hung:       # torn strips of pall: dark weave, one lit fold, hems in ribbons
 		var hem: Array = [Color("2c0f1a"), Color("5c1a26"), Color("8d2c30")] if not view.elara else [Color("0f1c2b"), Color("1e3b50"), Color("376478")]
 		for x in 15:
@@ -132,6 +146,11 @@ func _draw_life() -> void:
 		if u < 1: var y: float = q[1] + (q[2] - q[1]) * u * u; life.draw_rect(Rect2(q[0], y - 4, 1, 4), Color(0.6, 0.72, 0.85, 0.55))
 		elif u < 1.2:
 			var w := (u - 1.0) * 26.0; for s in [-1, 1]: life.draw_rect(Rect2(roundf(q[0] + w * s), q[2] - 2 - roundf(sin((u - 1.0) * 15.7) * 4), 1, 1), Color(0.7, 0.8, 0.9, 0.7))
+	for q in d.get("blaze", []):       # a furnace: tongues of fire, tallest in the middle, each beating to its own time
+		var n := int(q[2] / 2.0)
+		for i in range(-n, n + 1):
+			var arch := 1.0 - pow(absf(i) / (n + 1.0), 2.0); var tall: float = q[3] * arch * (0.55 + 0.25 * sin(t * 7.0 + i * 1.9) + 0.2 * sin(t * 11.0 + i * 0.7)); var at := (Vector2(q[0] + i * 2, q[1]) + lag).round()
+			for k in 3: var h := roundf(tall * [1.0, 0.66, 0.3][k]); life.draw_rect(Rect2(at.x, at.y - h, 2, h), Color(hot[2 - k], [0.55, 0.75, 0.9][k]))
 	for f in d.flames.size():
 		var p: Vector2 = Vector2(d.flames[f][0], d.flames[f][1]) + lag; var foot: float = d.flames[f][2]; var k := int(t * 9 + f * 1.7) % 4
 		life.draw_rect(Rect2(p.x - 1, p.y, 3, maxf(1, foot + lag.y - p.y)), Color("b9a582")); life.draw_rect(Rect2(p.x + 1, p.y + 1, 1, maxf(1, foot - 1 + lag.y - p.y)), Color("7a6654"))
