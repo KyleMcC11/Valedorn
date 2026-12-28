@@ -9,7 +9,10 @@ def mode(idx,k=3,times=1,mask=None):
         v=np.stack([cv2.boxFilter(((idx==i)&(mask if mask is not None else True)).astype(np.float32),-1,(k,k),normalize=False)+(idx==i)*.6 for i in range(n)]);idx=v.argmax(0)
     return idx
 def noise(H,W,sx,sy,seed):
-    r=np.random.default_rng(seed).normal(size=(H,W)).astype(np.float32);p=np.tile(r,(3,3));p=cv2.GaussianBlur(p,(0,0),sigmaX=sx,sigmaY=sy)[H:2*H,W:2*W];return p/p.std()
+    r=np.random.default_rng(seed).normal(size=(H,W)).astype(np.float32)
+    if max(sx,sy)>100:      # a brush wider than the wall: the same blur, done by frequencies, hundreds of times sooner
+        g=lambda n,s_: np.exp(-2*(np.pi*np.fft.fftfreq(n)*s_)**2);p=np.fft.ifft2(np.fft.fft2(r)*g(H,sy)[:,None]*g(W,sx)[None,:]).real.astype(np.float32);return p/p.std()
+    p=np.tile(r,(3,3));p=cv2.GaussianBlur(p,(0,0),sigmaX=sx,sigmaY=sy)[H:2*H,W:2*W];return p/p.std()
 def save(path,rgb,m=None,nor=None):
     a=rgb if m is None else np.dstack([rgb,m*255]);Image.fromarray(a.clip(0,255).astype(np.uint8)).save(path+'.png')
     if nor is not None: Image.fromarray(np.dstack([(nor*.5+.5)*255]+([m*255] if m is not None else [])).clip(0,255).astype(np.uint8)).save(path+'_n.png')

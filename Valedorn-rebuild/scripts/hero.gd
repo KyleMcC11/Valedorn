@@ -39,6 +39,7 @@ var ghosts: Array = []
 var ghost_clock := 0.0
 var lamp: PointLight2D
 var dead := false
+var untouched := false   # what is acting now stands in the other world
 
 func _ready() -> void:
 	z_index = 5
@@ -130,6 +131,7 @@ func tick(dt: float, r: Room) -> void:
 			"slam": act = ""; land_time = 0.22; main.slam(m.pos)
 			"break": main.broke()
 			"spike": main.spiked()
+			"refused": Game.sfx("land", 0.7); main.dust(m.pos + Vector2(0, -26), 4)
 	if m.grounded and act != "plunge" and r.solid(floori(m.pos.x / 20), floori((m.pos.y + 2) / 20)): last_safe = m.pos
 	if act in ["light", "heavy"]:
 		var p := age / span
@@ -142,7 +144,7 @@ func tick(dt: float, r: Room) -> void:
 	if act == "plunge": main.strike(Rect2(m.pos.x - 16, m.pos.y - 30, 32, 46), 4, struck, true)
 
 func harm(from_x: float, amount := 1) -> bool:
-	if safe_time > 0 or dead: return false
+	if safe_time > 0 or dead or untouched: return false
 	Game.hp -= amount; main.last_breath(); safe_time = 1.1; blink = true; begin("hurt", 0.32); m.plunge = false; m.dash = 0; m.reel = false
 	m.vel = Vector2(signf(m.pos.x - from_x) * 170, -170); m.stun = 0.28; m.grounded = false
 	Game.sfx("hurt")

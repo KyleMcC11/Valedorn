@@ -29,7 +29,8 @@ func _ready() -> void:
 	await tap("swap"); check(not main.hero.m.elara, "cannot exchange before finding the ring")
 
 	print("Walking between rooms")
-	Input.action_press("right"); await wait(620); Input.action_release("right")
+	for q in main.foes: q.queue_free()
+	main.foes.clear(); Input.action_press("right"); await wait(620); Input.action_release("right")
 	check(main.room.name in ["Broken Bridge", "Burial Vault"], "walks out of First Vow into the next room (%s)" % main.room.name)
 
 	print("Abilities")
@@ -90,7 +91,7 @@ func _ready() -> void:
 	await put("Barracks", Vector2(200, 260)); var g: Foe = main.foes[0]; g.pos = Vector2(245, 260); g.go("block", 9.0); g.face = -1; main.hero.m.face = 1; hp0 = g.hp
 	await tap("light"); await wait(16); check(g.hp == hp0, "the Iron Guard's blade turns a light blow"); await wait(50); g.pos = Vector2(250, 260); g.go("block", 9.0); g.face = -1; main.hero.m.pos.x = 200; main.hero.m.face = 1; main.hero.act = ""; await tap("heavy"); await wait(40); check(g.hp < hp0, "a heavy blow breaks his stance")
 	await wait(30); g.pos = Vector2(250, 260); main.hero.m.pos.x = 205; main.hero.act = ""; main.hero.safe_time = 0; main.hero.m.face = 1; g.face = -1; g.chain = 0; g._swing(0); await wait(28); await tap("parry"); await wait(12); check(g.state == "kneel", "his swing can be parried")
-	await put("Red Keep", Vector2(700, 200)); var w: Foe = main.foes[3]; w.pos = Vector2(880, 180); w.attack = 0; w.go("windup", 0.1); await wait(14); check(main.bolts.size() == 3, "the Ash Widow throws three embers")
+	await put("Red Keep", Vector2(700, 200)); var w: Foe = main.foes.filter(func(q): return q.kind == "widow")[0]; w.pos = Vector2(880, 180); w.attack = 0; w.go("windup", 0.1); await wait(14); check(main.bolts.size() == 3, "the Ash Widow throws three embers")
 	await put("Cinder Well", Vector2(320, 595)); await tap("thread"); await wait(30); check(main.hero.m.pos.y > 560, "no thread before it is found"); Game.abilities["thread"] = true
 	main.hero.m.pos = Vector2(320, 599); await wait(3); await tap("thread"); var top := 999.0
 	for i in 40: await wait(1); top = minf(top, main.hero.m.pos.y)

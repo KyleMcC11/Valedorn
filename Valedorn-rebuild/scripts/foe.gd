@@ -10,11 +10,14 @@ const INFO := {
 	guard = {hp = 14, w = 176, h = 112, speed = 62.0, name = "Iron Guard", wide = 36, tall = 58, core = 13, fall = 1.6},
 	reaper = {hp = 11, w = 190, h = 120, speed = 54.0, name = "Starved Reaper", wide = 38, tall = 74, core = 13, fall = 1.6},
 	hushed = {hp = 13, w = 200, h = 140, speed = 40.0, name = "The Hushed", wide = 40, tall = 70, core = 14, fall = 1.6},
-	death = {hp = 150, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
+	hound = {hp = 8, w = 150, h = 90, speed = 138.0, name = "Gallows Hound", wide = 54, tall = 42, core = 16, fall = 1.5},
+	archer = {hp = 10, w = 150, h = 110, speed = 50.0, name = "The Last Arbalest", wide = 36, tall = 72, core = 13, fall = 1.6},
+	unwed = {hp = 12, w = 190, h = 140, speed = 60.0, name = "The Unwed", wide = 42, tall = 64, core = 14, fall = 1.7},
+	death = {hp = 162, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
 	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 72, tall = 150, core = 30, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
 	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 62, tall = 130, core = 28, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
-	doctor = {hp = 60, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 22, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
-	general = {hp = 78, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 18, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
+	doctor = {hp = 66, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 22, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
+	general = {hp = 66, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 18, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
 var kind := "pilgrim"
 var main: Node
 var pos := Vector2.ZERO
@@ -38,14 +41,18 @@ var stride := 0.0
 var lift := 0.0          # smooths single steps
 var shown := INF
 var flinched := 0.0
+var faded := 0.0
 var length := 1.0        # how long the current state lasts
+var world := -1          # 0: only among the living. 1: only among the dead. -1: in both
+## Standing in the other world: neither can touch the other.
+func absent() -> bool: return world >= 0 and main.hero.m.elara != (world == 1) and not state in ["dying", "impaled"]
 const PARTED := {pilgrim = preload("res://art/pilgrim.json"), sister = preload("res://art/sister.json"), doctor = preload("res://art/doctor.json"),
-	widow = preload("res://art/widow.json"), guard = preload("res://art/guard.json"), reaper = preload("res://art/reaper.json"), hushed = preload("res://art/hushed.json"), death = preload("res://art/death.json"), mother = preload("res://art/mother.json"), famine = preload("res://art/famine.json"), general = preload("res://art/general.json")}
-const STRIDE := {pilgrim = 26.0, sister = 60.0, widow = 60.0, doctor = 34.0, guard = 30.0, reaper = 44.0, hushed = 30.0, death = 60.0, mother = 60.0, famine = 76.0, general = 46.0}
+	widow = preload("res://art/widow.json"), guard = preload("res://art/guard.json"), reaper = preload("res://art/reaper.json"), hushed = preload("res://art/hushed.json"), death = preload("res://art/death.json"), mother = preload("res://art/mother.json"), famine = preload("res://art/famine.json"), hound = preload("res://art/hound.json"), archer = preload("res://art/archer.json"), unwed = preload("res://art/unwed.json"), general = preload("res://art/general.json")}
+const STRIDE := {pilgrim = 26.0, sister = 60.0, widow = 60.0, doctor = 34.0, guard = 30.0, reaper = 44.0, hushed = 30.0, death = 60.0, mother = 60.0, famine = 76.0, hound = 92.0, archer = 34.0, unwed = 60.0, general = 46.0}
 const WEAK := 15          # a boss can only be finished once he is this worn down
 
 func setup(k: String, p: Vector2, owner_main: Node) -> void:
-	floats = k in ["sister", "widow"]; boss = INFO[k].has("boss")
+	floats = k in ["sister", "widow", "unwed"]; boss = INFO[k].has("boss")
 	kind = k; pos = p; home = p; main = owner_main; hp = INFO[k].hp; z_index = 4; t = randf() * 5
 	spr = Sprite2D.new(); spr.texture = RoomView.art(k); spr.hframes = 14; spr.offset = Vector2(0, -INFO[k].h / 2.0 + 4.0 * float(PARTED.has(k))); add_child(spr)
 	if PARTED.has(k):
@@ -54,7 +61,7 @@ func setup(k: String, p: Vector2, owner_main: Node) -> void:
 	mat.set_shader_parameter("rim", 0.8 if Game.fx[5] else 0.0); mat.set_shader_parameter("lift", 1.08)
 	mat.set_shader_parameter("rim_color", Color(0.4, 0.8, 0.95) if k == "sister" else Color(1, 0.65, 0.4))
 	if k == "widow": mat.set_shader_parameter("rim_color", Color(1, 0.5, 0.25))
-	if not k in ["pilgrim", "guard", "reaper", "hushed"]:
+	if not k in ["pilgrim", "guard", "reaper", "hushed", "hound", "archer"]:
 		lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.height = 24; lamp.texture_scale = 1.5
 		lamp.color = Color(0.3, 0.9, 1) if k == "sister" else Color(1, 0.7, 0.3); lamp.energy = 0.35; add_child(lamp)
 
@@ -63,15 +70,20 @@ func body() -> Rect2:
 	return Rect2(pos.x - w / 2, pos.y - h, w, h)
 
 ## Can he be walked through? Not while he stands; a rolling man slips past, and a sleeper can be stepped around.
-func firm() -> bool: return not floats and not state in ["dying", "impaled", "pray", "gone", "scatter", "crows"]
+func firm() -> bool: return not floats and not absent() and not state in ["dying", "impaled", "pray", "gone", "scatter", "crows"]
 ## Attacks that carry him bodily through the room.
 func rushing() -> bool: return state in ["charge", "leap", "whirl", "dash"]
 func core() -> float: return INFO[kind].core
 
-func go(s: String, time := 0.0) -> void: state = s; clock = time; length = maxf(time, 0.01); hit_done = false
+## What each of them sounds like before a blow, and at the end: the sound, how high.
+const VOICE := {pilgrim = ["groan", 1.0], sister = ["wail", 1.25], widow = ["wail", 0.8], guard = ["clank", 0.9], reaper = ["groan", 0.72], hushed = ["gasp", 0.8], archer = ["clank", 1.4]}
+func go(s: String, time := 0.0) -> void:
+	if main != null and VOICE.has(kind) and s in ["windup", "dying"] and state != s: Game.sfx(VOICE[kind][0], VOICE[kind][1] * (0.7 if s == "dying" else 1.0))
+	elif kind in ["hound", "unwed"] and s == "dying" and state != s: Game.sfx("growl" if kind == "hound" else "wail", 0.7)
+	state = s; clock = time; length = maxf(time, 0.01); hit_done = false
 
 ## Down on his knees after a parry: one press ends it.
-func helpless() -> bool: return state == "kneel" and clock > 0.05 and (not boss or hp <= WEAK)
+func helpless() -> bool: return not absent() and state == "kneel" and clock > 0.05 and (not boss or hp <= WEAK)
 
 func tick(dt: float, r: Room, hero: Hero) -> void:
 	t += dt; clock -= dt; flash -= dt; push = move_toward(push, 0, 500 * dt)
@@ -173,7 +185,7 @@ func _walk(dx: float, r: Room) -> void:
 	pos.x = x
 
 func hurt(n: int, from: float, strong: bool) -> void:
-	if state == "dying": return
+	if state == "dying" or absent(): return
 	if state in ["stagger", "kneel"]: n *= 2
 	hp -= n; flash = 0.12; push = signf(pos.x - from) * (150 if not boss else 40) * (1.5 if strong else 1.0)
 	main.number(pos + Vector2(0, -INFO[kind].tall - 10), n, state in ["stagger", "kneel"])
@@ -189,6 +201,9 @@ func hurt(n: int, from: float, strong: bool) -> void:
 
 func _process(dt: float) -> void:
 	flinched = maxf(0.0, flinched - dt * 0.7)
+	if world >= 0:      # an outline, when they are on the other side
+		var far := absent(); var tone := Color(1.25, 1.0, 0.68) if world == 0 else Color(0.7, 1.02, 1.3); faded = move_toward(faded, 1.0 if far else 0.0, dt * 6.0); spr.modulate = Color(tone.r, tone.g, tone.b, lerpf(1.0, 0.30, faded))
+		mat.set_shader_parameter("rim_color", Color(1, 0.75, 0.35) if world == 0 else Color(0.35, 0.85, 1))
 	if shown != INF and absf(pos.y - shown) > 6.0 and absf(pos.y - shown) < 24.0 and not floats and not boss: lift = shown - pos.y
 	lift = clampf(move_toward(lift, 0.0, 200.0 * dt), -20.0, 9.0); shown = pos.y
 	position = (pos + Vector2(0, lift)).round(); spr.flip_h = face > 0

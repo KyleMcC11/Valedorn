@@ -66,10 +66,10 @@ def where_two_stand():
     thread(1420,0,1410,400);thread(1500,0,1500,150);thread(1880,0,1880,130);thread(1700,0,1690,150)
     # ---- what holds you
     footing(((1500,60,470,560,'skulls'),(1720,60,470,560,'skulls'),(1600,60,600,690,'skulls'),(1820,60,600,690,'skulls')))
-    for x0,x1,y in((360,440,360),(460,540,420),(1320,1400,260),(1300,1380,340),(1440,1600,100)): slab(x0,x1,y,'gap')
-    for a,b,y in((360,440,360),(460,540,420),(1320,1400,260),(1300,1380,340),(1440,1600,100)):      # every ledge hangs by two threads
+    for x0,x1,y in((360,440,360),(460,540,420),(1320,1400,260),(1300,1380,340),(1440,1600,100),(1660,1780,120)): slab(x0,x1,y,'gap')
+    for a,b,y in((360,440,360),(460,540,420),(1320,1400,260),(1300,1380,340),(1440,1600,100),(1660,1780,120)):      # every ledge hangs by two threads
         for x in(a+8,b-8): thread(x,0 if y!=340 else 272,x,y)
-    debris((330,356,280,8),(462,490,240,8),(760,798,240,8),(1000,1030,180,7),(860,898,500,9),(1402,1440,400,9),(960,990,440,6))
+    keel(1796,1910,160,60,57);debris((330,356,280,8),(462,490,240,8),(760,798,240,8),(1000,1030,180,7),(860,898,500,9),(1402,1440,400,9),(960,990,440,6))
     for x,y,n in((20,344,60),(340,344,60),(470,344,70),(790,344,60),(1010,262,50),(1270,262,50),(1404,460,80)): roots(F,x,y,3,n,WOOD,2.6,1.,-.06)
     # ---- the floor of the world: needles, and the thread they have not used yet
     for x in range(30,1400,46): seg(B,[(x+R.uniform(-9,9),700),(x+R.uniform(-60,60),700-R.uniform(50,130))],2.4,.7,IRON,6,-.05)
@@ -133,6 +133,63 @@ def what_she_kept():
     D['cloths']=[[440,84,120,1],[760,84,110,0],[1068,84,120,1]];D['embers']=[[880,280,160]]
     [lamp(x,y,r,e,q) for x,y,r,e,q in((560,190,180,.9,'sky'),(1000,190,180,.9,'sky'),(880,130,160,.8,'sky'),(200,240,140,.8,'fire'),(500,250,130,.8,'fire'),(900,250,130,.7,'fire'),(1130,240,150,.8,'fire'),(330,170,160,.6,'sky'))]
     near(('rags',0,0,80,70),('chain',610,190,200),('rags',1420,0,90,80),('roots',1000,0,3,70));finish()
+def the_empty_nursery():
+    begin('The Empty Nursery','cradle',557);patch(-30,1310,40,284,71,1.,-.02);patch(500,1000,60,284,73,1.3,.0)
+    # papered once, in stripes, by somebody who was sure
+    z=(yy>70)&(yy<282)&(xx>520)&(xx<980)&(smooth(H,W,18,18,75)<.55)&(B.m==WALL);B.put(z,6.5+smooth(H,W,6,6,76)*.3,CLOTH,-.13+.07*((np.floor(xx/11)%2)<1));B.put(z&((((xx/22)%1-.25)**2*484+(((yy+np.floor(xx/22)*13)/26)%1-.5)**2*676)<7),7.5,GOLD,-.06)
+    window(622,40,120,226,.4,.5,1.35,10,True,.9,-.24);window(864,40,120,226,.4,.35,1.35,10,True,.9,-.24);rose(1140,124,46,.5,.7);window(360,30,130,226,.35,.6,1.35,9,True,.6,-.24)
+    for x in(250,470,742,1000,1256): shaft(x,10,76,280,-.02,6,64)
+    for a,b in((250,470),(470,742),(742,1000),(1000,1256)): m=(a+b)/2;rib(a,74,m,32,2.3,3,-.03);rib(b,74,m,32,2.3,3,-.03)
+    # one cradle tipped on its side, and a chair drawn up to where it stood
+    for i,(x,w,c) in enumerate(((318,46,BLUE),(560,54,CLOTH),(1060,60,BONE),(1200,44,LEAF))): crib(B,x,280,w,w*.92,-.04+.02*(i%3),9,True,c)
+    for q in(-13,13): seg(B,[(812+q,280),(812+q,238)],2.4,2.,WOOD,20,.0)
+    seg(B,[(797,240),(827,240)],3.4,3.4,WOOD,24,.06);[seg(B,[(799+q*6.5,238),(798+q*7,186)],1.6,1.4,WOOD,18,.0) for q in range(5)];seg(B,[(794,186),(830,186)],2.6,2.6,WOOD,20,.08);B.put((abs(xx-812)<15)&(yy>226)&(yy<256+5*np.sin(xx*.5)),27+np.sin(xx*.6)*1.3,CLOTH,-.02)
+    # a horse on rockers
+    seg(B,[(662+u*30,278-abs(u)**2*9) for u in np.linspace(-1,1,15)],2.2,2.2,WOOD,18,.03);[seg(B,[(662+q,272-abs(q)*.1),(662+q*.6,246)],2.4,2.8,WOOD,17,.0) for q in(-18,18)];seg(B,[(644,244),(678,242)],7.,6.4,WOOD,19,.03);seg(B,[(676,240),(688,222),(698,224)],4.6,3.,WOOD,20,.05);seg(B,[(672,232),(684,214)],1.8,1.2,LEAF,22,.05)
+    for i,(x,y) in enumerate(((420,96),(560,90),(700,86),(812,92),(940,100),(1060,112))): mobile(x,y,16+i%3*2,5,i+1)
+    footing(((80,60,150,300,'skulls'),(210,30,220,330,0),(420,60,300,352,'skulls'),(700,70,300,352,'skulls'),(980,60,300,352,'skulls'),(1190,50,300,352,'skulls')))
+    for x0,x1,y in((880,1000,200),(1060,1160,140)):
+        slab(x0,x1,y,'gap')
+        for x in(x0+8,x1-8): thread(x,0,x,y)
+    debris((262,290,280,8),(720,742,280,5),(1236,1260,280,6),(182,198,200,6));cracks(8)
+    for x,y in((60,0),(180,0),(300,0),(742,0),(1000,0),(1256,0)): thread(x,y,x+R.uniform(-10,10),276 if x>250 else 120)
+    D['cloths']=[[470,96,120,1],[742,96,110,0],[1000,96,120,1]];D['embers']=[[640,280,160]];D['snow']=[]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((622,190,190,.9,'sky'),(864,190,190,.9,'sky'),(360,190,150,.7,'sky'),(1140,130,170,.8,'sky'),(80,100,150,.8,'fire'),(320,250,130,.8,'fire'),(560,250,140,.7,'fire'),(1080,240,150,.8,'fire'))];glow(742,180,120,.04)
+    near(('rags',0,0,70,60),('chain',520,180,200),('roots',1100,0,3,70),('rags',1430,0,80,80));finish()
+def the_red_loom():
+    begin('The Red Loom','cradle',563)
+    # ---- the frame: two beams as long as a ship, and the warp still on it
+    patch(-20,190,30,284,81,1.,.0);patch(1000,1310,40,284,83,1.1,.0)
+    for y,r in((66,9),(232,8)): seg(B,[(210,y+4),(1000,y-4)],r+1.6,r+1.6,WOOD,10,-.12);seg(B,[(210,y+4),(1000,y-4)],r,r,WOOD,12,.0);[B.put((abs(xx-x)<3)&(abs(yy-y)<r+2),20,IRON,.02) for x in range(230,1000,96)]
+    for x in(224,612,990): seg(B,[(x,20),(x,330)],9,9,WOOD,14,-.02);seg(B,[(x-2,20),(x-2,330)],2.4,2.4,WOOD,20,.08)
+    for j in range(92):
+        x=236+j*8.2
+        if (j*7)%23<3 or abs(x-612)<12: continue
+        l=1. if (j*5)%11 else R.uniform(.3,.7);seg(B,[(x,72),(x+R.uniform(-1.5,1.5),72+(154*l))],.8,.7,CLOTH,8,-.02+.05*(j%3==0));l<1 and seg(B,[(x,72+154*l),(x+R.uniform(-9,9),72+154*l+22)],.7,.4,CLOTH,8,.03)
+    # what she had woven before she stopped: the kingdom, small, in red
+    zz=(xx>250)&(xx<590)&(yy>150+smooth(H,W,20,900,85)*14)&(yy<224);B.put(zz,10+np.sin(xx*.77)*.6+np.sin(yy*1.1)*.4,CLOTH,-.10)
+    for x,h_,w in((290,40,7),(320,58,9),(352,36,6),(410,30,12),(470,50,8),(500,64,10),(540,38,7)): B.put(zz&(abs(xx-x)<w)&(yy>222-h_),11,GOLD,-.10);B.put(zz&(abs(xx-x)<(yy-(212-h_))*.5)&(yy>212-h_)&(yy<=222-h_),11,GOLD,-.04)
+    B.put(zz&(yy>214),11,GOLD,-.14)
+    # her shuttle, and spools as big as barrels
+    seg(B,[(700,214),(790,206)],6,1.4,BONE,22,.02);seg(B,[(700,214),(640,220)],6,1.4,BONE,22,.02)
+    for x,y in((60,280),(104,280),(82,244),(1210,280),(1168,280)): B.put((abs(xx-x)<16)&(yy>y-30)&(yy<y-4),12+np.sqrt(np.maximum(0,256-(xx-x)**2))*.6+np.sin(yy*1.6)*.7,CLOTH,.0);[B.put((abs(xx-x)<20)&(yy>=y+a)&(yy<y+a+5),20,WOOD,.05) for a in(-35,-5)]
+    for i,x in enumerate((30,150,1040,1240)): column(B,x,11,60,280,TRIM,8,(170,),-.03,0);capital(B,x,11,58,TRIM,-.02)
+    niche(1120,24,130,230,84,.0);rose(1190,108,28,.5,.6)
+    # ---- the islands that are left of the floor
+    footing(((80,60,300,352,'skulls'),(410,34,280,352,0),(700,38,240,352,'skulls'),(1140,90,300,352,'skulls')))
+    for x in range(186,1010,21): seg(B,[(x+R.uniform(-7,7),344),(x+R.uniform(-24,24),344-R.uniform(24,70))],1.9,.6,IRON,6,-.05)
+    for _ in range(14):
+        x=R.uniform(190,980);p=[(x,338)]
+        for j in range(12): p.append((p[-1][0]+R.uniform(4,11),338-abs(np.sin(j*.8+x))*R.uniform(6,22)))
+        seg(B,p,1.2,1.,CLOTH,9,.02)
+    for x0,x1,y in((360,460,260),(660,760,220)):
+        for x in(x0+10,x1-10): thread(x,0,x,y)
+    for x,y,n in((182,300,50),(1018,300,50),(366,290,40),(754,260,60)): roots(F,x,y,3,n,WOOD,2.2,1.,-.06)
+    debris((130,166,280,7),(1024,1046,280,6),(1230,1262,280,6));cracks(6)
+    for j,x in enumerate(range(260,980,60)): thread(x,0,x+(40 if j%2 else -30),66)
+    D['embers']=[[420,330,220],[840,330,220]];D['cloths']=[[30,90,110,1],[1040,90,120,0]];D['snow']=[]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((420,160,280,.9,'sky'),(800,150,280,.9,'sky'),(90,230,160,.9,'fire'),(1130,220,190,.9,'fire'),(560,320,300,.7,'fire'),(880,320,260,.7,'fire'))];glow(420,190,130,.05)
+    near(('chain',240,120,160),('roots',760,0,4,80),('rags',1420,0,90,80));finish()
 def the_cradle():
     begin('The Cradle','cradle',541)
     # the ribs of the world, bent over one bed
@@ -236,7 +293,7 @@ def beyond():
                 for s_ in np.linspace(0,1,150): px=x0+np.sin(s_*2.3)*62;py=h-s_*300;q=np.hypot((X[max(0,int(py-9)):int(py+9)]-px+w/2)%w-w/2,Y[max(0,int(py-9)):int(py+9)]-py)<7.5*(1-s_*.8);sl=out[max(0,int(py-9)):int(py+9)];sl[q,:3]=C[1];sl[q,3]=255;q2=q&(((X[max(0,int(py-9)):int(py+9)]-px+w/2)%w-w/2)<-2.2*(1-s_));sl[q2,:3]=C[2]
         Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8)]*2+[np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
     isles('van_cradle_far',61,'3a1c38 4e2844 74404f d88a68',1200,11,False);isles('van_cradle_mid',67,'140a18 241228 4a2540 b8553f',1300,5,True);print('beyond')
-ALL=[where_two_stand,what_she_kept,the_cradle,dawn,beyond]
+ALL=[where_two_stand,what_she_kept,the_empty_nursery,the_red_loom,the_cradle,dawn,beyond]
 if __name__=='__main__':
     for f in ALL:
         if len(sys.argv)<2 or f.__name__ in sys.argv[1:]: f()

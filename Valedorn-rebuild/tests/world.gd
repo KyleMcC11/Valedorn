@@ -46,12 +46,26 @@ func _ready() -> void:
 				for t in r.things:
 					if t.kind in ["vessel", "urn", "shrine", "lever", "relic", "door", "stair"]: check(got.seen.has("%s:%s" % [r.name, t.kind]), "%s in %s" % [t.kind, r.name])
 	# nowhere to get stuck: from each relic, with what you hold there, the first shrine is reachable
-	if part == "explore" or part.is_valid_int(): _done(); return
+	if part in ["all", "wicks"]:
+		print("Candles")
+		Game.fresh(); for a in Game.RELICS: Game.abilities[a] = true
+		for r in Game.rooms:
+			var w: Array = r.things.filter(func(t): return t.kind == "wick")
+			if w.size() == 2:
+				var best := INF
+				for o in [[w[0], w[1]], [w[1], w[0]]]:
+					var burns := float(o[0].note.get_slice(" ", 1)); var need := least(r, o[0], o[1]) / 60.0 + 0.8; best = minf(best, need / burns); print("        %s, %s first: %.1f s of the %.0f it burns" % [r.name, o[0].note.get_slice(" ", 0), need, burns])
+				check(best < 0.7, "both candles in %s can burn at once, with time to spare" % r.name)
+	if part in ["explore", "wicks"] or part.is_valid_int(): _done(); return
+	var share := int(part.substr(4)) if part.length() == 5 and part.begins_with("back") else -1      # back0 to back3: a quarter of them each
+	var turn := -1
 	print("Ways back")
 	for s in [["Burial Vault", 530, 300, ["ring"]], ["Smithy", 550, 300, ["ring", "plunge"]], ["Floodgate", 1170, 300, ["ring", "plunge", "mist"]],
 			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]],
 			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]],
 			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Silent Nave", 1780, 640, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["Where Death Waits", 200, 280, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Cradle", 200, 280, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
+		turn += 1
+		if share >= 0 and turn % 4 != share: continue
 		Game.fresh()
 		for a in s[3]: Game.abilities[a] = true
 		if s[0] in ["Broken Mill", "The Empty Table"]: Game.flags["boss:general"] = true   # the gate to the fields is open by then
@@ -59,6 +73,7 @@ func _ready() -> void:
 		if s[0] in ["The Silent Nave", "Where Death Waits", "The Cradle"]: for b in ["doctor", "general", "famine"]: Game.flags["boss:" + b] = true
 		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]), "First Vow:shrine")
 		check(got.seen.has("First Vow:shrine"), "from %s back to First Vow" % s[0])
+	if share > 0: _done(); return
 	print("The vault shaft")
 	Game.fresh(); Game.abilities["ring"] = true
 	var shut := Game.find("Burial Vault"); var kept := shut.rows.duplicate()
@@ -82,28 +97,64 @@ func _edge(r: Room, x: int, y: int, ox: int, oy: int) -> void:
 ## Breadth-first search over standing places. Each place tries a set of runs, jumps, swaps and dashes.
 func explore(room: Room, at: Vector2, until := "") -> Dictionary:
 	var got := {things = {}, seen = {}, rooms = {}}
-	var again := true
-	while again:
-		again = false
-		var before := Game.flags.size()
-		var m := Motor.new(); m.pos = at; m.air_jump = true; m.air_dash = true
-		var queue := [[m, room]]; var been := {_key(m, room): true}
-		var moves := _moves()
-		while not queue.is_empty():
-			var q: Array = queue.pop_back()
-			_touch(q[0], q[1], got)
-			if Room.unlocked():
-				for th in q[1].things:
-					if th.kind in ["door", "stair"] and not Room.way(q[1].name, th.kind).is_empty() and absf(th.x - q[0].pos.x) < 26 and absf(th.y - q[0].pos.y) < 30:
-						var w: Motor = q[0].copy(); var to: Array = Room.way(q[1].name, th.kind); w.pos = to[1]; var beyond: Room = Game.find(to[0]); got.rooms[beyond.name] = true
-						if not been.has(_key(w, beyond)): been[_key(w, beyond)] = true; queue.append([w, beyond])
-			if until != "" and got.seen.has(until): return got
-			for mv in moves:
-				for res in _play(q[0], q[1], mv, got):
-					var k := _key(res[0], res[1])
-					if not been.has(k): been[k] = true; queue.append(res)
-		if Game.flags.size() > before: again = true
+	var m := Motor.new(); m.pos = at; m.air_jump = true; m.air_dash = true
+	var queue := [[m, room]]; var been := {_key(m, room): true}; var stood := {room.name: [queue[0]]}
+	var moves := _moves(); var known := Game.flags.duplicate()
+	while not queue.is_empty():
+		var q: Array = queue.pop_back()
+		_touch(q[0], q[1], got)
+		if Room.unlocked():
+			for th in q[1].things:
+				if th.kind in ["door", "stair"] and not Room.way(q[1].name, th.kind).is_empty() and absf(th.x - q[0].pos.x) < 26 and absf(th.y - q[0].pos.y) < 30:
+					var w: Motor = q[0].copy(); var to: Array = Room.way(q[1].name, th.kind); w.pos = to[1]; var beyond: Room = Game.find(to[0]); got.rooms[beyond.name] = true; _reach(w, beyond, been, queue, stood)
+		if until != "" and got.seen.has(until): return got
+		for mv in moves:
+			for res in _play(q[0], q[1], mv, got): _reach(res[0], res[1], been, queue, stood)
+		if Game.flags.size() > known.size():      # something opened: try again from every place already stood on that it could matter to
+			var near := {}
+			for k in Game.flags:
+				if not known.has(k): _nearby(k, near)
+			known = Game.flags.duplicate()
+			for k in near: queue.append_array(stood.get(k, []))
 	return got
+
+func _reach(m: Motor, r: Room, been: Dictionary, queue: Array, stood: Dictionary) -> void:
+	var k := _key(m, r)
+	if been.has(k): return
+	been[k] = true; queue.append([m, r])
+	if not stood.has(r.name): stood[r.name] = []
+	stood[r.name].append([m, r])
+
+## The rooms a flag can change, and the rooms beside them.
+func _nearby(flag: String, near: Dictionary) -> void:
+	for r in Game.rooms:
+		if flag.contains(":") and flag.get_slice(":", 0) in ["wick", "broken"]:
+			if r.name != flag.get_slice(":", 1): continue
+		elif not r.things.any(func(t): return t.kind in ["door", "stair"]) and not "".join(r.rows).contains("D") and not "".join(r.rows).contains("B") and not "".join(r.rows).contains("T") and not "".join(r.rows).contains("X"): continue
+		near[r.name] = true
+		var box := Rect2i(r.cell, Vector2i(r.cols / 32, r.lines / 18)).grow(1)
+		for o in Game.rooms:
+			if box.intersects(Rect2i(o.cell, Vector2i(o.cols / 32, o.lines / 18))): near[o.name] = true
+
+## The fewest frames from one candle to the other, exchanging on the way. INF if it cannot be done.
+func least(r: Room, a: Dictionary, b: Dictionary) -> float:
+	var m := Motor.new(); m.pos = Vector2(a.x, a.y); m.elara = a.note.begins_with("dead"); m.air_jump = true; m.air_dash = true
+	for f in 20: m.step(DT, r)
+	var been := {}; var line := {0: [m]}; var at := 0; var moves := _moves(); var got := {things = {}, seen = {}, rooms = {}}
+	while not line.is_empty() and at < 1500:
+		for q in line.get(at, []):
+			var k := _key(q, r)
+			if been.has(k): continue
+			been[k] = true
+			if q.elara == b.note.begins_with("dead") and absf(q.pos.x - b.x) < 30 and absf(q.pos.y - b.y) < 30: return at
+			for mv in moves:
+				for res in _play(q, r, mv, got):
+					if res[1] != r or been.has(_key(res[0], r)): continue
+					var t: int = at + res[2] + 1
+					if not line.has(t): line[t] = []
+					line[t].append(res[0])
+		line.erase(at); at += 1
+	return INF
 
 func _key(m: Motor, r: Room) -> String:
 	return "%s %d %d %d" % [r.name, floori(m.pos.x / 20), roundi(m.pos.y / 20), int(m.elara)]
@@ -114,6 +165,9 @@ func _touch(m: Motor, r: Room, got: Dictionary) -> void:
 		if absf(t.x - m.pos.x) < 26 and absf(t.y - m.pos.y) < 30:
 			got.seen["%s:%s" % [r.name, t.kind]] = true
 			if t.kind == "relic": got.things[t.note] = true
+			if t.kind == "wick" and t.note.begins_with("dead") == m.elara:
+				got.seen["%s:wick:%d:%d" % [r.name, t.x, t.y]] = true
+				if r.things.all(func(q): return q.kind != "wick" or got.seen.has("%s:wick:%d:%d" % [r.name, q.x, q.y])): Game.flags["wick:" + r.name] = true
 			if t.kind == "doctor": got.things["breath"] = true
 			if t.kind == "famine": got.things["famine"] = true
 			if t.kind == "general": got.things["general"] = true; Game.flags["boss:general"] = true
@@ -153,6 +207,6 @@ func _play(m0: Motor, r0: Room, mv: Array, got: Dictionary) -> Array:
 		if n != r: r = n; got.rooms[r.name] = true
 		if m.pos.y > r.size().y + 60 or absf(m.pos.x - r.size().x / 2) > r.size().x: got.seen["fell out of " + r.name] = true; return out
 		if m.grounded and f > 2 and m.dash <= 0:
-			out.append([m.copy(), r])
+			out.append([m.copy(), r, f])
 			if mv[1] or f > 14: return out
 	return out

@@ -66,22 +66,29 @@ func copy() -> Motor:
 		m.set(k, get(k))
 	return m
 
+## Is there a wall of light here that holds whoever is walking?
+func _barred(r: Room) -> bool:
+	for y in [pos.y - 2.0, pos.y - 23.0, pos.y - TALL + 1.0]:
+		for x in [pos.x - HALF + 0.5, pos.x + HALF - 0.5]:
+			if r.at(floori(x / Room.T), floori(y / Room.T)) == ("U" if elara else "V"): return true
+	return false
+
 func ghostly() -> bool:
 	return dash > 0.0 and elara and Game.has("mist")
 
 func hits(r: Room, p: Vector2) -> bool:
-	var g := ghostly()
+	var g := ghostly(); var who := int(elara)
 	var y0 := floori((p.y - TALL) / Room.T); var y1 := floori((p.y - 0.01) / Room.T)
 	var x0 := floori((p.x - HALF) / Room.T); var x1 := floori((p.x + HALF - 0.01) / Room.T)
 	for cy in range(y0, y1 + 1):
 		for cx in range(x0, x1 + 1):
-			if r.solid(cx, cy, g): return true
+			if r.solid(cx, cy, g, who): return true
 	return false
 
 ## Is he standing inside the ground? A little depth is allowed on hills, where the feet reach into the step ahead.
 func buried(r: Room, p: Vector2) -> bool:
 	var cy := floori((p.y - 2.0) / Room.T)
-	if r.solid(floori(p.x / Room.T), cy, ghostly()): return true
+	if r.solid(floori(p.x / Room.T), cy, ghostly(), int(elara)): return true
 	for c in [cy, cy + 1]:
 		var t := r.top(p.x, c)
 		if t != INF and p.y > t + 1.0 and p.y - t < 60.0: return true
@@ -97,7 +104,7 @@ func _unearth(r: Room) -> void:
 			if way == Vector2.UP:       # and stands on it
 				var t := r.top(p.x, floori((p.y - 0.5) / Room.T)); var row := floori(p.y / Room.T)
 				if t != INF: p.y = t
-				elif r.solid(floori(p.x / Room.T), row): p.y = row * Room.T
+				elif r.solid(floori(p.x / Room.T), row, false, int(elara)): p.y = row * Room.T
 				vel.y = 0.0
 			elif way.y == 0.0 and hits(r, p): continue
 			pos = p; return
@@ -111,7 +118,9 @@ func step(dt: float, r: Room) -> void:
 	buffer = BUFFER if jump_press else buffer - dt
 	kick -= dt; dash_wait -= dt; drop -= dt; stun -= dt; ring_wait -= dt
 	if swap_press and Game.has("ring") and dash <= 0.0:
-		elara = not elara; plunge = false; events.append("swap")
+		elara = not elara
+		if _barred(r): elara = not elara; events.append("refused")      # nobody changes places inside a wall that would hold the other
+		else: plunge = false; events.append("swap")
 	if dash_press and elara and dash_wait <= 0.0 and stun <= 0.0 and (grounded or (Game.has("mist") and air_dash)):
 		if not grounded: air_dash = false
 		dash = DASH_TIME; dash_wait = DASH_TIME + (DASH_WAIT if not Game.vow("mist") else 0.22); dash_dir = ax if ax != 0 else face; face = dash_dir
@@ -173,7 +182,7 @@ func _lean(r: Room) -> int:
 func _holds(r: Room) -> int:
 	if elara or grounded or ax == 0 or plunge or stun > 0.0 or kick > 0.0 or vel.y < -60.0 or not Game.has("grip"): return 0
 	var cx := floori((pos.x + ax * (HALF + 2.0)) / Room.T)
-	return ax if r.solid(cx, floori((pos.y - 34) / Room.T)) and r.solid(cx, floori((pos.y - 12) / Room.T)) and r.at(cx, floori((pos.y - 34) / Room.T)) != "T" else 0
+	return ax if r.solid(cx, floori((pos.y - 34) / Room.T), false, 0) and r.solid(cx, floori((pos.y - 12) / Room.T), false, 0) and r.at(cx, floori((pos.y - 34) / Room.T)) != "T" else 0
 
 ## On a slope the feet may reach into the step ahead, so the body is measured a little higher.
 func _blocked(r: Room, p: Vector2) -> bool:
@@ -194,7 +203,7 @@ func reachable(r: Room) -> Vector2:
 		var clear := true
 		for i in range(1, int(far / 8)):
 			var q := from + to * (i * 8.0 / far)
-			if r.solid(floori(q.x / Room.T), floori(q.y / Room.T)): clear = false; break
+			if r.solid(floori(q.x / Room.T), floori(q.y / Room.T), false, int(elara)): clear = false; break
 		if clear: best = a; score = cost
 	return best
 
@@ -241,7 +250,7 @@ func _climb(dt: float, r: Room) -> bool:
 func _on_ledge(r: Room) -> bool:
 	var cy := floori((pos.y + 1) / Room.T)
 	for cx in range(floori((pos.x - HALF) / Room.T), floori((pos.x + HALF - 0.01) / Room.T) + 1):
-		if r.solid(cx, cy): return false
+		if r.solid(cx, cy, false, int(elara)): return false
 	return true
 
 func _move_x(dx: float, r: Room) -> void:
@@ -265,7 +274,7 @@ func _floor_at(r: Room, y: float) -> bool:
 	if absf(fposmod(y, Room.T)) > 0.01: return false
 	var cy := roundi(y / Room.T)
 	for cx in range(floori((pos.x - HALF) / Room.T), floori((pos.x + HALF - 0.01) / Room.T) + 1):
-		if r.solid(cx, cy) or r.ledge(cx, cy, elara): return true
+		if r.solid(cx, cy, false, int(elara)) or r.ledge(cx, cy, elara): return true
 	return false
 
 func _move_y(dy: float, r: Room) -> void:
@@ -285,7 +294,7 @@ func _move_y(dy: float, r: Room) -> void:
 		var from := ceili(pos.y / Room.T - 0.001); var to := floori((pos.y + dy + 0.01) / Room.T)
 		for cy in range(from, to + 1):
 			for cx in range(x0, x1 + 1):
-				if r.solid(cx, cy, ghostly()) or (drop <= 0.0 and r.ledge(cx, cy, elara)):
+				if r.solid(cx, cy, ghostly(), int(elara)) or (drop <= 0.0 and r.ledge(cx, cy, elara)):
 					if plunge and r.at(cx, cy) == "X":
 						events.append("break"); Game.flags["broken:" + r.name] = true
 						continue
@@ -299,7 +308,7 @@ func _move_y(dy: float, r: Room) -> void:
 		var head := pos.y - TALL
 		var cy := floori((head + dy) / Room.T)
 		for cx in range(x0, x1 + 1):
-			if r.solid(cx, cy):
+			if r.solid(cx, cy, false, int(elara)):
 				pos.y = (cy + 1) * Room.T + TALL; vel.y = 0
 				return
 		pos.y += dy

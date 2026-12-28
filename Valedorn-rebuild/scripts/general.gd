@@ -43,7 +43,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if state in ["idle", "chase"] and far > 4: face = 1 if d.x > 0 else -1
 	if push != 0: _walk(push * dt, r)
-	if phase == 1 and hp <= 42 and state in ["chase", "recover"]:
+	if phase == 1 and hp <= 34 and state in ["chase", "recover"]:
 		phase = 2; go("roar", 1.2); main.shake = 9; Game.sfx("break", 0.5); main.say("The fire at his throat climbs higher.")
 		for s in [-1, 1]: _wave(s)
 	match state:
@@ -66,7 +66,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 			if clock <= 0:
 				beat += 1
 				if beat < 3: go("between", (0.2 if phase == 1 else 0.13) + (0.16 if beat == 2 else 0.0)); face = 1 if d.x > 0 else -1
-				else: go("recover", 0.95 if phase == 1 else 0.7)
+				else: go("recover", 1.2 if phase == 1 else 0.85)
 		"between": if clock <= 0: _cut()
 		# ---- the leap
 		"crouch": if clock <= 0: from = pos; aim_x = clampf(hero.m.pos.x + hero.m.vel.x * 0.25, 44, r.size().x - 44); go("leap", 0.78); Game.sfx("dash", 0.6); main.dust(pos, 12)
@@ -78,7 +78,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		"slam":
 			if clock <= 0:
 				if phase == 2 and beat == 0 and move == "leap": beat = 1; go("crouch", 0.28)
-				else: go("recover", 0.7)
+				else: go("recover", 0.95)
 		# ---- the charge: let him find the wall
 		"brace": if clock <= 0: go("charge", 1.5); Game.sfx("heavy", 0.6)
 		"charge":

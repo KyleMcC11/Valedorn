@@ -155,7 +155,7 @@ func remembers() -> bool: var m := memories(); return m.x >= m.y
 var grief := 0
 var given := {}
 const GIFTS := [["blade", "A Keener Edge", [60, 140, 260], "Every blow lands harder."], ["flask", "Deeper Flasks", [50, 120], "A flask closes one wound more."], ["heart", "A Stubborn Heart", [100, 220], "One more wound before the end."], ["fire", "Banked Fire", [40, 100], "Elara's fire comes back sooner."]]
-const LEFT := {pilgrim = 6, sister = 8, widow = 12, guard = 14, reaper = 12, hushed = 14, doctor = 60, general = 80, famine = 100, death = 140, mother = 0}
+const LEFT := {pilgrim = 6, sister = 8, widow = 12, guard = 14, reaper = 12, hushed = 14, hound = 9, archer = 14, unwed = 22, doctor = 60, general = 80, famine = 100, death = 140, mother = 0}
 func step_of(id: String) -> int: return int(given.get(id, 0))
 func price(i: int) -> int: var n := step_of(GIFTS[i][0]); return GIFTS[i][2][n] if n < GIFTS[i][2].size() else 0
 func affords() -> bool:

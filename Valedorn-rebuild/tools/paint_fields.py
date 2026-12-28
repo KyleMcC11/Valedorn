@@ -229,6 +229,48 @@ def the_empty_table():
     cracks(5);footing(((110,50,308,352,'skulls'),(320,60,306,352,'skulls'),(530,50,308,352,'skulls')));F.m[(yy<290)&(F.m==STONE)]=WALL;debris((22,48,300,9),(590,618,300,10))
     D['cloths']=[[232,112,90,0],[408,112,90,1]];D['ropes']=[[200,30,40,0],[470,30,50,0]];crows((190,212,0),(500,50,0),(232,88,0));lamp(320,190,200,.8,'fire');D['embers']=[[320,262,260]]
     near(('wheat',10,0,13,110),('wheat',330,0,5,60),('wheat',640,0,13,120),('rags',0,0,70,60),('chain',610,70,90));finish()
+# ================================================================ off the road: what was kept back
+def the_seed_vault():
+    begin('The Seed Vault','fields',306);wall(.45,1.7,-.05)
+    # a cellar cut under the mill, dry as a bone, where next year's harvest was locked away from this year's hunger
+    for x0,x1 in((40,240),(700,800),(830,1240)):
+        n=max(1,int((x1-x0)/110))
+        for j in range(n): cx=x0+(j+.5)*(x1-x0)/n;deep(cx,38,168,298,-.03,1.1,True,8)
+    for x in(26,252,690,816,1010,1256): column(B,x,13,70,300,TRIM,8,(200,),-.03,0);capital(B,x,13,66,TRIM,.0);base(B,x,13,300,TRIM,-.02)
+    for a,b in((26,252),(252,690),(816,1010),(1010,1256)): m=(a+b)/2;rib(a,68,m,30,2.3,3.4,-.03);rib(b,68,m,30,2.3,3.4,-.03)
+    # bins and jars, sealed with wax and with threats
+    for a,b,y,f in((880,960,218,.8),(1080,1160,206,.5),(290,380,230,.25)): bin_(a,b,y,300,f)
+    shelf(60,220,150);shelf(840,980,134);shelf(1040,1220,150);shelf(700,790,150)
+    sacks(1000,300,3);sacks(1200,300,5);sacks(150,300,3);sacks(724,300,2);pots(206,300,3);pots(790,300,2);pots(410,300,1)
+    for x,y in((470,210),(560,196)): chain(B,x,20,y,3.6,IRON);sacks(x,y+34,1)
+    # the collapsed middle: the floor went, and the grain ran out through it for a whole winter
+    z=(xx>420)&(xx<600)&(yy>150-18*np.sin((xx-420)/180*np.pi)+smooth(H,W,8,8,4)*7)&(yy<340);B.cut(z&(yy>400));pile=(xx>430)&(xx<590)&(yy>330-34*np.sin((xx-430)/160*np.pi))&(yy<342);B.put(pile,14+smooth(H,W,1.6,1.4,9)*1.4,LEAF,-.05)
+    for x in(424,596): roots(B,x,40,4,120,WOOD,2.6,1.,-.05)
+    footing(((110,60,306,352,'skulls'),(330,56,306,352,0),(720,60,306,352,'skulls'),(1010,60,306,352,'skulls')));corbels(420,600,40,21);cracks(10);debris((400,419,300,8),(600,632,300,9),(1240,1262,300,6),(22,40,300,5))
+    D['ropes']=[[880,40,70,0],[1120,40,90,0],[330,40,80,0]];D['drips']=[[512,40,330]];D['embers']=[]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((60,250,170,.7,'fire'),(200,130,170,.7,'fire'),(510,180,230,.8,'sky'),(750,230,150,.6,'fire'),(900,170,200,.9,'fire'),(1130,170,220,1.,'fire'),(330,180,180,.6,'sky'))];glow(1130,170,80,.07);glow(510,180,90,.05);glow(150,170,70,.05)
+    near(('chain',150,170,220),('wheat',620,0,8,70),('chain',1180,150,200),('rags',1440,0,70,70));finish()
+def the_dry_canal():
+    begin('The Dry Canal','fields',307)
+    # the lock wall behind, with the mark where the water used to stand
+    h,m=courses(51,13,21,22,46);e=92+smooth(H,W,30,30,6)*12+np.round(smooth(H,W,9,900,7)*4)*3;z=(yy>e)&(yy<306);B.put(z,h,WALL,m-.10);B.put(z&(yy<e+3),6,WALL,.12)
+    wet=z&(yy>206+smooth(H,W,40,900,8)*3);B.t[wet]-=.09;B.put(z&(abs(yy-205-smooth(H,W,40,900,8)*3)<1.6),6,LEAF,.02)
+    for cx in(250,560,1150): deep(cx,46,190,304,-.04,1.15,True,10)
+    for x in(120,400,700,1000,1230): column(B,x,12,96,304,TRIM,8,(200,),-.04,0);capital(B,x,12,92,TRIM,.0)
+    # a lock gate, sprung from its hinges
+    boards(822,936,120,304,-.02,B,15,WOOD,9);[beam(818,y,940,y,5,.0,B,16) for y in(140,210,280)];beam(822,284,936,140,4,-.02,B,17);[B.put(np.hypot(xx-820,yy-y)<5,22,IRON,.05) for y in(140,280)]
+    # boats, on their sides like cattle
+    for cx,foot,l,a in((330,303,86,-.10),(640,302,74,.12),(1080,303,92,-.05)):
+        u=(xx-cx)/l;hull=(abs(u)<1)&(yy>foot-40*(1-abs(u)**2.6)-8+(xx-cx)*a)&(yy<foot-10*abs(u)**3);n=((yy-foot)-(xx-cx)*a)%9;B.put(hull,10+8*np.sqrt(np.maximum(0,1-u*u))+np.minimum(n,9-n)*.4,WOOD,-.06+np.where(n<1,-.14,0));seg(B,[(cx+q*l,foot-40*(1-abs(q)**2.6)-8+q*l*a) for q in np.linspace(-1,1,21)],2.6,2.6,WOOD,22,.06)
+        for q in(-.5,-.1,.3,.65): seg(B,[(cx+q*l,foot-40*(1-abs(q)**2.6)-6+q*l*a),(cx+q*l+6,foot-70*(1-abs(q)**2.6)-10+q*l*a)],1.8,1.1,WOOD,12,-.02)
+    seg(B,[(330,262),(348,120)],3.,1.8,WOOD,20,.0);[seg(B,[(348,122),(348+q*46,196+abs(q)*30)],.7,.7,WOOD,18,.02) for q in(-1,.2,1)];B.put((xx>350)&(xx<350+34*np.clip((yy-128)/60,0,1)+4*np.sin(yy*.2))&(yy>128)&(yy<196+6*np.sin(xx*.5)),15+np.sin(xx*.5)*1.4,CLOTH,-.06)
+    for x in(150,520,980): standing(x-30,x+34,22,int(x),-.12)
+    footing();soil(yy>=G[None,:],((150,48,'hands'),(420,46,'ribs'),(620,44,'jars'),(900,56,'dead'),(1140,46,'ribs')))
+    F.m[(yy<G[None,:]-1)&(F.m==STONE)]=WALL
+    debris((240,262,300,9),(340,364,300,8),(740,760,300,8),(1002,1024,300,9));ivy(F,14,60,80,None,LEAF,-.05)
+    crows((330,210,0),(880,118,0),(1000,90,0),(640,252,0));D['shafts']=[[180,-20,360,-20,-120,330,.8],[620,-20,760,-20,-120,330,.7],[1060,-20,1200,-20,-120,330,.7]];D['ropes']=[[560,40,80,0],[1000,40,60,0]]
+    lamp(300,130,330,.55);lamp(700,120,320,.5);lamp(1100,120,330,.55)
+    near(('wheat',40,0,11,110),('chain',760,160,240),('wheat',1100,0,8,90),('wheat',1680,0,13,120));finish()
 # ================================================================ what turns, and what lies beyond
 def sails():
     k.begin('Harvest Road','fields',9);r=112;k.canvas(r*2+12,r*2+12)
@@ -274,7 +316,7 @@ def beyond():
         Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8),np.full((h,w),128,np.uint8),np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
     from PIL import Image
     land('van_fields_far',11,'4f4a3a 6a6249 847a5a a89c74',((148,9,3),(176,11,2)),1100,False);land('van_fields_mid',23,'211b13 33291b 483a25 7a6642',((206,14,2),(246,12,3)),1300,True);print('fields beyond')
-ALL=[harvest_road,broken_mill,fields_of_want,the_granary,the_empty_table,sails,cogs,beyond]
+ALL=[harvest_road,broken_mill,fields_of_want,the_granary,the_empty_table,the_seed_vault,the_dry_canal,sails,cogs,beyond]
 if __name__=='__main__':
     for f in ALL:
         if len(sys.argv)<2 or f.__name__ in sys.argv[1:]: f()

@@ -30,12 +30,16 @@ func spared(h: Hero) -> bool:
 	for w in wicks: if absf(h.m.pos.x - w.x) < SHELTER and (w.any or w.dead == h.m.elara): return true
 	return false
 
-func hurt(n: int, from: float, strong: bool) -> void: if gone < 0.5: super(n, from, strong)
+var crowded := 0.0             # blows taken close together. He will not stand and be hacked at
+func hurt(n: int, from: float, strong: bool) -> void:
+	if gone >= 0.5: return
+	super(n, from, strong); crowded += 1.0
+	if crowded >= 4.0 and state in ["chase", "rest", "shed", "spread"]: crowded = 0.0; last = "leave"; go("leave", 0.45); Game.sfx("swap", 0.7)
 
 func tick(dt: float, r: Room, hero: Hero) -> void:
 	t += dt; clock -= dt; flash -= dt; push = move_toward(push, 0, 500 * dt)
 	gloom = move_toward(gloom, 1.0 if state == "hour" else 0.0, dt * (0.7 if state == "hour" else 2.2)); gone = move_toward(gone, 1.0 if state == "leave" else 0.0, dt * 4.0)
-	_fall(dt, hero); layer.queue_redraw(); under.queue_redraw()
+	crowded = maxf(0.0, crowded - dt * 0.7); _fall(dt, hero); layer.queue_redraw(); under.queue_redraw()
 	if state == "dying":
 		if clock <= 0: queue_free()
 		return
@@ -45,7 +49,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x); var quick := 1.0 if phase == 1 else 0.8
 	if state in ["idle", "chase"] and far > 6: face = 1 if d.x > 0 else -1
 	if push != 0: _walk(push * dt, r)
-	if phase == 1 and hp <= 76 and state in ["chase", "rest"]:
+	if phase == 1 and hp <= 84 and state in ["chase", "rest"]:
 		phase = 2; go("unveil", 1.9); last = "hour"; Game.sfx("shrine", 0.5); main.say("He lifts his veil. Gold flames for the living. Blue flames for the dead.")
 	match state:
 		"idle": if main.room.sealed: go("chase", 1.1)

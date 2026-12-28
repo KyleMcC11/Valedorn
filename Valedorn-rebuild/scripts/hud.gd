@@ -51,7 +51,7 @@ func _draw() -> void:
 	elif main.mode == "play" and not main.near.is_empty():
 		var th: Dictionary = main.near; var p: Vector2 = Vector2(th.x, th.y - 74) - main.cam_pos
 		if th.kind == "hint": text(th.note, Vector2(320, 312), 14, PAPER, true)
-		else: text({shrine = "{use}   Pray and save", relic = "{use}   Take", vessel = "{use}   Take", urn = "{use}   Remember", lever = "{use}   Pull", door = "{use}   Enter" if Room.unlocked() else "{use}   Approach", stair = {"Where Death Waits": "{use}   Step through the seal", "Where Two Stand": "{use}   Go down to her"}.get(main.room.name, "{use}   Stand before the cradle"), talk = "{use}   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
+		else: text({shrine = "{use}   Pray and save", relic = "{use}   Take", vessel = "{use}   Take", cache = "{use}   Open", urn = "{use}   Remember", lever = "{use}   Pull", door = "{use}   Enter" if Room.unlocked() else "{use}   Approach", stair = {"Where Death Waits": "{use}   Step through the seal", "Where Two Stand": "{use}   Go down to her"}.get(main.room.name, "{use}   Stand before the cradle"), talk = "{use}   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
 	match main.mode:
 		"relic":
 			draw_rect(Rect2(0, 118, 640, 118), Color(0.03, 0.02, 0.05, 0.9)); draw_rect(Rect2(0, 118, 640, 1), GOLD); draw_rect(Rect2(0, 235, 640, 1), GOLD)
@@ -200,7 +200,7 @@ func _lesson() -> void:
 const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488"), iron = Color("8a3a2c"), wheat = Color("9a7a34")}
 func _map() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.94)); text("Valedorn", Vector2(320, 34), 24, GOLD, true)
-	var o := Vector2(42, 50); var k := Vector2(48, 27); var seen := 0
+	var o := Vector2(34, 50); var k := Vector2(44, 27); var seen := 0
 	for r in Game.rooms:
 		var any := false
 		for i in r.span.x:
@@ -216,13 +216,13 @@ func _map() -> void:
 			seen += 1
 			for th in r.things:
 				if th.kind == "shrine" and Game.visited.has("%d,%d" % [r.cell.x + int(th.x / 640), r.cell.y + int(th.y / 360)]):
-					var p := o + (Vector2(r.cell) + Vector2(th.x / 640.0, th.y / 360.0)) * k - Vector2(0, 14); draw_rect(Rect2(p + Vector2(-1, -4), Vector2(2, 9)), GOLD); draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 2)), GOLD)
+					var p := o + (Vector2(r.cell) + Vector2(th.x / 640.0, th.y / 360.0)) * k - Vector2(0, 11); draw_rect(Rect2(p + Vector2(-1, -4), Vector2(2, 9)), GOLD); draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 2)), GOLD)
 	var me: Vector2 = o + (Vector2(main.room.cell) + (main.hero.m.pos - Vector2(0, 23)) / Vector2(640, 360)) * k
 	if fmod(main.clock, 0.6) < 0.4: draw_rect(Rect2(me.round() - Vector2(2, 2), Vector2(5, 5)), PAPER)
 	text(main.room.name, Vector2(320, 338), 16, PAPER, true); text("%d of %d rooms" % [seen, Game.rooms.size()], Vector2(320, 353), 12, DIM, true)
 	var i := 0
 	for a in Game.RELICS:
-		if Game.has(a): var p := Vector2(470, 62 + i * 24); main.icon(self, a, p); text(Game.RELICS[a][0], p + Vector2(20, 5), 12); i += 1
+		if Game.has(a): var p := Vector2(48 + i % 2 * 109, 246 + i / 2 * 22); main.icon(self, a, p); text(Game.RELICS[a][0], p + Vector2(20, 5), 12); i += 1
 
 ## A wall on the map, with a gap where the room is open.
 func _wall(r: Room, p: Vector2, along: Vector2, edge: int, part: int, upright: bool, c: Color) -> void:

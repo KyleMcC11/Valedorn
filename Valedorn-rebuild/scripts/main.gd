@@ -22,7 +22,7 @@ var blood: Array = []
 var victim: Foe
 var cut := 0
 const FX := preload("res://art/fx.json")
-const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), death = Color("cfdcee"), mother = Color("c22c38"), famine = Color("c98a2a"), general = Color("d9481e")}
+const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), hound = Color("8a1a18"), archer = Color("a01820"), unwed = Color("7fb0dc"), death = Color("cfdcee"), mother = Color("c22c38"), famine = Color("c98a2a"), general = Color("d9481e")}
 var clock := 0.0
 var hold := 0.0             # hit-stop
 var closing := 0               # which ending is being told, 1 to 4
@@ -53,6 +53,7 @@ var lesson_id := ""
 var lesson_time := 0.0
 var grief_time := 0.0
 var motes: Array = []       # grief on its way to you
+var acting: Foe = null      # the enemy whose turn it is
 var awaiting := ""          # a tale to tell once a fallen Horseman is still
 
 func _ready() -> void:
@@ -123,7 +124,7 @@ func enter(r: Room) -> void:
 	room = r
 	if view: view.queue_free()
 	for f in foes: if is_instance_valid(f): f.queue_free()
-	foes.clear(); fallen.clear(); bolts.clear(); blood.clear(); effects.clear()
+	foes.clear(); fallen.clear(); bolts.clear(); blood.clear(); wicks.clear(); effects.clear()
 	view = RoomView.new(); add_child(view); move_child(view, 0); view.setup(r, hero.m.elara)
 	for th in r.things:
 		if th.kind in Foe.INFO and not Game.flags.has("boss:" + th.kind):
@@ -137,8 +138,11 @@ func enter(r: Room) -> void:
 				"hushed": f = Hushed.new()
 				"death": f = Death.new()
 				"mother": f = Mother.new()
+				"hound": f = Hound.new()
+				"archer": f = Arbalest.new()
+				"unwed": f = Unwed.new()
 				_: f = Foe.new()
-			view.add_child(f); f.setup(th.kind, Vector2(th.x, th.y), self); foes.append(f)
+			view.add_child(f); f.setup(th.kind, Vector2(th.x, th.y), self); foes.append(f); f.world = {"living": 0, "dead": 1}.get(th.note, 0 if th.kind == "unwed" else -1)
 	if beloved: beloved.queue_free(); beloved = null
 	if r.both(): beloved = Beloved.new(); add_child(beloved); beloved.setup(self)
 	banner_time = 2.6
@@ -293,7 +297,7 @@ func _play(dt: float) -> void:
 	fallen = fallen.filter(func(f): return is_instance_valid(f) and not f.is_queued_for_deletion())
 	for f in foes:
 		if is_instance_valid(f):
-			var was := f.pos; f.tick(dt, room, hero)
+			var was := f.pos; hero.untouched = f.absent(); acting = f; f.tick(dt, room, hero); hero.untouched = false; acting = null
 			if _meet(f) and absf(was.x - hero.m.pos.x) >= _room_for(f) - 0.5 and not f.rushing(): f.pos = was      # he stops in front of you, not inside you
 	for i in foes.size():
 		for j in i:
@@ -301,7 +305,7 @@ func _play(dt: float) -> void:
 			if is_instance_valid(a) and is_instance_valid(b) and a.state == "chase" and b.state == "chase" and not a.floats and not b.floats and absf(a.pos.y - b.pos.y) < 30 and absf(a.pos.x - b.pos.x) < a.core() + b.core() + 4: var way := 1.0 if a.pos.x >= b.pos.x else -1.0; a._walk(way * 34 * dt, room); b._walk(-way * 34 * dt, room)
 	for f in foes: if is_instance_valid(f) and f.state == "dying": fallen.append(f)
 	foes = foes.filter(func(f): return is_instance_valid(f) and f.state != "dying")
-	_vents(dt)
+	_vents(dt); _wicks(dt)
 	if awaiting != "" and fallen.is_empty(): var a := awaiting; awaiting = ""; tell(a); return
 	var boss: Foe = null
 	for f in foes: if f.boss: boss = f
@@ -320,13 +324,14 @@ func taken(th: Dictionary) -> bool:
 	match th.kind:
 		"relic": return Game.has(th.note)
 		"vessel": return Game.flags.has("vessel:" + room.name)
+		"cache": return Game.flags.has("cache:" + room.name)
 		"lever": return Game.flags.has(th.note)
 	return false
 
 func _nearby() -> void:
 	near = {}
 	for th in room.things:
-		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
+		if th.kind in ["shrine", "relic", "vessel", "cache", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
 	if near.get("kind", "") == "stair" and not Game.flags.has("boss:mother" if room.name == "The Cradle" else "boss:death"): near = {}
 	if Game.flags.has("boss:doctor") and room.name == "Plague Doctor" and not Game.has("breath") and absf(hero.m.pos.x - 320) < 30: near = {kind = "relic", note = "breath", x = 320, y = 260}
 	if near.is_empty() or near.kind == "hint" or not Input.is_action_just_pressed("use") or not hero.m.grounded: return
@@ -337,6 +342,9 @@ func _nearby() -> void:
 			var at := hero.m.pos; enter(room); hero.m.pos = at; hero.begin("rest", 0.9); set_mode("rest"); say("The vow is kept. Progress saved."); Game.sfx("shrine")
 			burst(Vector2(near.x, near.y - 50), Color(1.8, 1.2, 0.5), 26)
 		"relic": Game.abilities[near.note] = true; keep(); relic = near.note; Game.sfx("relic"); burst(Vector2(near.x, near.y - 46), Color(1.9, 1.4, 0.6), 34); set_mode("relic")
+		"cache":
+			Game.flags["cache:" + room.name] = true; keep(); Game.sfx("relic", 1.2); var n := int(near.note); say("Coins laid out for the ferryman.   %d grief" % n)
+			for i in 15: motes.append({p = Vector2(near.x + randf_range(-9, 9), near.y - 12), v = Vector2(randf_range(-110, 110), randf_range(-190, -60)), t = 0.0, n = n / 15 + int(i < n % 15)})
 		"vessel": Game.flags["vessel:" + room.name] = true; Game.max_hp += 1; Game.hp = Game.max_hp; keep(); say("A sealed vessel. Your life grows."); Game.sfx("relic"); burst(Vector2(near.x, near.y - 20), Color(1.9, 0.5, 0.5), 24)
 		"urn":
 			if not Game.flags.has("memory:" + room.name): say("A memory kept. One point for the Two Vows   ( {vows} )")
@@ -412,14 +420,21 @@ var over_edge := 0.0        # a keener blade adds a sixth to every blow; the par
 func _edge(n: int) -> int: over_edge += n * Game.step_of("blade") / 6.0; var more := int(over_edge); over_edge -= more; return n + more
 
 func strike(area: Rect2, damage: int, struck: Dictionary, strong: bool) -> void:
+	if not struck.has("wick"): struck["wick"] = true; light_wick(area, hero.m.elara)
 	for f in foes:
+		if f.absent() and not struck.has(f) and area.intersects(f.body()): struck[f] = true; burst(f.pos + Vector2(0, -34), Color(1.5, 1.2, 0.6, 0.7) if f.world == 0 else Color(0.6, 1.1, 1.5, 0.7), 5); _hint_world()
 		if f.state != "dying" and not struck.has(f) and area.intersects(f.body()):
 			struck[f] = true; f.hurt(_edge(damage), hero.m.pos.x, strong); Game.sfx("hit"); impact(5 if strong else 3, 4 if strong else 2)
 			if hero.m.elara: Game.mana = minf(100, Game.mana + 12)
 			if hero.act == "plunge": hero.m.vel.y = -260; hero.m.plunge = false; hero.act = ""
 	if beloved and beloved.bound > 0.0 and not struck.has(beloved) and area.intersects(beloved.box()): struck[beloved] = true; beloved.cut()
 
+## The first time a blow goes through one of them, say why.
+func _hint_world() -> void:
+	if not Game.flags.has("taught:world"): Game.flags["taught:world"] = true; say("Your blade finds nothing. This one stands in the other world.")
+
 func parried(f: Foe) -> void:
+	if hero.untouched: return
 	f.go("kneel", 1.5 if f.boss and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; hero.span = minf(hero.span, hero.age + 0.1); Game.mana = minf(100, Game.mana + (45 if Game.vow("kindling") else 15))
 	if Game.vow("mercy"): Game.hp = mini(Game.max_hp, Game.hp + 1)
 	burst(hero.m.pos + Vector2(hero.m.face * 24, -36), Color(2.4, 2.0, 1.2), 22)
@@ -432,22 +447,24 @@ func felled(f: Foe) -> void:
 		Game.flags["boss:" + f.kind] = true; room.sealed = false; bolts.clear(); view.rebuild(); say(Foe.INFO[f.kind].last); awaiting = f.kind; if f.kind == "famine": Game.max_hp += 1; Game.hp = Game.max_hp
 		Game.flasks = Game.max_flasks; Game.sfx("relic", 0.7); shake = 12; keep()
 
-func shoot(p: Vector2, v: Vector2, ours: bool, heavy := false, hot := false) -> void: bolts.append({p = p, v = v, ours = ours, back = false, g = 420.0 if heavy else 0.0, t = 3.0, hot = hot})
+func shoot(p: Vector2, v: Vector2, ours: bool, heavy := false, hot := false) -> void: bolts.append({p = p, v = v, ours = ours, back = false, g = 420.0 if heavy else 0.0, t = 3.0, hot = hot, quarrel = false, world = acting.world if acting != null and not ours else -1})
 
 func _bolts(dt: float) -> void:
 	for b in bolts:
 		b.v.y += b.g * dt; b.p += b.v * dt; b.t -= dt
 		if randf() < 0.6: bits.append({p = b.p, v = Vector2(randf_range(-14, 14), randf_range(-14, 14)), t = 0.3, g = 0.0, c = _bolt_color(b), s = 1})
+		if b.ours and not b.back: light_wick(Rect2(b.p - Vector2(4, 4), Vector2(8, 8)), true)
 		if room.deep(b.p) and b.p.y > 40: b.t = 0; burst(b.p, _bolt_color(b), 8)
 		elif b.ours:
 			if beloved and beloved.bound > 0.0 and beloved.box().has_point(b.p): beloved.cut(); b.t = 0
 			for f in foes:
-				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(5 if Game.vow("cold") else 3, b.p.x - b.v.x, false); b.t = 0; if b.back and f.floats and f.state != "dying": f.go("kneel", 2.6)
+				if b.t > 0 and f.state != "dying" and not f.absent() and f.body().has_point(b.p): f.hurt(5 if Game.vow("cold") else 3, b.p.x - b.v.x, false); b.t = 0; if b.back and (f.floats or f.kind == "archer") and f.state != "dying": f.go("kneel", 2.6)
 				if b.t <= 0: Game.sfx("hit", 1.3); impact(2, 2)
 		elif _swinging() and b.v.x * hero.m.face < 0 and hero.reach().grow(5).has_point(b.p):
 			burst(b.p, _bolt_color(b), 10); Game.sfx("parry", 1.3)
 			if b.g == 0.0: b.ours = true; b.back = true; b.v = _homeward(b.p); b.t = 2.0; impact(4, 3)   # her fire goes home
 			else: b.t = 0
+		elif b.world >= 0 and hero.m.elara != (b.world == 1): pass
 		elif hero.body().grow(1).has_point(b.p) and hero.harm(b.p.x - b.v.x * 0.1): b.t = 0; impact(3, 4)
 	bolts = bolts.filter(func(b): return b.t > 0)
 
@@ -459,6 +476,22 @@ func _vents(_dt: float) -> void:
 		var u := vent_state(th)
 		if u > 1.7 and u < 2.6 and Rect2(th.x - 15, th.y - 84, 30, 84).intersects(hero.body()) and hero.harm(th.x + 0.1): impact(2, 3)
 
+## Candles that only one of them can light. When every one in the room burns at once, the gate opens; they do not burn for long.
+var wicks := {}             # which are lit, and how much longer they will burn
+func burning(th: Dictionary) -> float: return 1.0 if Game.flags.has("wick:" + room.name) else wicks.get(th.x * 10000 + th.y, 0.0) / _burns(th)
+func _burns(th: Dictionary) -> float: var p: PackedStringArray = th.note.split(" "); return float(p[1]) if p.size() > 1 else 9.0
+func light_wick(area: Rect2, dead: bool) -> void:
+	if Game.flags.has("wick:" + room.name): return
+	for th in room.things:
+		if th.kind != "wick" or not area.intersects(Rect2(th.x - 9, th.y - 58, 18, 58)) or wicks.get(th.x * 10000 + th.y, 0.0) > _burns(th) - 0.4: continue
+		if th.note.begins_with("dead") != dead: burst(Vector2(th.x, th.y - 52), Color(0.6, 0.6, 0.7, 0.8), 4); continue
+		wicks[th.x * 10000 + th.y] = _burns(th); Game.sfx("wick", 0.8 if not dead else 1.2); burst(Vector2(th.x, th.y - 54), Color(0.6, 1.6, 2.2) if dead else Color(2.2, 1.5, 0.5), 16)
+		if room.things.all(func(q): return q.kind != "wick" or wicks.get(q.x * 10000 + q.y, 0.0) > 0.0): Game.flags["wick:" + room.name] = true; keep(); Game.sfx("break", 0.6); shake = 6; view.rebuild(); say("Both flames burn. Something heavy lifts.")
+func _wicks(dt: float) -> void:
+	for k in wicks.keys():
+		wicks[k] -= dt
+		if wicks[k] <= 0.0: wicks.erase(k); if not Game.flags.has("wick:" + room.name): Game.sfx("land", 1.8)
+
 func _swinging() -> bool: return hero.act in ["light", "heavy"] and hero.age > 0.04 and hero.age < hero.span * 0.75
 
 ## A struck bolt flies back to the nearest Sister ahead.
@@ -466,7 +499,7 @@ func _homeward(p: Vector2) -> Vector2:
 	var best := Vector2(hero.m.face * 330, 0); var near_by := 460.0
 	for f in foes:
 		var to: Vector2 = f.pos + Vector2(0, -44) - p
-		if f.floats and to.x * hero.m.face > 0 and to.length() < near_by: near_by = to.length(); best = to.normalized() * 350
+		if (f.floats or f.kind == "archer") and not f.absent() and to.x * hero.m.face > 0 and to.length() < near_by: near_by = to.length(); best = to.normalized() * 350
 	return best
 
 func _bolt_color(b: Dictionary) -> Color: return Color(0.5, 1.6, 2.2) if (b.ours or b.g == 0.0) and not b.hot else Color(2.2, 1.1, 0.35)
@@ -574,6 +607,11 @@ func _draw_over() -> void:
 	for p in bits: over.draw_rect(Rect2(p.p.round(), Vector2(p.s, p.s)), Color(p.c, p.c.a * clampf(p.t * 4, 0, 1)))
 	for b in bolts:
 		var c := _bolt_color(b); var q: Vector2 = b.p.round(); var k := int(clock * 20) % 2
+		if b.quarrel:       # iron-headed, red-fletched, and in no doubt
+			var v: Vector2 = b.v.normalized()
+			for i in 9: over.draw_rect(Rect2((q - v * i * 2.4 - Vector2(1, 1)).round(), Vector2(3, 3)), Color(1.6, 1.6, 1.7) if i < 2 else (Color("8b683b") if i < 7 else Color("c23a3a")))
+			for i in 7: over.draw_rect(Rect2((q - v * (24 + i * 7)).round(), Vector2(4, 1)), Color(1.0, 0.8, 0.7, 0.5 - i * 0.07))
+			continue
 		over.draw_rect(Rect2(q - Vector2(4, 2), Vector2(8, 4)), c); over.draw_rect(Rect2(q - Vector2(2, 4 + k), Vector2(4, 8 + k)), c); over.draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 2)), Color(3, 3, 3))
 	for q in motes: over.draw_rect(Rect2((q.p - Vector2(1, 2)).round(), Vector2(3, 5)), Color(0.5, 1.4, 1.8)); over.draw_rect(Rect2(q.p.round(), Vector2(1, 2)), Color(2.2, 2.6, 2.8))
 	# things to pick up
@@ -591,9 +629,28 @@ func _draw_over() -> void:
 	for th in room.things:
 		if th.kind == "relic": _relic(th, th.note, y)
 		elif th.kind == "vessel" and not taken(th): over.draw_texture(PIC.urn, Vector2(th.x - 9, th.y - 24), Color(1.6, 0.6, 0.6)); _halo(Vector2(th.x, th.y - 32 + y), Color(2, 0.5, 0.5))
+		elif th.kind == "cache": _coffer(Vector2(th.x, th.y), taken(th), y)
 		elif th.kind == "urn": over.draw_texture(PIC.urn, Vector2(th.x - 9, th.y - 24), Color(0.8, 0.75, 0.75) if not Game.flags.has("memory:" + room.name) else Color(0.4, 0.38, 0.4))
+		elif th.kind == "wick":
+			var dead: bool = th.note.begins_with("dead"); var c: Array = RoomView.COLD if dead else RoomView.HOT; var p := Vector2(th.x, th.y); var u := burning(th); var mine: bool = dead == hero.m.elara
+			for q in [[-8, -3, 16, 3], [-5, -6, 10, 3], [-2, -42, 4, 36], [-4, -24, 8, 3], [-7, -45, 14, 3], [-4, -53, 8, 8]]:
+				over.draw_rect(Rect2(p + Vector2(q[0] - 1, q[1] - 1), Vector2(q[2] + 2, q[3] + 2)), Color("0a070b"))
+			for q in [[-8, -3, 16, 3], [-5, -6, 10, 3], [-2, -42, 4, 36], [-4, -24, 8, 3], [-7, -45, 14, 3]]: over.draw_rect(Rect2(p + Vector2(q[0], q[1]), Vector2(q[2], q[3])), Color("3a3440")); over.draw_rect(Rect2(p + Vector2(q[0], q[1]), Vector2(q[2] / 2.0, q[3])), Color("5b5361"))
+			over.draw_rect(Rect2(p + Vector2(-4, -53), Vector2(8, 8)), Color("a99a80")); over.draw_rect(Rect2(p + Vector2(-4, -53), Vector2(3, 8)), Color("dccfae")); over.draw_rect(Rect2(p + Vector2(0, -56), Vector2(1, 3)), Color("241a1c"))
+			for i in 16: var a := i / 16.0 * TAU; over.draw_rect(Rect2((p + Vector2(0, -33) + Vector2.from_angle(a) * 7).round(), Vector2(2, 2)), Color(c[1], 1.0 if mine else 0.45))      # a ring, to say whose it is
+			if u > 0.0: RoomView.tongues(over, p + Vector2(0, -52), 5.0 + 6.0 * sqrt(u), clock, c); over.draw_rect(Rect2(p + Vector2(-9, 3), Vector2(roundf(18.0 * u), 2)), c[1])
+			elif mine: _halo(p + Vector2(0, -60), Color(c[1], 0.7))
 		elif th.kind == "lever": over.draw_texture(PIC.lever, Vector2(th.x - 11, th.y - 30), Color(0.8, 0.75, 0.75))
 	if room.name == "Plague Doctor" and Game.flags.has("boss:doctor") and mode != "finish" and fallen.is_empty(): _relic({x = 320, y = 260}, "breath", y)
+
+## A small iron coffer, with coins on the lid for the ferryman.
+func _coffer(p: Vector2, open: bool, y: float) -> void:
+	over.draw_rect(Rect2(p + Vector2(-12, -14), Vector2(24, 14)), Color("0a070b")); over.draw_rect(Rect2(p + Vector2(-11, -9), Vector2(22, 9)), Color("3d2b22")); over.draw_rect(Rect2(p + Vector2(-11, -9), Vector2(22, 1)), Color("6b4c34"))
+	for x in [-11, -2, 7]: over.draw_rect(Rect2(p + Vector2(x, -9), Vector2(4, 9)), Color("5a5560")); over.draw_rect(Rect2(p + Vector2(x, -9), Vector2(1, 9)), Color("8f8a94"))
+	if open: over.draw_rect(Rect2(p + Vector2(-11, -21), Vector2(22, 8)), Color("0a070b")); over.draw_rect(Rect2(p + Vector2(-10, -20), Vector2(20, 6)), Color("2a1d19")); return
+	over.draw_rect(Rect2(p + Vector2(-11, -13), Vector2(22, 4)), Color("523a2b")); over.draw_rect(Rect2(p + Vector2(-11, -13), Vector2(22, 1)), Color("8a6546"))
+	for i in 4: over.draw_rect(Rect2(p + Vector2(-8 + i * 4, -15 - (i % 2)), Vector2(4, 2)), Color(1.5, 1.15, 0.5))
+	_halo(p + Vector2(0, -26 + y), Color(0.9, 1.6, 2.0))
 
 func _halo(p: Vector2, c: Color) -> void:
 	over.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), c)

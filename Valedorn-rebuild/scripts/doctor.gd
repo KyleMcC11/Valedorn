@@ -49,7 +49,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if state in ["idle", "chase"] and far > 4: face = 1 if d.x > 0 else -1
 	if push != 0 and not gone: _walk(push * dt, r)
-	if phase == 1 and hp <= 32 and state in ["chase", "recover"]:
+	if phase == 1 and hp <= 36 and state in ["chase", "recover"]:
 		phase = 2; go("unfurl", 1.3); main.shake = 8; Game.sfx("break", 0.6); main.say("The cloak opens. Something inside it is still alive.")
 		for i in 10: _crow(pos + Vector2(randf_range(-20, 20), randf_range(-80, -20)), Vector2(randf_range(-160, 160), randf_range(-190, -70)), 1.6, false)
 	match state:

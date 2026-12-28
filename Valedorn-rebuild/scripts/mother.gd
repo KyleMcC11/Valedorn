@@ -26,7 +26,9 @@ func holds() -> bool: return main.beloved != null and main.beloved.bound > 0.0
 
 func hurt(n: int, from: float, strong: bool) -> void:
 	if holds(): n = maxi(1, n / 3)
-	super(n, from, strong)
+	super(n, from, strong); crowded += 1.0
+	if crowded >= 5.0 and state in ["rest", "rain", "slam", "lull"]: crowded = 0.0; _choose(60.0, 0.85)
+var crowded := 0.0             # blows taken close together. Too many, and she stops waiting her turn
 ## What she takes from the one she is holding.
 func feed() -> void:
 	if state == "dying": return
@@ -34,7 +36,7 @@ func feed() -> void:
 	if phase == 2: hp = mini(hp, 130)
 
 func tick(dt: float, r: Room, hero: Hero) -> void:
-	t += dt; clock -= dt; flash -= dt; since += dt; push = move_toward(push, 0, 500 * dt); _loose(dt, hero); layer.queue_redraw()
+	t += dt; clock -= dt; flash -= dt; since += dt; crowded = maxf(0.0, crowded - dt * 0.7); push = move_toward(push, 0, 500 * dt); _loose(dt, hero); layer.queue_redraw()
 	if state == "dying":
 		if clock <= 0: queue_free()
 		return

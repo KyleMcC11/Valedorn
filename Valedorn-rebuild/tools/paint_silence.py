@@ -181,6 +181,53 @@ def where_death_waits():
     D['snow']=[[40,140,40,280],[530,630,40,280]];D['cloths']=[[200,90,110,0],[460,90,110,1]];D['ropes']=[[260,40,50,0],[400,40,60,0]]
     [lamp(x,y,r,e,q_) for x,y,r,e,q_ in((330,150,230,1.,'sky'),(84,256,130,1.1,'fire'),(258,260,120,.9,'fire'),(404,260,120,.9,'fire'),(566,256,130,1.,'fire'))];glow(330,146,120,.06);[glow(x,262,60,.07) for x in(84,258,404,566)]
     near(('rags',0,0,84,70),('rags',580,0,60,84),('grille',30,336,5),('grille',520,336,6));finish()
+# ================================================================ off the way down
+def choir_of_the_unsung():
+    begin('Choir of the Unsung','silence',461);wall(.35,1.8,.0)
+    # ---- a tall narrow room built for sixty voices
+    rose(250,150,80,.55,.55);window(556,42,80,150,.5,.4,1.35,10,True,.7,-.25)
+    for x in(36,452,604): shaft(x,9,90,300 if x!=604 else 158,.0,6,80)
+    rib(36,88,250,34,2.3,4,-.03);rib(452,88,250,34,2.3,4,-.03)
+    band(B,20,460,300,((4,5),(3,2),(5,4)),TRIM,7)
+    # the stalls: three ranks of folding seats, and in each a singer who never stood up again
+    for row,y in enumerate((372,446)):
+        for j in range(7):
+            x=62+j*60+row*10
+            if x>470: continue
+            d=arch(x,19,y-34,y+22,1.3);B.put(d<=0,3,DARK,-.04);B.put((d>0)&(d<4.4)&(yy<y+22),12,WOOD,.03);B.put(box(x-22,y+2,x+22,y+6),15,WOOD,.06)
+            if (j*5+row*3)%4!=1: mourner(B,x,y+20,40,CLOTH if (j+row)%3 else TRIM,-.10,8);B.put((abs(xx-x)<5)&(abs(yy-y+7)<1.6),16,RED,.0)
+        band(B,20,470,y+22,((3,4),(6,1),(3,3)),WOOD,14,.0)
+    organ(540,560,11,9,-.02)
+    for x,y,s_,tl in((120,120,.7,.05),(392,150,.6,-.06),(330,250,.5,0)): dumb_bell(B,x,y,s_,24,-.02,tl)
+    niche(556,24,300,420,96,.0);names(500,612,440,456,9,-.04) if False else None
+    # ---- below: where the music was kept
+    for x in(280,360,440): deep(x,30,560,658,-.05,1.1,True,8)
+    for x in(236,320,400,486): column(B,x,10,520,660,TRIM,8,(),-.05,0);capital(B,x,10,516,TRIM,-.04)
+    footing(((110,60,560,700,'skulls'),(320,70,668,712,'skulls'),(560,40,600,700,'skulls'),(550,50,176,214,0)))
+    slab(220,280,600,'chain',480);corbels(464,620,220,21)
+    drift(20,130,np.full(W,540.),6);drift(480,560,np.full(W,160.),5)
+    for x,y,n in((466,222,70),(560,222,50),(205,560,60)): roots(F,x,y,4,n,WOOD,2.4,1.,-.06)
+    # leaves of music, let fall
+    for _ in range(26): x,y=R.uniform(230,500),R.uniform(648,658);a=R.uniform(-.4,.4);seg(F,[(x-4,y-a*4),(x+4,y+a*4)],1.3,1.3,BONE,14,-.02)
+    debris((222,240,660,7),(486,518,660,10),(20,44,540,7));cracks(10)
+    D['snow']=[[60,460,30,640]];D['ropes']=[[200,40,150,0],[300,40,110,0],[600,222,90,0]];D['cloths']=[[36,120,130,0],[452,120,130,1]];crows((250,68,0),(470,158,1),(120,118,0))
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((250,160,280,1.,'sky'),(556,130,150,.9,'fire'),(120,400,220,.7,'fire'),(360,430,240,.7,'sky'),(360,600,220,.7,'sky'),(60,510,140,.9,'fire'),(570,540,170,.6,'fire'))];glow(250,150,110,.05);glow(556,120,70,.05)
+    near(('chain',130,300,300),('censer',560,380,260),('chain',640,640,300),('rags',0,0,70,70));finish()
+def the_last_bed():
+    begin('The Last Bed','silence',467);wall(.35,1.8,-.02)
+    window(222,40,104,190,.45,.45,1.35,10,True,.8,-.24)
+    for x in(28,140,304,424): shaft(x,9,74,300,-.01,6,58)
+    vault([28,140,304,424],72,28,-.02)
+    names(44,124,110,250);niche(364,26,130,230,84,.0);band(B,20,440,266,((3,3),(5,1),(3,4)),TRIM,6)
+    # ---- the crypt behind the gate: one bed, cut wide enough for two
+    deep(540,74,150,300,-.03,1.05,False,10);effigy(520,300,92,.02);effigy(566,294,84,-.05)
+    for q in(-1,1): e=np.hypot(xx-543-q*8,yy-190);B.put((e<14)&(e>10.5),20,GOLD,.05)
+    footing(((110,60,308,352,'skulls'),(330,60,308,352,'skulls'),(540,60,308,352,0)));slab(300,380,140,'chain',30) if False else None
+    corbels(302,378,180,19);cracks(6);debris((22,44,300,7),(396,438,300,8));tallow(462,496,300,6,26);tallow(594,618,300,5,22)
+    for x,y,n in((306,182,40),(372,182,46)): roots(F,x,y,3,n,WOOD,2.,1.,-.06)
+    D['ropes']=[[250,40,50,0]];D['cloths']=[[140,96,100,0],[424,96,110,1]];D['drips']=[[90,40,300]]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((222,150,220,1.,'sky'),(80,200,160,.6,'sky'),(364,200,140,.6,'fire'),(540,220,170,1.1,'fire'),(480,270,90,.8,'fire'))];glow(540,210,80,.08)
+    near(('chain',60,170,220),('grille',420,336,5),('rags',600,0,60,70));finish()
 # ================================================================ the door in the Belfry, open
 def door():
     A=np.array(Image.open(k.ART+'door.png').convert('RGBA'));h,w=A.shape[:2];Y,X=np.mgrid[0:h,0:w].astype(float);a=A[...,3]>0;c=w/2-.5;lum=A[...,:3].mean(2);ys=np.nonzero(a.any(1))[0];y0=ys[0]
@@ -218,7 +265,7 @@ def beyond():
         roof=base+18+12*np.abs(((X/(w/(n*1.5)))%1)-.5)*2;fill((Y>roof)&(out[...,3]==0),0);fill((abs(Y-roof)<1.4),3)
         Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8)]*2+[np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
     spires('van_silence_far',31,'24324d 30415f 45597a 8298b2',170,13,1200,False);spires('van_silence_mid',57,'0b101e 131b2e 22304b 6d84a2',215,8,1300,True);print('beyond')
-ALL=[the_silent_nave,the_long_fall,the_named_dead,where_death_waits,door,beyond]
+ALL=[the_silent_nave,the_long_fall,the_named_dead,where_death_waits,choir_of_the_unsung,the_last_bed,door,beyond]
 if __name__=='__main__':
     for f in ALL:
         if len(sys.argv)<2 or f.__name__ in sys.argv[1:]: f()

@@ -38,9 +38,10 @@ func _beyond(cx: int, cy: int) -> Room:
 	return Game.by_cell.get(cell + Vector2i(cx / 32, floori(cy / 18.0)))
 
 ## Does this tile stop movement? `ghost` is a dash that passes through thorns.
-func solid(cx: int, cy: int, ghost := false) -> bool:
+## who: 0 for the living, 1 for the dead, -1 for everything else. Walls of light hold only one of them.
+func solid(cx: int, cy: int, ghost := false, who := -1) -> bool:
 	var o := _beyond(cx, cy)
-	if o: return o.solid(cx + (cell.x - o.cell.x) * 32, cy + (cell.y - o.cell.y) * 18, ghost)
+	if o: return o.solid(cx + (cell.x - o.cell.x) * 32, cy + (cell.y - o.cell.y) * 18, ghost, who)
 	if sealed and (cx < 1 or cx >= cols - 1): return true
 	match at(cx, cy):
 		"#": return true
@@ -48,6 +49,9 @@ func solid(cx: int, cy: int, ghost := false) -> bool:
 		"T": return not ghost
 		"D": return not Game.flags.has("gate")
 		"B": return not Game.flags.has("boss:general")
+		"G": return not Game.flags.has("wick:" + name)
+		"V": return who != 1        # gold: stops the living
+		"U": return who != 0        # blue: stops the dead
 	return false
 
 ## Gentle slopes, two tiles to a step: "ab" climbs to the right, "yz" falls to the right.

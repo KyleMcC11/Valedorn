@@ -131,7 +131,7 @@ func _draw_tiles() -> void:
 				"H":
 					tiles.draw_texture_rect_region(art("ladder"), Rect2(x * T - 1, y * T, 22, T), Rect2(0, y * T % 40, 22, T))
 					if room.at(x, y - 1) != "H": tiles.draw_texture_rect_region(art("ladder"), Rect2(x * T - 1, y * T - 10, 22, 10), Rect2(0, 10, 22, 10))
-				"D": if room.solid(x, y): tiles.draw_texture_rect_region(bars, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
+				"D", "G": if room.solid(x, y): tiles.draw_texture_rect_region(bars, Rect2(x * T, y * T, T, T), Rect2(0, y * T % 80, T, T))
 
 ## Shelves are carried on columns, except where one hangs from a wall or bridges a gap between walls.
 func _draw_posts() -> void:
@@ -406,6 +406,17 @@ func _draw_molten() -> void:
 				var X := x * T + i; var h := roundf(sin(X * 0.05 + t * 1.6) * 2 + sin(X * 0.13 - t * 2.3) * 1.5); var cy := y * T + 3 + h
 				molten.draw_rect(Rect2(X, cy, 4, 9), c[2]); molten.draw_rect(Rect2(X, cy, 4, 4), c[1]); molten.draw_rect(Rect2(X, cy, 4, 1), c[0])
 				if (X / 4 + int(t * 1.5)) % 13 == 0: molten.draw_rect(Rect2(X, cy + 11, 8, 2), c[2])
+	for y in room.lines:      # walls of light: gold rings hold the living, blue rings the dead
+		for x in room.cols:
+			var w := room.at(x, y)
+			if w != "V" and w != "U": continue
+			var k: Array = HOT if w == "V" else COLD; var shut := (w == "U") == elara; var a := (0.92 if shut else 0.22) * (0.9 + 0.1 * sin(t * 3.0 + y)); var o := Vector2(x * T + 10, y * T + 10)
+			if shut: molten.draw_rect(Rect2(x * T + 3, y * T, 14, T), Color(k[2], 0.16)); molten.draw_rect(Rect2(x * T + 7, y * T, 6, T), Color(k[1], 0.14))
+			for i in 24:
+				var g := i / 24.0 * TAU; var q := o + Vector2(cos(g) * 7.0, sin(g) * 12.0); if (i + int(t * 7.0) + y * 5) % 8 == 0 and shut: molten.draw_rect(Rect2(q.round() - Vector2(1, 1), Vector2(3, 3)), Color(k[0], a)); continue
+				if shut or i % 2 == 0: molten.draw_rect(Rect2(q.round(), Vector2(2, 2)), Color(k[1] if sin(g) < 0.2 else k[2], a))
+			if w != room.at(x, y - 1) or y == 0: molten.draw_rect(Rect2(x * T, y * T - 2, T, 4), Color("3a3440")); molten.draw_rect(Rect2(x * T, y * T - 2, T, 1), Color(k[2], 0.9))
+			if y == room.lines - 1 or w != room.at(x, y + 1): molten.draw_rect(Rect2(x * T, y * T + T - 2, T, 4), Color("3a3440")); molten.draw_rect(Rect2(x * T, y * T + T - 2, T, 1), Color(k[2], 0.9))
 	for p in rings:   # each ring hangs on a chain, with a scrap of red thread to mark it
 		var y := p.y; var i := 0
 		while y > p.y - 150 and y > 0 and not room.solid(floori(p.x / T), floori((y - 4) / T)):

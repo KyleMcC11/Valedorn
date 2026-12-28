@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func waiting(at: Vector2) -> Death: var f: Death = main.foes[0]; f.pos = at; f.fresh = false; return f
 
-func part_ways(start := 150, limit := 130) -> bool:
+func part_ways(start := 162, limit := 130) -> bool:
 	await put(HALL, Vector2(560, 280)); Game.flasks = 3; var d: Death = main.foes[0]; var h: Hero = main.hero; d.hp = start
 	for i in 60 * limit:
 		if not is_instance_valid(d) or d.state == "dying": _free(); return true

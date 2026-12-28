@@ -4,13 +4,21 @@ Rebuild 3, for Godot 4.8. Import `project.godot`, let the art import, press F5.
 ## Controls
 A D move, Space jump (hold for height), S + Space drop through a ledge, J strike, K heavy strike,
 L parry (Caelen), Shift dodge (Elara), U cold fire (Elara), Q exchange, I Red Thread, E use, F flask, W S climb ladders,
-T the Two Vows, O Starfall (Elara, once sworn), M map, Esc lighting and controls.
-A gamepad is mapped but has not been tried on real hardware.
+T the Two Vows, O Starfall (Elara, once sworn), M map, Esc pause and options.
+Every key can be changed under Options, Controls. A gamepad does everything too (its buttons are listed there), but it has not been tried on real hardware.
 
 ## The Two Vows
 Eight skills, four for each lover. You start with one point; every memory gives one and every boss two. The upper row costs one, the lower row two.
 They can be taken back at any time. Pray at a shrine to keep them. The list is `VOWS` in `scripts/game.gd`.
 When one of them dies, the other wakes at the last shrine (once the Second Ring is found).
+
+## Keeping, grief and offerings
+The game keeps itself whenever you change room, take something or beat a boss. Whatever you fell leaves grief, which buys offerings at a shrine (`GIFTS` in `scripts/game.gd`). Coffers hold more.
+
+## Things that are only in one of the two worlds
+- Write `living` or `dead` after an enemy in `rooms.txt` and only that one of the two can touch it, or be touched by it.
+- `V` is a wall of gold light that stops the living, `U` a blue one that stops the dead.
+- `+ wick x y dead 9` is a candle only Elara can light, and it burns nine seconds. When every candle in a room burns at once, its `G` gate opens for good.
 
 ## Where things are
 - `data/rooms.txt` the whole map, drawn in letters. Edit it and press F5.
@@ -31,6 +39,9 @@ All the enemies are done this way (`rig_doctor.py`, `rig_sister.py`), and so are
 To finish them with K: parry the Pilgrim; strike the Sister's fire back at her; parry the Doctor or the General once he is nearly spent; parry the Iron Guard.
 The Iron Guard blocks light blows from the front. Strike the General's head back at him to daze him.
 
+`tools/smith.py` and `tools/smith_more.py` draw the later ones from nothing: the Hushed, Death, Vaelith, the Gallows Hound (`scripts/hound.gd`), the Last Arbalest (`scripts/arbalest.gd`) and the Unwed (`scripts/unwed.gd`), who crosses between the worlds after every flight.
+Turn the Hound aside in the air. Strike the Arbalest's bolt and it goes home.
+
 ## Borrowed
 Hit sparks, parry flash and landing dust come from pixelfx (MIT, see `art/PIXELFX_LICENSE.txt`), by way of winkidney/pixelfx-godot.
 
@@ -48,16 +59,19 @@ All fourteen rooms of the Weeping Parish and all eight of the Crimson Citadel ar
 
 `scripts/story.gd` holds the words of the prologue, the tales after each boss and the people you can talk to, from `STORY.md`.
 
-The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. All five of its rooms are painted by `tools/paint_fields.py`.
+The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. All seven of its rooms are painted, the Seed Vault and the Dry Canal off the road among them, by `tools/paint_fields.py`.
 
-The Cathedral of Silence opens through the door in the Belfry once Pestilence, War and Famine have fallen. It has four rooms (`tools/paint_silence.py`): the Silent Nave, the Long Fall, the Named Dead and Where Death Waits. Its enemy is the Hushed (`scripts/hushed.gd`), who kneel until they hear a noise. Caelen's steps and any blow can be heard; Elara's steps cannot. Death (`scripts/death.gd`) is the last Horseman; when he puts out the light, stand by a burning candle, and once his veil is lifted it has to be a candle of your own realm (gold for Caelen, blue for Elara). The broken seal behind him is where the road ends for now.
+The Cathedral of Silence opens through the door in the Belfry once Pestilence, War and Famine have fallen. It has six rooms (`tools/paint_silence.py`): the Silent Nave, the Long Fall, the Named Dead and Where Death Waits on the way, and off it the Choir of the Unsung and the Last Bed. Its enemy is the Hushed (`scripts/hushed.gd`), who kneel until they hear a noise. Caelen's steps and any blow can be heard; Elara's steps cannot. Death (`scripts/death.gd`) is the last Horseman; when he puts out the light, stand by a burning candle, and once his veil is lifted it has to be a candle of your own realm (gold for Caelen, blue for Elara). The broken seal behind him is where the road ends for now.
 
-The Cradle of Sin lies under the broken seal in Where Death Waits. It has three rooms (`tools/paint_cradle.py`): Where Two Stand, What She Kept and The Cradle. Here both lovers are out at once (`scripts/beloved.gd`): the one you do not lead follows, strikes when you strike, and carries a circle of their own realm. Trading places in the Cradle does not feed Vaelith.
+The Cradle of Sin lies under the broken seal in Where Death Waits. It has five rooms (`tools/paint_cradle.py`): Where Two Stand, What She Kept and The Cradle, and off the way the Empty Nursery and the Red Loom. Here both lovers are out at once (`scripts/beloved.gd`): the one you do not lead follows, strikes when you strike, and carries a circle of their own realm. Trading places in the Cradle does not feed Vaelith.
 
 Vaelith (`scripts/mother.gd`, drawn by `tools/smith.py`) is the last fight. When she falls, stand before the cradle to choose how it ends. The endings are in `scripts/story.gd` (`ENDINGS`, and `end1` to `end4` in `TALES`). The fourth opens only when every urn in the game has been read.
 
 ## Tests
-    godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half, or a number from 0 to 6 for one stage
+    godot --headless res://tests/world.tscn                  (long) the map can be finished, gates hold, candles can burn together. Run it in parts, side by side: `-- 0` to `-- 6`, `-- back0` to `-- back3`, `-- wicks`
+    godot --headless --fixed-fps 60 res://tests/worlds.tscn  the newer enemies, one-world things, walls of light, candles
+    godot --headless --fixed-fps 60 res://tests/hands.tscn   menus, gamepad, options, keeping, offerings
+    godot --headless --fixed-fps 60 res://tests/masher.tscn -- doctor     how a boss fares against someone who only swings
     godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
     godot --headless --fixed-fps 60 res://tests/hunger.tscn  the reapers and Famine

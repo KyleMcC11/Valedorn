@@ -258,10 +258,10 @@ def mourn(P,w,h,foot,k,who):
     for j in range(4): q=hd+hf*(4.8+j*1.5)-hu*(5+j*.3);c.limb(q,q-hu*.9,.55,.5,VOID,37)
     c.path([hd+hf*8.4-hu*.4,hd+hf*8.8-hu*5,hd+hf*7.6-hu*13],.8,.5,RED,41,.05);bare>.3 and c.ball(hd+hf*8.2+hu*1.6,1.2,1.2,EMBER,44,.1)
     return c.done(LOOK[who])
-def sheet(name,w,h,foot,k,anims,cols=8):
+def sheet(name,w,h,foot,k,anims,cols=8,fn=None):
     if len(sys.argv)>2 and name not in sys.argv[2:]: return
     fr=[];info={}
-    for q,(ps) in anims.items(): info[q]=dict(start=0,count=len(ps),frames=list(range(len(fr),len(fr)+len(ps))));fr+=[(dict(hushed=hush,death=grim,mother=mourn).get(name,pose))(p,w,h,foot,k,name) for p in ps]
+    for q,(ps) in anims.items(): info[q]=dict(start=0,count=len(ps),frames=list(range(len(fr),len(fr)+len(ps))));fr+=[(fn or dict(hushed=hush,death=grim,mother=mourn).get(name,pose))(p,w,h,foot,k,name) for p in ps]
     rows=(len(fr)+cols-1)//cols;A=np.zeros((rows*h,cols*w,4),np.uint8);B=A.copy()
     for i,(a,b) in enumerate(fr):
         y,x=i//cols*h,i%cols*w;A[y:y+h,x:x+w]=a;B[y:y+h,x:x+w]=b
