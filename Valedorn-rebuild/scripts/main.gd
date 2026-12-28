@@ -218,11 +218,12 @@ func toggle(i: int) -> void:
 	for f in foes: if is_instance_valid(f): f.mat.set_shader_parameter("rim", 0.8 if Game.fx[5] else 0.0)
 
 func _play(dt: float) -> void:
-	if hold > 0: hold -= dt; return
+	if hold > 0: hold -= dt; hero.listen(); return
 	if Input.is_action_just_pressed("map"): set_mode("map"); return
 	if Input.is_action_just_pressed("vows"): set_mode("vows"); return
 	if Input.is_action_just_pressed("pause"): set_mode("pause"); return
-	hero.tick(dt, room)
+	var from_x := hero.m.pos.x
+	hero.tick(dt, room); _bodies(from_x, dt)
 	var n: Room = Game.cross(hero.m, room)
 	if n != room: hero.last_safe = hero.m.pos; enter(n); hero.ghosts.clear()
 	var s := room.size(); var mid := hero.m.pos - Vector2(0, 23)
@@ -232,7 +233,13 @@ func _play(dt: float) -> void:
 		if is_instance_valid(f): f.clock -= dt; f.t += dt; if f.clock <= 0: f.queue_free()
 	fallen = fallen.filter(func(f): return is_instance_valid(f) and not f.is_queued_for_deletion())
 	for f in foes:
-		if is_instance_valid(f): f.tick(dt, room, hero)
+		if is_instance_valid(f):
+			var was := f.pos; f.tick(dt, room, hero)
+			if _meet(f) and absf(was.x - hero.m.pos.x) >= _room_for(f) - 0.5 and not f.rushing(): f.pos = was      # he stops in front of you, not inside you
+	for i in foes.size():
+		for j in i:
+			var a := foes[i]; var b := foes[j]
+			if is_instance_valid(a) and is_instance_valid(b) and a.state == "chase" and b.state == "chase" and not a.floats and not b.floats and absf(a.pos.y - b.pos.y) < 30 and absf(a.pos.x - b.pos.x) < a.core() + b.core() + 4: var way := 1.0 if a.pos.x >= b.pos.x else -1.0; a._walk(way * 34 * dt, room); b._walk(-way * 34 * dt, room)
 	for f in foes: if is_instance_valid(f) and f.state == "dying": fallen.append(f)
 	foes = foes.filter(func(f): return is_instance_valid(f) and f.state != "dying")
 	_vents(dt)
@@ -286,6 +293,21 @@ func _nearby() -> void:
 
 func travel(kind: String) -> void:
 	var to: Array = Room.way(room.name, kind); Game.sfx("break", 0.45); hero.m.pos = to[1]; hero.m.vel = Vector2.ZERO; hero.last_safe = to[1]; look = 0.0; enter(Game.find(to[0])); hero.ghosts.clear(); darkness = 1.0
+
+# ---- bodies
+
+func _room_for(f: Foe) -> float: return f.core() + 14.0
+func _meet(f: Foe) -> bool:
+	return f.firm() and hero.m.dash <= 0.0 and not hero.m.reel and absf(f.pos.x - hero.m.pos.x) < _room_for(f) and hero.m.pos.y > f.pos.y - f.body().size.y * 0.85 and hero.m.pos.y - 44 < f.pos.y
+## Nobody walks through anybody. Coming from outside he stops short; if a roll or a fall ends inside, he is eased out.
+func _bodies(from_x: float, dt: float) -> void:
+	for f in foes:
+		if not is_instance_valid(f) or not _meet(f): continue
+		var gap := _room_for(f); var side := signf(from_x - f.pos.x) if absf(from_x - f.pos.x) > 0.5 else -float(hero.m.face); var x0 := hero.m.pos.x
+		if absf(from_x - f.pos.x) >= gap - 0.5: hero.m.shove(f.pos.x + side * gap - x0, room); hero.m.vel.x = 0.0 if hero.m.vel.x * side < 0.0 else hero.m.vel.x
+		else:
+			hero.m.shove(side * minf((150.0 if hero.m.grounded else 220.0) * dt, gap - absf(x0 - f.pos.x)), room)
+			if absf(hero.m.pos.x - x0) < 0.1 and not f.boss: f._walk(-side * 90.0 * dt, room)
 
 # ---- blows
 

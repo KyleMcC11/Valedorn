@@ -78,8 +78,35 @@ func hits(r: Room, p: Vector2) -> bool:
 			if r.solid(cx, cy, g): return true
 	return false
 
+## Is he standing inside the ground? A little depth is allowed on hills, where the feet reach into the step ahead.
+func buried(r: Room, p: Vector2) -> bool:
+	var cy := floori((p.y - 2.0) / Room.T)
+	if r.solid(floori(p.x / Room.T), cy, ghostly()): return true
+	for c in [cy, cy + 1]:
+		var t := r.top(p.x, c)
+		if t != INF and p.y > t + 1.0 and p.y - t < 60.0: return true
+	return false
+
+## Whatever put him in the ground, he comes out by the shortest way.
+func _unearth(r: Room) -> void:
+	if dash > 0.0 or reel or climb or not buried(r, pos): return
+	for i in range(1, 100):
+		for way: Vector2 in [Vector2.UP, Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
+			var p := pos + way * i
+			if buried(r, p) or hits(r, p - Vector2(0, 11)): continue
+			if way == Vector2.UP:       # and stands on it
+				var t := r.top(p.x, floori((p.y - 0.5) / Room.T)); var row := floori(p.y / Room.T)
+				if t != INF: p.y = t
+				elif r.solid(floori(p.x / Room.T), row): p.y = row * Room.T
+				vel.y = 0.0
+			elif way.y == 0.0 and hits(r, p): continue
+			pos = p; return
+
+## Moved by something other than his own legs.
+func shove(dx: float, r: Room) -> void: var v := vel.x; _move_x(dx, r); vel.x = v
+
 func step(dt: float, r: Room) -> void:
-	events.clear()
+	events.clear(); _unearth(r)
 	coyote = COYOTE if grounded else coyote - dt
 	buffer = BUFFER if jump_press else buffer - dt
 	kick -= dt; dash_wait -= dt; drop -= dt; stun -= dt; ring_wait -= dt

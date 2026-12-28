@@ -21,6 +21,8 @@ var combo := 0
 var queued := false
 var wish := 0.0          # a strike asked for a moment too early is remembered
 var struck := {}
+var want := {heavy = 0.0, parry = 0.0, dash = 0.0}   # presses made a moment too early are kept, not lost
+var caught := {}         # presses made while a blow holds the picture still
 var safe_time := 0.0
 var blink := false
 var parry_time := 0.0
@@ -55,64 +57,74 @@ func skin() -> void:
 func begin(a: String, time: float) -> void:
 	act = a; age = 0; span = time; struck.clear(); queued = false
 
+## While a blow holds the picture still, the hands go on listening.
+func listen() -> void:
+	for k in ["light", "heavy", "parry", "dash", "jump", "swap", "bolt", "thread"]: if Input.is_action_just_pressed(k): caught[k] = true
+func pressed(k: String) -> bool: return Input.is_action_just_pressed(k) or caught.has(k)
+func begin_light() -> void:
+	if m.ax != 0: m.face = m.ax       # each blow may turn
+	begin("light", (0.36 if combo < 2 else 0.44) * (0.74 if m.elara else 1.0)); main.swing()
+
 func rolling() -> bool: return m.dash > 0.0 and not m.elara
 func body() -> Rect2: return Rect2(m.pos.x - 8, m.pos.y - 46, 16, 46) if not rolling() else Rect2(m.pos.x - 9, m.pos.y - 26, 18, 26)
 
 func reach() -> Rect2:
-	if m.elara and act == "light": return Rect2(m.pos.x + (0.0 if m.face > 0 else -78.0), m.pos.y - 50, 78, 40)
-	var w := 60.0 if act == "heavy" else 54.0
-	return Rect2(m.pos.x + (0.0 if m.face > 0 else -w), m.pos.y - 56, w, 56)
+	if m.elara and act == "light": return Rect2(m.pos.x + (-10.0 if m.face > 0 else -84.0), m.pos.y - 54, 94, 48)
+	var w: float = 68.0 if act == "heavy" else [58.0, 58.0, 64.0][combo]      # as far as the drawn blade goes, and a hand behind
+	return Rect2(m.pos.x + (-10.0 if m.face > 0 else -w), m.pos.y - 62, w + 10.0, 64)
 
 func tick(dt: float, r: Room) -> void:
 	wish -= dt; safe_time -= dt; parry_time -= dt; land_time -= dt; swap_time -= dt; age += dt
 	Game.mana = minf(100, Game.mana + 6 * dt)
 	if act == "finish": return
+	for k in want: want[k] = (0.15 if k != "dash" else 0.12) if pressed(k) else want[k] - dt
 	var free := act == ""
 	if act != "" and age >= span:
-		if act == "light" and queued: combo = (combo + 1) % 3; begin("light", (0.36 if combo < 2 else 0.44) * (0.74 if m.elara else 1.0)); main.swing()
+		if act == "light" and queued: combo = (combo + 1) % 3; m.ax = int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left")); begin_light()
 		else: act = ""; free = true
 	var locked := act in ["hurt", "rest", "drink"] or dead
 	m.ax = 0 if locked else int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left"))
-	m.jump_press = not locked and Input.is_action_just_pressed("jump")
+	m.jump_press = not locked and pressed("jump")
 	m.jump_hold = Input.is_action_pressed("jump"); m.down = Input.is_action_pressed("down"); m.up = Input.is_action_pressed("up") and not locked
-	m.swap_press = not locked and Input.is_action_just_pressed("swap") and swap_time < 0.0 and (main.beloved == null or main.beloved.bound <= 0.0)
-	m.dash_press = not locked and Input.is_action_just_pressed("dash")
-	m.thread_press = not locked and Input.is_action_just_pressed("thread")
-	m.plunge_press = not locked and free and Input.is_action_just_pressed("heavy")
+	m.swap_press = not locked and pressed("swap") and swap_time < 0.0 and (main.beloved == null or main.beloved.bound <= 0.0)
+	m.dash_press = not locked and want.dash > 0.0 and m.dash_wait <= 0.0
+	m.thread_press = not locked and pressed("thread")
+	m.plunge_press = not locked and free and pressed("heavy")
 	# light blows never stop the feet; a dodge breaks out of one, and a jump carries it into the air
 	if act == "light" and age > 0.1 and m.dash_press: act = ""
+	if act == "light" and age > span * 0.5 and m.grounded and (want.parry > 0.0 and not m.elara or (want.heavy > 0.0 and age > span * 0.62)): act = ""; free = true
 	if act in ["heavy", "parry"] and age > span * 0.55 and (m.jump_press or m.dash_press): act = ""
 	m.striding = act == "light"
 	m.rooted = act in ["heavy", "parry", "cast", "drink", "rest"] and m.grounded
-	if not locked and m.grounded and act in ["", "parry", "light"] and Input.is_action_just_pressed("heavy") and main.try_finish(): return
-	if not locked and Input.is_action_just_pressed("light"): wish = 0.16
+	if not locked and m.grounded and act in ["", "parry", "light"] and want.heavy > 0.0 and main.try_finish(): return
+	if not locked and pressed("light"): wish = 0.16
 	if not locked and not m.plunge and m.dash <= 0 and not m.climb:
 		if wish > 0.0:
 			wish = 0.0
-			if act == "": combo = 0; begin("light", 0.36 * (0.74 if m.elara else 1.0)); main.swing()
+			if act == "": combo = 0; begin_light()
 			elif act == "light" and age > 0.08: queued = true
 			elif act != "": wish = 0.1
-		elif Input.is_action_just_pressed("heavy") and free and m.grounded: begin("heavy", 0.62); Game.sfx("heavy")
-		elif Input.is_action_just_pressed("parry") and free and m.grounded and not m.elara: begin("parry", 0.42); parry_time = 0.26
-		elif Input.is_action_just_pressed("bolt") and free and m.elara and Game.mana >= 24:
+		elif want.heavy > 0.0 and free and m.grounded: want.heavy = 0.0; m.face = m.ax if m.ax != 0 else m.face; begin("heavy", 0.62); Game.sfx("heavy")
+		elif want.parry > 0.0 and free and m.grounded and not m.elara: want.parry = 0.0; m.face = m.ax if m.ax != 0 else m.face; begin("parry", 0.42); parry_time = 0.26
+		elif pressed("bolt") and free and m.elara and Game.mana >= 24:
 			Game.mana -= 24; begin("cast", 0.34); main.shoot(m.pos + Vector2(m.face * 22, -34), Vector2(m.face * 330, 0), true); Game.sfx("bolt")
 		elif Input.is_action_just_pressed("star") and free and m.elara and Game.vow("starfall") and Game.mana >= 55:
 			Game.mana -= 55; begin("cast", 0.5); main.starfall(m.pos)
 		elif Input.is_action_just_pressed("flask") and free and m.grounded and Game.flasks > 0 and Game.hp < Game.max_hp:
 			Game.flasks -= 1; begin("drink", 0.7); Game.hp = mini(Game.max_hp, Game.hp + 3); main.burst(m.pos + Vector2(0, -30), Color(1.8, 0.5, 0.5), 14); Game.sfx("shrine", 1.4)
 	var y0 := m.pos.y; var was_ground := m.grounded
-	m.step(dt, r)
+	m.step(dt, r); caught.clear()
 	if was_ground and m.grounded and absf(m.pos.y - y0) > 1: lift += y0 - m.pos.y
-	lift = move_toward(lift, 0, 160 * dt)
+	lift = clampf(move_toward(lift, 0, (340.0 if lift > 0.0 else 200.0) * dt), -20.0, 9.0)      # never deep in the step he is climbing
 	for e in m.events:
 		match e:
 			"jump", "jump2": Game.sfx("jump"); main.dust(m.pos, 4 if e == "jump" else 9)
 			"land": land_time = 0.1; Game.sfx("land"); main.dust(m.pos, 5)
-			"roll": act = ""; safe_time = maxf(safe_time, 0.3); Game.sfx("dash", 0.75); main.dust(m.pos, 8)
+			"roll": act = ""; want.dash = 0.0; safe_time = maxf(safe_time, 0.3); Game.sfx("dash", 0.75); main.dust(m.pos, 8)
 			"kick": Game.sfx("jump", 1.1); main.dust(m.pos + Vector2(-m.face * 8, -14), 7)
-			"dash": act = ""; safe_time = maxf(safe_time, 0.24); Game.sfx("dash"); main.dust(m.pos, 6)
+			"dash": act = ""; want.dash = 0.0; safe_time = maxf(safe_time, 0.24); Game.sfx("dash"); main.dust(m.pos, 6)
 			"swap": act = ""; swap_time = 0.26; skin(); main.exchanged()
-			"plunge": begin("plunge", 9.0)
+			"plunge": want.heavy = 0.0; begin("plunge", 9.0)
 			"thread": act = ""; Game.sfx("slash", 1.6); main.burst(m.ring, Color(1.8, 0.4, 0.4), 8)
 			"fling": Game.sfx("jump", 1.2); main.dust(m.pos, 3)
 			"slam": act = ""; land_time = 0.22; main.slam(m.pos)
@@ -121,7 +133,7 @@ func tick(dt: float, r: Room) -> void:
 	if m.grounded and act != "plunge" and r.solid(floori(m.pos.x / 20), floori((m.pos.y + 2) / 20)): last_safe = m.pos
 	if act in ["light", "heavy"]:
 		var p := age / span
-		if p > (0.3 if act == "light" else 0.5) and p < (0.62 if act == "light" else 0.75):
+		if p > (0.2 if act == "light" else 0.46) and p < (0.62 if act == "light" else 0.75):
 			if act == "light" or not m.elara: main.strike(reach(), (2 if combo < 2 else (3 if m.elara else 4)) if act == "light" else (7 if Game.vow("oath") and not m.elara else 5), struck, act == "heavy" or combo == 2)
 		if act == "heavy" and p > 0.52 and not struck.has("done"):
 			struck["done"] = true
@@ -141,7 +153,7 @@ func pose() -> int:
 	if dead: return [14, 8, 15][mini(2, int(age * 5))]
 	var p := clampf(age / maxf(span, 0.01), 0, 0.999)
 	match act:
-		"light": return LIGHT[s][combo][int(p * 8)]
+		"light": return LIGHT[s][combo][int(pow(p, 0.75) * 8)]
 		"heavy": return HEAVY[int(p * 11)]
 		"parry": return PARRY[int(p * 6)]
 		"cast": return 35 if p > 0.25 else 48
@@ -224,7 +236,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if m.reel: _thread()
 	if act in ["light", "heavy"]:
-		var p := age / span; var a := 0.28 if act == "light" else 0.5
+		var p := age / span; var a := 0.19 if act == "light" else 0.46
 		if p > a and p < a + 0.4:
 			if not m.elara: _arc((p - a) / 0.4)
 			elif act == "light": _lunge((p - a) / 0.4)

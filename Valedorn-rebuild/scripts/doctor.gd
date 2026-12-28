@@ -35,6 +35,7 @@ func hand() -> Vector2:
 ## True in the instant a parry would catch the lantern. Used by the tests.
 func parry_due(h: Hero) -> bool: return state == "lash" and clock > 0 and length - clock < 0.12 and absf(h.m.pos.x - pos.x) < 125
 func untouchable() -> bool: return gone
+func firm() -> bool: return not gone and super()
 
 func body() -> Rect2: return Rect2(-9999, 0, 1, 1) if gone else super()
 
@@ -106,8 +107,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		"unfurl": if clock <= 0: move = "crows"; last = move; go("scatter", 0.4)
 		"recover": if clock <= 0: go("chase", 0.7 if phase == 1 else 0.35)
 		"kneel", "stagger", "hurt": if clock <= 0: go("chase", 0.3)
-	var g := _ground(r)
-	if pos.y < g: pos.y = minf(g, pos.y + 300 * dt)
+	_settle(dt, r)
 
 func _choose(far: float, _r: Room) -> void:
 	var bag := ["whirl", "whirl", "vials", "breath", "bones", "crows"]

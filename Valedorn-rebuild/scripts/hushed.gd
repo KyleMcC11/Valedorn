@@ -64,8 +64,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 			if state == "strike" and clock <= 0: go("recover", 0.75 if low else 1.05)
 		"recover": if clock <= 0: go("chase", 0.5)
 		"hurt", "stagger", "kneel": if clock <= 0: go("chase", 0.3)
-	var g := _ground(r)
-	pos.y = minf(g, pos.y + 300 * dt) if pos.y < g else g
+	_settle(dt, r)
 
 ## The ripple runs both ways along the floor and dies against a wall or an edge.
 func _roll(dt: float, r: Room, hero: Hero) -> void:

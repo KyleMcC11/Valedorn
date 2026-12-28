@@ -2,18 +2,19 @@ class_name Foe
 extends Node2D
 ## Enemies. Each telegraphs, strikes, then leaves an opening.
 
+## wide and tall: as large as they are drawn, for blows to land on. core: the solid middle nobody walks through.
 const INFO := {
-	pilgrim = {hp = 9, w = 112, h = 84, speed = 46.0, name = "Hollow Pilgrim", wide = 26, tall = 56, fall = 2.6},
-	sister = {hp = 7, w = 144, h = 124, speed = 38.0, name = "Veiled Sister", wide = 30, tall = 68, fall = 1.5},
-	widow = {hp = 9, w = 144, h = 124, speed = 46.0, name = "Ash Widow", wide = 30, tall = 68, fall = 1.5},
-	guard = {hp = 14, w = 176, h = 112, speed = 62.0, name = "Iron Guard", wide = 26, tall = 54, fall = 1.6},
-	reaper = {hp = 11, w = 190, h = 120, speed = 54.0, name = "Starved Reaper", wide = 26, tall = 62, fall = 1.6},
-	hushed = {hp = 13, w = 200, h = 140, speed = 40.0, name = "The Hushed", wide = 28, tall = 62, fall = 1.6},
-	death = {hp = 150, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 34, tall = 100, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
-	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 38, tall = 104, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
-	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 40, tall = 104, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
-	doctor = {hp = 60, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 36, tall = 90, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
-	general = {hp = 78, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 34, tall = 78, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
+	pilgrim = {hp = 9, w = 112, h = 84, speed = 46.0, name = "Hollow Pilgrim", wide = 36, tall = 60, core = 13, fall = 2.6},
+	sister = {hp = 7, w = 144, h = 124, speed = 38.0, name = "Veiled Sister", wide = 44, tall = 82, core = 15, fall = 1.5},
+	widow = {hp = 9, w = 144, h = 124, speed = 46.0, name = "Ash Widow", wide = 44, tall = 82, core = 15, fall = 1.5},
+	guard = {hp = 14, w = 176, h = 112, speed = 62.0, name = "Iron Guard", wide = 36, tall = 58, core = 13, fall = 1.6},
+	reaper = {hp = 11, w = 190, h = 120, speed = 54.0, name = "Starved Reaper", wide = 38, tall = 74, core = 13, fall = 1.6},
+	hushed = {hp = 13, w = 200, h = 140, speed = 40.0, name = "The Hushed", wide = 40, tall = 70, core = 14, fall = 1.6},
+	death = {hp = 150, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 17, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
+	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 72, tall = 150, core = 19, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
+	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 62, tall = 130, core = 20, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
+	doctor = {hp = 60, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 18, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
+	general = {hp = 78, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 17, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
 var kind := "pilgrim"
 var main: Node
 var pos := Vector2.ZERO
@@ -34,6 +35,9 @@ var floats := false
 var boss := false
 var rig := {}            # frame lists for enemies drawn in moving parts; empty for the simpler ones
 var stride := 0.0
+var lift := 0.0          # smooths single steps
+var shown := INF
+var flinched := 0.0
 var length := 1.0        # how long the current state lasts
 const PARTED := {pilgrim = preload("res://art/pilgrim.json"), sister = preload("res://art/sister.json"), doctor = preload("res://art/doctor.json"),
 	widow = preload("res://art/widow.json"), guard = preload("res://art/guard.json"), reaper = preload("res://art/reaper.json"), hushed = preload("res://art/hushed.json"), death = preload("res://art/death.json"), mother = preload("res://art/mother.json"), famine = preload("res://art/famine.json"), general = preload("res://art/general.json")}
@@ -57,6 +61,12 @@ func setup(k: String, p: Vector2, owner_main: Node) -> void:
 func body() -> Rect2:
 	var w: float = INFO[kind].wide; var h: float = INFO[kind].tall
 	return Rect2(pos.x - w / 2, pos.y - h, w, h)
+
+## Can he be walked through? Not while he stands; a rolling man slips past, and a sleeper can be stepped around.
+func firm() -> bool: return not floats and not state in ["dying", "impaled", "pray", "gone", "scatter", "crows"]
+## Attacks that carry him bodily through the room.
+func rushing() -> bool: return state in ["charge", "leap", "whirl", "dash"]
+func core() -> float: return INFO[kind].core
 
 func go(s: String, time := 0.0) -> void: state = s; clock = time; length = maxf(time, 0.01); hit_done = false
 
@@ -118,8 +128,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 				pos.y = minf(floor_y, pos.y + 260 * dt)
 			if clock <= 0: go("chase", 0.4)
 	if not floats:
-		var g := _ground(r)
-		if pos.y < g: pos.y = minf(g, pos.y + 300 * dt)
+		_settle(dt, r)
 
 ## The Ash Widow throws three embers at once, or lets fire fall in a row beneath her.
 func _embers(hero: Hero) -> void:
@@ -139,6 +148,13 @@ func _ground(r: Room) -> float:
 		if r.top(pos.x, cy) != INF: return r.top(pos.x, cy)
 		cy += 1
 	return cy * 20.0
+
+## On the ground, or falling to it; if he is in it, up again.
+func _settle(dt: float, r: Room) -> void:
+	for i in 5:
+		if not r.solid(floori(pos.x / 20), floori((pos.y - 2) / 20)): break
+		pos.y = floorf((pos.y - 2) / 20) * 20.0
+	var g := _ground(r); pos.y = minf(g, pos.y + 300 * dt) if pos.y < g else g
 
 func _walk(dx: float, r: Room) -> void:
 	var x := pos.x + dx; var cx := floori((x + signf(dx) * 16) / 20)
@@ -168,11 +184,14 @@ func hurt(n: int, from: float, strong: bool) -> void:
 		go("dying", INFO[kind].fall); main.felled(self)
 	elif state == "kneel": pass
 	elif not boss and strong and state != "strike": go("stagger" if rig.is_empty() else "hurt", 0.5)
-	elif not boss and state in ["chase", "recover"] and randf() < 0.5: go("hurt", 0.24)
+	elif not boss and state in ["chase", "recover"] and flinched < 2.0: flinched += 1.0; go("hurt", 0.24)      # two in a row stop him; then he sets his teeth
 	elif state == "idle": go("chase", 0.4)
 
 func _process(dt: float) -> void:
-	position = pos.round(); spr.flip_h = face > 0
+	flinched = maxf(0.0, flinched - dt * 0.7)
+	if shown != INF and absf(pos.y - shown) > 6.0 and absf(pos.y - shown) < 24.0 and not floats and not boss: lift = shown - pos.y
+	lift = clampf(move_toward(lift, 0.0, 200.0 * dt), -20.0, 9.0); shown = pos.y
+	position = (pos + Vector2(0, lift)).round(); spr.flip_h = face > 0
 	if not rig.is_empty(): _pose_parts(); return
 	var f := int(t * (9 if state == "chase" else 6)) % 8
 	match state:

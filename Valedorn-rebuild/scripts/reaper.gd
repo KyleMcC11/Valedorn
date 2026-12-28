@@ -36,8 +36,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 			if state == "strike" and clock <= 0: go("recover", 0.8)
 		"recover": if clock <= 0: go("chase", 0.4)
 		"hurt", "stagger", "kneel": if clock <= 0: go("chase", 0.3)
-	var g := _ground(r)
-	pos.y = minf(g, pos.y + 300 * dt) if pos.y < g else g
+	_settle(dt, r)
 
 func _pose_parts() -> void:
 	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 6) % 8

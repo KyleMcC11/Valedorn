@@ -40,8 +40,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 				else: go("recover", 0.7)
 		"recover": if clock <= 0: go("chase", 0.45)
 		"hurt", "stagger", "kneel": if clock <= 0: go("chase", 0.25)
-	var g := _ground(r)
-	if pos.y < g: pos.y = minf(g, pos.y + 300 * dt)
+	_settle(dt, r)
 
 func _swing(n: int, quick := 1.0) -> void: attack = n; go("windup", SWING[n].wait * quick)
 

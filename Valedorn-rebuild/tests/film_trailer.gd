@@ -30,7 +30,7 @@ func ground() -> void:         # nothing with wings: he cannot reach them, and i
 func duel(room: String, near: float, kind: String, n: int) -> void:
 	await shot(room, near, 260); var b: Foe = null
 	for f in main.foes: if f.kind == kind and (b == null or absf(f.home.x - near) < absf(b.home.x - near)): b = f
-	ground(); main.hero.m.pos = b.pos + Vector2(-120, 0); main.hero.m.vel = Vector2.ZERO; main.cam_pos = main._cam_goal(); b.hp = mini(b.hp, 9); var was := Engine.get_frames_drawn(); await wait(4); print("CUT %d %d" % [was - 1, Engine.get_frames_drawn() - 1]); dim = 0.0; await brawl(n)
+	ground(); main.hero.m.pos = b.pos + Vector2(-120, 0); main.hero.act = ""; main.hero.m.vel = Vector2.ZERO; main.cam_pos = main._cam_goal(); b.hp = mini(b.hp, 9); var was := Engine.get_frames_drawn(); await wait(4); print("CUT %d %d" % [was - 1, Engine.get_frames_drawn() - 1]); dim = 0.0; await brawl(n)
 func card(s: String, n: int, under := "") -> void:
 	dim = 1.0; words_ = s; small = under; mark = [frames, n]; await wait(n); words_ = ""; small = ""
 func _paint() -> void:
@@ -89,7 +89,7 @@ func _ready() -> void:
 	await shot("Fields of Want", 640, 560); await fade(0.0, 12); await wait(36); await tap("swap"); await wait(30); await hold(60, ["right"]); await fade(1.0, 10)
 	note("drop"); dim = 1.0
 	await shot("Outer Wall", 60, 260); dim = 0.0; await hold(34, ["right"]); await hold(30, ["right", "jump"]); await hold(24, ["right"])
-	await duel("Undercrypt", 640, "pilgrim", 100)
+	await duel("Smithy", 450, "pilgrim", 110)
 	await shot("Iron Foundry", 60, 260); dim = 0.0; await hold(26, ["right"]); await hold(34, ["right", "jump"]); await hold(22, ["right"])
 	await duel("Barracks", 280, "guard", 130)
 	await shot("The Long Fall", 200, 620, true); dim = 0.0; await hold(80, ["right"])
