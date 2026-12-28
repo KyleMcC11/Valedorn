@@ -1,0 +1,36 @@
+VALEDORN: UNTIL ONE REMAINS
+Early test version, for Windows 10 or 11 (64-bit)
+
+TO START
+Unzip the folder first, then open Valedorn.exe.
+Windows may say "Windows protected your PC", because this is a small
+home-made game with no paid signature. If you trust the person who sent
+it to you, click "More info", then "Run anyway".
+
+KEYS
+A D      move                    J   strike (three in a row)
+Space    jump (Elara: hold to    K   heavy strike
+         glide)                  L   parry (Caelen)
+Shift    roll, or dash as Elara  U   cold fire (Elara)
+Q        change between them     I   Red Thread
+E        use, talk, pray         F   flask
+W S      climb                   M   map
+W+J      strike upward           S+J in the air: strike down and
+                                 bounce back up
+S+Space  drop through a ledge    T   the Two Vows
+O        Starfall (Elara, late)  Esc pause and options
+F11      full screen
+Some of these are found along the way. Every key can be changed under
+Esc, Options, Controls. A gamepad works for everything too.
+
+The game saves itself as you go. Pray at a shrine to heal, to come back
+there when you fall, and to spend the grief your enemies leave.
+If it runs slowly: Esc, Options, then turn some of the lighting off.
+
+PLEASE TELL US
+1. Where did you get stuck or lost?
+2. Which fight felt unfair, and which was too easy?
+3. Did it ever slow down, freeze or close? What computer do you have?
+4. If you used a gamepad: which one, and did every button work?
+5. Did the music and sounds work, and were any too loud?
+6. How far did you get, and did you want to keep going?

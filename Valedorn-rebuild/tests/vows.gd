@@ -1,0 +1,35 @@
+extends "res://tests/play.gd"
+## Checks ladders, the Two Vows and what happens on dying. godot --headless --fixed-fps 60 res://tests/vows.tscn
+func hold(a: String, n: int) -> void: Input.action_press(a); await wait(n); Input.action_release(a); await wait(2)
+func _ready() -> void:
+	Game.save_path = "user://test_vows.json"
+	if FileAccess.file_exists(Game.save_path): DirAccess.remove_absolute(Game.save_path)
+	seed(5); main = load("res://main.tscn").instantiate(); add_child(main); await wait(25); main.start(true); await wait(5)
+	print("Ladders")
+	await put("Old Steps", Vector2(430, 660)); main.foes.map(func(f): f.queue_free()); main.foes.clear()
+	await hold("up", 230); check(main.hero.m.grounded and absf(main.hero.m.pos.y - 300) < 1, "Up climbs to the ledge at the top (%s)" % main.hero.m.pos)
+	await hold("down", 60); check(main.hero.m.climb and main.hero.m.pos.y > 340, "Down climbs back onto it (%s)" % main.hero.m.pos)
+	var held: float = main.hero.m.pos.y; await wait(30); check(main.hero.m.pos.y == held, "they stay put when no key is held")
+	await tap("jump"); await wait(3); check(not main.hero.m.climb, "Jump lets go"); await wait(80)
+	await put("Old Steps", Vector2(430, 660)); main.foes.map(func(f): f.queue_free()); main.foes.clear(); await hold("up", 60); main.hero.safe_time = 0; main.hero.harm(400); await wait(3); check(not main.hero.m.climb, "a blow knocks them off")
+	await put("Old Steps", Vector2(390, 1020)); main.foes.map(func(f): f.queue_free()); main.foes.clear(); await hold("up", 230); check(absf(main.hero.m.pos.y - 660) < 1, "the second ladder climbs too (%s)" % main.hero.m.pos)
+	print("The Two Vows")
+	Game.fresh(); check(Game.points() == 1, "one point at the start"); check(not Game.swear(4), "a lower vow needs the one above it")
+	await put("First Vow", Vector2(500, 300)); await tap("vows"); check(main.mode == "vows", "T opens them"); await tap("jump"); check(Game.vow("kindling") and Game.points() == 0, "Space swears one")
+	await tap("right"); await tap("jump"); check(not Game.vow("oath"), "no points, no vow"); await tap("vows"); check(main.mode == "play", "T closes them")
+	for i in 11: Game.flags["memory:%d" % i] = true
+	check(Game.swear(4) and Game.vow("mercy") and Game.swear(0) and not Game.vow("mercy") and Game.points() == 12, "taking one back returns the vow below it and every point")
+	var total := 0; for i in 8: total += Game.vow_cost(i)
+	var memories := 0; for r in Game.rooms: for t in r.things: if t.kind == "urn": memories += 1
+	check(1 + memories + 4 >= total, "the map holds enough points for all of them (%d of %d)" % [1 + memories + 4, total])
+	for i in 8: check(Game.swear(i), "swears " + Game.VOWS[i][1])
+	Game.write_save(); Game.vows = {}; Game.read_save(); check(Game.vows.size() == 8, "the save keeps them")
+	Game.abilities["ring"] = true; await put("Smithy", Vector2(470, 300), true)
+	var f: Foe = main.foes[0]; f.pos = Vector2(520, 300); var had := f.hp; Game.mana = 100; main.shoot(Vector2(430, 262), Vector2(120, 0), false); await tap("star"); await wait(4)
+	check(f.hp < had, "Starfall strikes what is near"); check(main.bolts.is_empty(), "and burns shots away"); check(Game.mana < 70, "and costs fire, less what the blow gives back")
+	await put("Smithy", Vector2(200, 300), false); f = main.foes[0]; Game.hp = 3; Game.mana = 0; f.go("strike", 1.0); main.parried(f); check(Game.hp == 4 and Game.mana >= 45, "a parry heals and gives fire")
+	await put("First Vow", Vector2(500, 300)); Game.hp = 1; Game.spared = false; main.hero.harm(400); await wait(2); check(Game.hp == 1 and main.mode == "play", "Last Breath turns aside a killing blow")
+	main.hero.safe_time = 0; main.hero.harm(400); await wait(12); check(main.mode == "dead", "but only once"); await wait(170)
+	check(main.mode == "play" and main.hero.m.elara and Game.hp == Game.max_hp, "one falls silent and the other rises at the shrine")
+	Game.fresh(); await put("First Vow", Vector2(500, 300)); Game.hp = 1; main.hero.harm(400); await wait(170); check(main.mode == "play" and not main.hero.m.elara, "before the ring is found, only Caelen can rise")
+	print("\nVOWS: ", "all passed" if fails == 0 else "%d FAILED" % fails); DirAccess.remove_absolute(Game.save_path); get_tree().quit(fails)
