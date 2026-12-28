@@ -5,7 +5,10 @@ extends RefCounted
 const T := 20
 ## Doors that lead across the map: where each opens, and where you stand when you come through.
 const DOORS := {"Belfry": ["The Silent Nave", Vector2(110, 300)], "The Silent Nave": ["Belfry", Vector2(190, 260)],
-	"Where Death Waits": ["Where Two Stand", Vector2(150, 280)], "Where Two Stand": ["Where Death Waits", Vector2(380, 280)]}
+	"Where Two Stand": ["Where Death Waits", Vector2(380, 280)], "What She Kept": ["Where Two Stand", Vector2(1780, 400)]}
+const STAIRS := {"Where Death Waits": ["Where Two Stand", Vector2(150, 280)], "Where Two Stand": ["What She Kept", Vector2(140, 280)]}
+## Where a door or a stair in this room leads, or nothing.
+static func way(room: String, kind: String) -> Array: return (DOORS if kind == "door" else STAIRS).get(room, [])
 ## The cathedral opens once Pestilence, War and Famine have fallen.
 static func unlocked() -> bool: return Game.flags.has("boss:doctor") and Game.flags.has("boss:general") and Game.flags.has("boss:famine")
 var name := ""

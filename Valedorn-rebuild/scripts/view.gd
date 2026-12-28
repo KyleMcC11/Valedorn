@@ -62,10 +62,10 @@ func setup(r: Room, realm: bool) -> void:
 	room = r; elara = realm
 	var s := r.size()
 	ambient = CanvasModulate.new(); add_child(ambient)
-	back = Sprite2D.new(); back.centered = false; back.z_index = -50
-	back.texture = load("res://art/bg_%s_living.png" % r.bg)
+	back = Sprite2D.new(); back.centered = false; back.z_index = -50; var sky := "cradle_empty" if r.name == "The Cradle" else r.bg      # she has come down from it
+	back.texture = load("res://art/bg_%s_living.png" % sky)
 	back_mat = ShaderMaterial.new(); back_mat.shader = load("res://shaders/backdrop.gdshader")
-	back_mat.set_shader_parameter("dead", load("res://art/bg_%s_dead.png" % r.bg)); back.material = back_mat; add_child(back)
+	back_mat.set_shader_parameter("dead", load("res://art/bg_%s_dead.png" % sky)); back.material = back_mat; add_child(back)
 	depth = Depth.new(); add_child(depth); depth.setup(r)
 	if Painted.has(r): painted = Painted.new(); add_child(painted); painted.setup(self)
 	haze = _fog(-47); veil = _fog(-40); mist = _fog(2)
@@ -259,8 +259,8 @@ func _prop(th: Dictionary) -> void:
 		"anvil", "rack", "ballista", "scarecrow", "cart", "fence", "longtable": _spr(th.kind, p + Vector2(0, 1), -1)
 		"stook", "carcass": _spr(th.kind, p + Vector2(0, 1), 2)
 		"talk":
-			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister", verger = "hushed"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.hframes = int(rig.cols); s.vframes = int(rig.rows)
-			s.offset = Vector2(rig.w / 2.0 - rig.foot[0], rig.h / 2.0 - rig.foot[1]); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75), verger = Color(1.15, 1.1, 1.05)}[th.note]
+			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister", verger = "hushed", nurse = "sister"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.hframes = int(rig.cols); s.vframes = int(rig.rows)
+			s.offset = Vector2(rig.w / 2.0 - rig.foot[0], rig.h / 2.0 - rig.foot[1]); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75), verger = Color(1.15, 1.1, 1.05), nurse = Color(1.3, 1.1, 1.05)}[th.note]
 			if k == "sister": s.position.y -= 8
 			add_child(s); people.append(s); lamp(p + Vector2(-16, -44), Color(1, 0.8, 0.5), 120, 1.0, false)
 		"anchor": var s := _spr("anchor", p + Vector2(0, 22), 1); s.self_modulate = Color(1.7, 1.5, 1.3); rings.append(p + Vector2(0, -2))

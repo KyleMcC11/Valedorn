@@ -75,7 +75,7 @@ func tick(dt: float, r: Room) -> void:
 	m.ax = 0 if locked else int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left"))
 	m.jump_press = not locked and Input.is_action_just_pressed("jump")
 	m.jump_hold = Input.is_action_pressed("jump"); m.down = Input.is_action_pressed("down"); m.up = Input.is_action_pressed("up") and not locked
-	m.swap_press = not locked and Input.is_action_just_pressed("swap") and swap_time < 0.0
+	m.swap_press = not locked and Input.is_action_just_pressed("swap") and swap_time < 0.0 and (main.beloved == null or main.beloved.bound <= 0.0)
 	m.dash_press = not locked and Input.is_action_just_pressed("dash")
 	m.thread_press = not locked and Input.is_action_just_pressed("thread")
 	m.plunge_press = not locked and free and Input.is_action_just_pressed("heavy")

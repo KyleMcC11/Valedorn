@@ -155,6 +155,12 @@ r.cut(1,0,94,1).box(0,14,17,17).box(23,12,39,16).box(50,9,63,12).box(28,25,44,28
 r.bar(42,44,12,'c').bar(46,48,10,'e').bar(66,69,13,'=').bar(65,68,17,'=').bar(18,21,18,'=').bar(23,26,21,'=').bar(72,79,5,'=')
 r.box(1,35,69,35).bar(1,69,34,'^')
 r.put('door 5 14','hint 9 14 When one of you strikes, so does the other. Q changes who leads.','shrine 13 14','candles 11 14','candles 16 14','grave 26 12','grave 37 12','pilgrim 30 12','pilgrim 35 12','sister 33 8','guard 58 9','candles 52 9','widow 46 18','reaper 37 25','urn 42 25 They say she had a child. They say that was the start of all of it.','anchor 64 5','anchor 63 15','vessel 77 5','hushed 78 20','tallcandle 74 20','guard 84 20','candles 88 20','candles 93 20','stair 91 20')
+r=R('What She Kept',9,9,2,1,'cathedral','cradle',.35)
+r.cut(1,0,62,1).box(0,14,63,17).cut(63,10,63,13).bar(17,22,10,'=').bar(25,31,7,'=').bar(36,41,10,'=')
+r.put('door 4 14','talk 13 14 nurse','urn 28 7 In a careful hand, folded very small: I have tried everything but letting go.','candles 9 14','candles 24 14','candles 44 14','shrine 52 14','candles 55 14','tallcandle 60 14')
+r=R('The Cradle',11,9,1,1,'cathedral','cradle',.35)
+r.cut(1,0,30,1).box(0,14,31,17).cut(0,10,0,13)
+r.put('mother 23 14','stair 16 14','candles 3 14','candles 28 14')
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air

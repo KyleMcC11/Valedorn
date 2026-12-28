@@ -23,6 +23,21 @@ var open := 0.0              # how far the circle has opened
 var turning := 0.0           # while they change over, the old ring crosses the screen
 var frame := 52
 var glow := 0.0
+var bound := 0.0             # how long she has left with this one in her hands
+var threads := 0             # how many still have to be cut
+var hang := Vector2.ZERO
+var holder: Mother
+
+## Vaelith pulls this one to the far side of the room and holds on.
+func seize(who: Mother) -> void:
+	holder = who; bound = 7.0; threads = 3; act = ""; ground = false; var w: float = main.room.size().x
+	hang = Vector2(76.0 if main.hero.m.pos.x > w / 2 else w - 76.0, main.hero.last_safe.y - 16.0); Game.sfx("swap", 0.5); main.say("She has %s! Cut the threads." % ("Elara" if elara else "Caelen"))
+func release() -> void:
+	if bound > 0.0: bound = 0.0; threads = 0; trail.clear(); total = 0.0; ground = true; pos.y = main.hero.last_safe.y
+func cut() -> void:
+	threads -= 1; glow = 0.8; Game.sfx("slash", 1.6); main.impact(3, 3); main.burst(pos + Vector2(0, -34), Color(2.0, 0.5, 0.5), 16)
+	if threads <= 0: release(); wait = 0.0; Game.mana = minf(100, Game.mana + 30); Game.sfx("parry", 0.9); main.say("\"I've got you.\"")
+func box() -> Rect2: return Rect2(pos.x - 20, pos.y - 56, 40, 72)
 
 func setup(m: Node) -> void:
 	main = m; z_index = 4
@@ -52,6 +67,12 @@ func _foe() -> Foe:
 
 func tick(dt: float) -> void:
 	var h: Hero = main.hero; wait -= dt; age += dt; glow = maxf(0.0, glow - dt * 3.0)
+	if bound > 0.0:
+		bound -= dt; pos = pos.lerp(hang + Vector2(sin(main.clock * 3.0) * 3.0, 0), 1.0 - exp(-7.0 * dt)); frame = 15; face = 1 if holder.pos.x > pos.x else -1; open = maxf(0.35, open - dt * 0.5)
+		if bound <= 0.0:
+			bound = 0.01; release(); holder.feed()
+			if main.hero.harm(holder.pos.x): main.impact(4, 6)
+		position = pos.round(); spr.frame = frame; spr.flip_h = face < 0; spr.offset = Vector2(8.0 * face, -38); mat.set_shader_parameter("flash", glow); main.view.both(pos - Vector2(0, 28), WORLD * open); queue_redraw(); return
 	if elara == h.m.elara: skin(); turning = 0.62; open = 0.0; glow = 0.7
 	# ---- the path the leader took
 	var last: Vector2 = pos if trail.is_empty() else trail[-1].p; var gone := last.distance_to(h.m.pos)
@@ -95,5 +116,11 @@ var ground := true
 func _standing() -> bool: return ground
 
 func _draw() -> void:
+	if bound > 0.0:             # held up by what is left of the threads; each one trembles harder as time runs out
+		for j in threads:
+			var k := (j - 1) * 11.0
+			for i in 90: var u := i / 90.0; draw_rect(Rect2((Vector2(k * (1.0 + u * 2.0) + sin(u * 30.0 + main.clock * 24.0) * maxf(0.0, 3.0 - bound) * 0.7, -34 - u * 330.0)).round(), Vector2(1, 4)), Color(1.9, 0.45, 0.42))
+			for i in 9: draw_rect(Rect2(-9 + i * 2, -40 + j * 9 + (i % 3), 2, 1), Color(1.9, 0.45, 0.42))
+		return
 	if ground: draw_rect(Rect2(-15, -1, 30, 2), Color(0, 0, 0, 0.35))
 	if act == "light" and not elara and age > 0.08 and age < 0.3: Foe.crescent(self, Vector2(face * 4, -30), 54, 30, (age - 0.08) / 0.22, face, false, [Color("f4efe0"), Color("c9343a"), Color("7d1a26")])

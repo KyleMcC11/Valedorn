@@ -22,10 +22,10 @@ var blood: Array = []
 var victim: Foe
 var cut := 0
 const FX := preload("res://art/fx.json")
-const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), death = Color("cfdcee"), famine = Color("c98a2a"), general = Color("d9481e")}
+const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), death = Color("cfdcee"), mother = Color("c22c38"), famine = Color("c98a2a"), general = Color("d9481e")}
 var clock := 0.0
 var hold := 0.0             # hit-stop
-var deeper := false            # which of the two ends of the road is shown
+var closing := 0               # which ending is being told, 1 to 4
 var shake := 0.0
 var cam_pos := Vector2.ZERO
 var look := 0.0
@@ -69,6 +69,7 @@ func _music(dt: float) -> void:
 	if DisplayServer.get_name() == "headless": return
 	var want := "battle" if room.sealed else "cradle" if room.both() else "silence" if room.bg == "silence" else ("citadel" if room.theme == "iron" else ("fields" if room.theme == "wheat" else "depths" if room.theme in ["sanctuary", "roots"] else "chapel"))
 	if mode in ["dead", "end"]: want = ""
+	elif mode in ["choose", "fin"] or closing > 0: want = "cradle" if closing != 4 else "chapel"
 	for n in songs:
 		var p: AudioStreamPlayer = songs[n]; var to := (-9.0 if mode in ["play", "finish", "rest"] else -15.0) if n == want else -60.0
 		if to > -60 and not p.playing: p.volume_db = -36; p.play()
@@ -122,6 +123,7 @@ func enter(r: Room) -> void:
 				"famine": f = Famine.new()
 				"hushed": f = Hushed.new()
 				"death": f = Death.new()
+				"mother": f = Mother.new()
 				_: f = Foe.new()
 			view.add_child(f); f.setup(th.kind, Vector2(th.x, th.y), self); foes.append(f)
 	if beloved: beloved.queue_free(); beloved = null
@@ -182,6 +184,7 @@ func _menus() -> void:
 			var all: Array = tale if mode == "tale" else speech; var kept := mode
 			if Input.is_action_just_pressed("pause"): leaf = all.size(); mode_time = 1.0
 			elif go and mode_time > (0.5 if mode == "tale" else 0.15): leaf += 1; mode_time = 0.0
+			if leaf >= all.size() and kept == "tale" and closing > 0: leaf = 0; set_mode("fin"); return
 			if leaf >= all.size() and kept == "tale" and Room.unlocked() and not Game.flags.has("said:door"): Game.flags["said:door"] = true; say("High in the Belfry, a door swings open.")
 			if leaf >= all.size(): leaf = 0; set_mode("play"); darkness = 1.0 if kept == "tale" else 0.0; banner_time = 3.0 if kept == "tale" else 0.0
 		"vows":
@@ -197,6 +200,13 @@ func _menus() -> void:
 			if Input.is_action_just_pressed("up"): choice = (choice + n - 1) % n
 			if go: toggle(choice)
 			if Input.is_action_just_pressed("pause"): set_mode("play")
+		"choose":
+			var n := 4 if Game.remembers() else 3
+			if Input.is_action_just_pressed("down"): choice = (choice + 1) % n
+			if Input.is_action_just_pressed("up"): choice = (choice + n - 1) % n
+			if Input.is_action_just_pressed("pause"): set_mode("play")
+			elif go and mode_time > 0.6: closing = choice + 1; Game.flags["ending:%d" % closing] = true; Game.write_save(); has_save = true; Game.sfx("relic", 0.6); tell("end%d" % closing)
+		"fin": if go and mode_time > 2.0: closing = 0; respawn(); set_mode("title")
 		"relic", "read", "end": if go and mode_time > 0.5: set_mode("play")
 
 ## The last line switches everything at once.
@@ -250,7 +260,7 @@ func _nearby() -> void:
 	near = {}
 	for th in room.things:
 		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
-	if near.get("kind", "") == "stair" and not Game.flags.has("boss:death"): near = {}
+	if near.get("kind", "") == "stair" and not Game.flags.has("boss:mother" if room.name == "The Cradle" else "boss:death"): near = {}
 	if Game.flags.has("boss:doctor") and room.name == "Plague Doctor" and not Game.has("breath") and absf(hero.m.pos.x - 320) < 30: near = {kind = "relic", note = "breath", x = 320, y = 260}
 	if near.is_empty() or near.kind == "hint" or not Input.is_action_just_pressed("use") or not hero.m.grounded: return
 	match near.kind:
@@ -266,15 +276,15 @@ func _nearby() -> void:
 			words = near.note; Game.flags["memory:" + room.name] = true; Game.sfx("shrine", 1.3); set_mode("read")
 		"lever": Game.flags[near.note] = true; say("Far off, a gate grinds open."); Game.sfx("break", 0.7); shake = 5
 		"door":
-			if not Room.unlocked(): deeper = false; set_mode("end"); return
-			travel()
+			if not Room.unlocked() and room.name == "Belfry": set_mode("end"); return
+			travel("door")
 		"stair":
-			if Room.DOORS.has(room.name) and room.name == "Where Death Waits": travel()
-			else: deeper = true; set_mode("end")
+			if room.name == "The Cradle": set_mode("choose")
+			else: travel("stair")
 		"talk": hero.m.face = 1 if near.x > hero.m.pos.x else -1; var w: Array = Story.TALKS[near.note]; speak(w[1].map(func(l): return [w[0], l]))
 
-func travel() -> void:
-	var to: Array = Room.DOORS[room.name]; Game.sfx("break", 0.45); hero.m.pos = to[1]; hero.m.vel = Vector2.ZERO; hero.last_safe = to[1]; look = 0.0; enter(Game.find(to[0])); hero.ghosts.clear(); darkness = 1.0
+func travel(kind: String) -> void:
+	var to: Array = Room.way(room.name, kind); Game.sfx("break", 0.45); hero.m.pos = to[1]; hero.m.vel = Vector2.ZERO; hero.last_safe = to[1]; look = 0.0; enter(Game.find(to[0])); hero.ghosts.clear(); darkness = 1.0
 
 # ---- blows
 
@@ -290,6 +300,7 @@ func strike(area: Rect2, damage: int, struck: Dictionary, strong: bool) -> void:
 			struck[f] = true; f.hurt(damage, hero.m.pos.x, strong); Game.sfx("hit"); impact(5 if strong else 3, 4 if strong else 2)
 			if hero.m.elara: Game.mana = minf(100, Game.mana + 12)
 			if hero.act == "plunge": hero.m.vel.y = -260; hero.m.plunge = false; hero.act = ""
+	if beloved and beloved.bound > 0.0 and not struck.has(beloved) and area.intersects(beloved.box()): struck[beloved] = true; beloved.cut()
 
 func parried(f: Foe) -> void:
 	f.go("kneel", 1.5 if f.boss and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; Game.mana = minf(100, Game.mana + (45 if Game.vow("kindling") else 15))
@@ -311,6 +322,7 @@ func _bolts(dt: float) -> void:
 		if randf() < 0.6: bits.append({p = b.p, v = Vector2(randf_range(-14, 14), randf_range(-14, 14)), t = 0.3, g = 0.0, c = _bolt_color(b), s = 1})
 		if room.deep(b.p) and b.p.y > 40: b.t = 0; burst(b.p, _bolt_color(b), 8)
 		elif b.ours:
+			if beloved and beloved.bound > 0.0 and beloved.box().has_point(b.p): beloved.cut(); b.t = 0
 			for f in foes:
 				if b.t > 0 and f.state != "dying" and f.body().has_point(b.p): f.hurt(5 if Game.vow("cold") else 3, b.p.x - b.v.x, false); b.t = 0; if b.back and f.floats and f.state != "dying": f.go("kneel", 2.6)
 				if b.t <= 0: Game.sfx("hit", 1.3); impact(2, 2)

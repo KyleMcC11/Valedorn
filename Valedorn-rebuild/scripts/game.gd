@@ -61,6 +61,14 @@ func _ready() -> void:
 	for s in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["down", JOY_AXIS_LEFT_Y, 1.0]]:
 		var m := InputEventJoypadMotion.new(); m.axis = s[1]; m.axis_value = s[2]; InputMap.action_add_event(s[0], m)
 
+## Every memory the dead left behind, and how many of them have been kept.
+func memories() -> Vector2i:
+	var all := 0; var kept := 0
+	for r in rooms:
+		for th in r.things: if th.kind == "urn": all += 1; kept += int(flags.has("memory:" + r.name))
+	return Vector2i(kept, all)
+func remembers() -> bool: var m := memories(); return m.x >= m.y
+
 func vow(a: String) -> bool: return vows.has(a)
 func vow_cost(i: int) -> int: return 1 if i < 4 else 2
 ## One point to begin with, then one for every memory and two for every boss.

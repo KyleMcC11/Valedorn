@@ -82,10 +82,116 @@ def where_two_stand():
     [lamp(x,y,r,e,q) for x,y,r,e,q in((250,200,240,.9,'sky'),(632,160,300,1.,'sky'),(1146,120,260,.9,'sky'),(730,440,240,.8,'sky'),(1070,390,200,.7,'sky'),(1590,280,280,.9,'sky'),(1840,360,160,.8,'fire'),(220,260,130,.8,'fire'),(700,690,420,.8,'fire'),(1200,690,380,.8,'fire'))]
     glow(632,140,120,.05);glow(1830,380,70,.06)
     near(('chain',420,240,260),('roots',980,60,4,80),('chain',1380,430,440),('rags',0,0,70,90));finish()
+def crib(P,x,foot,w,h,t=0.,z=10,hood=True,cloth=None,star=False):
+    """a cradle on rockers, with a carved head and turned bars"""
+    a=w/2.;top=foot-h;rail=foot-h*.62
+    for s in(-1,1): seg(P,[(x+s*a*.72,foot-h*.10),(x+s*a*.80,foot-h*.30)],w*.035,w*.03,WOOD,z,t-.04)
+    seg(P,[(x+u*a*1.18,foot-3-abs(u)**2.2*h*.13) for u in np.linspace(-1,1,21)],w*.034+.6,w*.034+.6,WOOD,z+3,t+.03);seg(P,[(x+u*a*1.18,foot-3-abs(u)**2.2*h*.13-w*.02) for u in np.linspace(-1,1,21)],.8,.8,GOLD,z+7,t-.05) if w>60 else None
+    b=box(x-a,rail,x+a,foot-h*.16)&(abs(xx-x)<a-(yy-rail)*.16);P.put(b,z-4,DARK,-.03)
+    n=max(4,int(w/11))
+    for j in range(n+1): u=j/n*2-1;X=x+u*a*.94;seg(P,[(X,rail),(X-u*h*.06,foot-h*.18)],max(.9,w*.018),max(.8,w*.014),WOOD,z+1,t+.04);w>60 and seg(P,[(X-u*h*.03,rail+h*.2),(X-u*h*.03,rail+h*.24)],w*.026,w*.026,GOLD,z+3,t-.06)
+    if cloth is not None:
+        d=(abs(xx-x+a*.25)<a*.52)&(yy>rail-h*.05)&(yy<rail+h*(.26+.05*0)+np.sin(xx*.35)*h*.04+np.sin(xx*.9)*1.4);P.put(d,z+6+np.sin(xx*.55)*1.3,cloth,t+.02)
+    for y,q in((rail,w*.03),(foot-h*.17,w*.028)): seg(P,[(x-a*(1 if y==rail else .9),y),(x+a*(1 if y==rail else .9),y)],q+.7,q+.7,WOOD,z+4,t+.08)
+    if hood:
+        d=np.hypot((xx-x-a*.80)/(a*.40),(yy-rail)/(rail-top));H_=(d<1)&(yy<=rail)&(xx>x+a*.28);P.put(H_,z+2+6*np.sqrt(np.maximum(0,1-d*d)),WOOD,t-.03);P.put(H_&(d>.84),z+9,GOLD if w>60 else WOOD,t+.02);P.put(H_&(d<.70),z+1,DARK,-.05)
+        if star: q=np.hypot(xx-x-a*.80,yy-(rail-(rail-top)*.42));P.put((abs(q-w*.045)<1.3),z+11,GOLD,.05)
+    for s in(-1,1): seg(P,[(x+s*a,rail+h*.04),(x+s*a,rail-h*.14)],w*.03+.5,w*.022+.4,WOOD,z+6,t+.05);P.put(np.hypot(xx-x-s*a,yy-rail+h*.18)<w*.032+1,z+9,GOLD,t)
+def mobile(x,y,r=17,n=5,seed=0):
+    """something to look up at: a ring, and what she found to hang from it"""
+    thread(x,0,x,y-9);seg(B,[(x,y-9),(x-r,y)],.6,.6,CLOTH,9,.1);seg(B,[(x,y-9),(x+r,y)],.6,.6,CLOTH,9,.1);e=np.hypot((xx-x)/r,(yy-y)/(r*.26));B.put((e<1.06)&(e>.86),12,GOLD,.02);q=np.random.default_rng(seed)
+    for j in range(n):
+        X=x+(j/(n-1.)*2-1)*r*.9;l=q.uniform(9,26);seg(B,[(X,y+1),(X,y+l)],.5,.5,CLOTH,9,.06);k_=(j+seed)%4
+        if k_==0: skull(B,X,y+l+4,3.4,.06)
+        elif k_==1: B.put(np.hypot(xx-X,yy-y-l-4)<4,12-np.hypot(xx-X,yy-y-l-4),GOLD,.02);B.put(np.hypot(xx-X-1.8,yy-y-l-3.4)<3.2,8,WALL,-.1)
+        elif k_==2: seg(B,[(X-3,y+l+2),(X+3,y+l+7)],1.2,1.2,BONE,12,.05);seg(B,[(X+3,y+l+2),(X-3,y+l+7)],1.2,1.2,BONE,12,.05)
+        else: u=abs(xx-X)+abs(yy-y-l-5)*.7;B.put(u<4.4,14-u,RED,.02)
+def what_she_kept():
+    begin('What She Kept','cradle',523);patch(-30,1310,24,284,61,1.,-.01);patch(90,430,70,284,63,1.4,.0)
+    for x in(560,1000): window(x,40,112,226,.7,.0,1.35,11,True,.9,-.24)
+    window(690,26,120,226,.35,.35,1.35,9,True,.6,-.24);rose(880,120,38,.5,.8)
+    for x in(140,440,632,760,940,1068,1250): shaft(x,10,66,280,-.01,6,56)
+    for a,b in((140,440),(440,632),(632,760),(760,940),(940,1068),(1068,1250)): m=(a+b)/2;rib(a,60,m,22,2.3,3,-.03);rib(b,60,m,22,2.3,3,-.03)
+    for x in(200,380): niche(x,20,120,190,54,.0)
+    # ---- the cradles. None of them has been slept in
+    for i,(x,w,c) in enumerate(((186,50,CLOTH),(262,42,BLUE),(326,54,BONE),(398,44,CLOTH),(500,56,BLUE),(584,44,CLOTH),(662,52,LEAF),(812,46,CLOTH),(884,58,BONE),(964,44,BLUE),(1130,48,CLOTH),(1196,54,LEAF))): crib(B,x,280,w,w*.92,-.04+.02*(i%3),9,True,c)
+    for i,(x,y) in enumerate(((236,104),(330,96),(500,92),(612,86),(812,70),(944,88),(1130,96),(1196,118))): mobile(x,y,16+i%3*2,5,i)
+    # ---- a shelf of what else she kept: shoes, a wooden horse, a row of cups
+    for x0,x1,y in((1092,1232,190),(766,850,212)):
+        B.put(box(x0,y,x1,y+5),22,WOOD,.04)
+        for x in(x0+12,x1-12): seg(B,[(x,y+5),(x,y+18)],2.4,1.2,WOOD,14,-.05)
+        for j,x in enumerate(range(x0+10,x1-8,15)):
+            if j%3==0: seg(B,[(x-4,y-2),(x+3,y-2)],2.2,2.4,CLOTH,24,.0);seg(B,[(x-3,y-3),(x-3,y-8)],2.,2.,CLOTH,24,.02)
+            elif j%3==1: B.put(box(x-4,y-9,x+4,y),25-abs(xx-x),GOLD,-.05);seg(B,[(x+4,y-7),(x+7,y-5),(x+4,y-3)],.8,.8,GOLD,24,-.05)
+            else: seg(B,[(x-5,y-7),(x+4,y-7)],2.6,2.6,WOOD,25,.05);[seg(B,[(x+q,y-6),(x+q,y-1)],1.,1.,WOOD,24,.0) for q in(-5,-2,2,4)];seg(B,[(x+4,y-8),(x+7,y-13),(x+10,y-11)],1.8,1.4,WOOD,25,.07)
+    footing(((160,60,300,352,'skulls'),(420,60,300,352,'skulls'),(700,70,300,352,'skulls'),(980,60,300,352,'skulls'),(1200,50,300,352,'skulls')))
+    for x0,x1,y in((340,460,200),(500,640,140),(720,840,200)):
+        slab(x0,x1,y,'gap')
+        for x in(x0+8,x1-8): thread(x,0,x,y)
+    debris((60,130,280,7),(700,744,280,6),(1240,1262,280,5));cracks(8)
+    for x,y in((30,0),(116,0),(468,0),(742,0),(1040,0),(1262,0)): thread(x,y,x+R.uniform(-10,10),276)
+    D['cloths']=[[440,84,120,1],[760,84,110,0],[1068,84,120,1]];D['embers']=[[880,280,160]]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((560,190,180,.9,'sky'),(1000,190,180,.9,'sky'),(880,130,160,.8,'sky'),(200,240,140,.8,'fire'),(500,250,130,.8,'fire'),(900,250,130,.7,'fire'),(1130,240,150,.8,'fire'),(330,170,160,.6,'sky'))]
+    near(('rags',0,0,80,70),('chain',610,190,200),('rags',1420,0,90,80),('roots',1000,0,3,70));finish()
+def the_cradle():
+    begin('The Cradle','cradle',541)
+    # the ribs of the world, bent over one bed
+    for s in(-1,1):
+        for j,(x,y,h,w) in enumerate(((330,286,300,300),(330,286,262,236),(330,286,232,178))):
+            p=[(x+s*w*np.cos(u)**.8,y-h*np.sin(u)) for u in np.linspace(0,1.40,30)];seg(B,p,11-j*1.6,4.2-j*.6,BONE,4+j*2,-.22+j*.05);seg(B,[(a+s*-2,b-1) for a,b in p],3.4-j*.5,1.4,BONE,9+j*2,-.12+j*.05)
+    for x0,x1,q in((-20,74,71),(586,662,73)): patch(x0,x1,96,284,q,1.1,-.02)
+    for x in(52,610): shaft(x,11,100,280,-.01,6,92)
+    # the bed itself, twice the size it ever needed to be
+    crib(B,330,281,186,150,.02,12,True,CLOTH,True)
+    b=np.hypot((xx-296)/30,(yy-196)/9);B.put(b<1,27+4*np.sqrt(np.maximum(0,1-b*b)),BONE,-.17);[seg(B,[(280+j*14,189),(286+j*14,203)],.7,.7,BONE,30,-.28) for j in range(3)]
+    for j,x in enumerate((120,176,232,284,330,376,428,484,540)): thread(x,0,330+(x-330)*.34,150+abs(x-330)*.10,6 if x<330 else -6)
+    for j,(x,y) in enumerate(((176,92),(484,88))): mobile(x,y,19,5,j+2)
+    footing(((110,60,296,352,'skulls'),(330,90,296,352,'skulls'),(550,60,296,352,'skulls')));debris((74,110,280,6),(560,586,280,5));cracks(6)
+    for i,(x,l) in enumerate(((96,60),(212,40),(452,44),(560,64))):      # thread, spilled across the floor
+        p=[(x-l/2+l*u,281-abs(np.sin(u*9+i))*3) for u in np.linspace(0,1,14)];seg(F,p,1.1,1.1,CLOTH,14,.02)
+    D['embers']=[[330,270,200]];D['cloths']=[[52,120,110,1],[610,120,110,0]]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((330,170,260,1.1,'sky'),(330,214,130,.9,'fire'),(70,256,130,.9,'fire'),(576,256,130,.9,'fire'))];glow(330,190,110,.07)
+    near(('rags',0,0,70,60),('rags',600,0,60,74));finish()
+# ================================================================ the hill, for the endings
+def dawn():
+    """a hill, a tree, and the morning. One picture before the sun is up and one after"""
+    h,w=230,520;Y,X=np.mgrid[0:h,0:w].astype(np.float32);hexes=lambda s:np.array([[int(c[i:i+2],16) for i in(0,2,4)] for c in s.split()],np.uint8)
+    hill=lambda c,a,s,seed,am=3.:c+a*((X-s)/w)**2*4+smooth(4,w,46,1,seed)[0][None,:]*am
+    for name,sky,ray,far,mid,near_,bark,leaf in(('living','5a4a78 8a5f86 bf7a80 e59a72 f7bf76 fde09a fff3c8','fffbe6','c08078 a8686c','7a5a64 946a62 d09866','2a2030 3d2c38 6a4a40 c88a50','1c121c 33212a 6a4236 d08a50','2a2834 4a3e40 86603f d59a4c ffe09a'),('dead','0f1230 1a1f48 2b3166 454a86 6c6aa0 9c90b4 c8b4c4','f4ead8','3a3f70 30345f','232850 2c3262 4a5088','0d0f22 141833 222a50 4a588c','080a18 10142a 222848 5a6498','0f1428 1a2342 2c3a64 5470a0 a8c4dc')):
+        C=hexes(sky);sx,sy=318,136 if name=='living' else 158;n=len(C);v=smooth(h,w,60,7,3)*.5+smooth(h,w,20,4,4)*.3;q=np.hypot((X-sx)/1.5,Y-sy);u=np.clip((Y/150.)*.55+np.exp(-(q/70)**2)*.62+v*.07,0,1);d=(((np.floor(X)+np.floor(Y)*2)%4)+.5)/4-.5;O_=C[np.clip(np.round(mode(np.clip(np.round(u*(n-1)*2),0,2*n-2).astype(int),3,1)/2.+d*.35),0,n-1).astype(int)]
+        an=np.arctan2(Y-sy,X-sx);O_[(np.sin(an*17+1)>.80+q/700)&(q>30)&(q<165)&(((X+Y*2)%4)<np.where(q<70,2,1))&((q<115)|(Y%2<1))&(Y<sy)&(name=='living')]=C[-1]
+        sun=np.hypot(X-sx,Y-sy);O_[sun<25 if name=='living' else (np.hypot(X-150,Y-44)<13)&~(np.hypot(X-155,Y-41)<11)]=hexes(ray)[0]
+        if name=='dead': O_[(np.random.default_rng(5).random((h,w))<.0022)&(Y<110)]=C[-1]
+        fr=hexes(far);y0=hill(132,-8,120,11,5);O_[Y>y0]=fr[0];O_[Y>y0+7]=fr[1]
+        for tx,th in((60,26),(74,40),(84,30),(98,22),(430,20),(444,32),(456,24)):       # the kingdom, very small, still standing
+            z=(abs(X-tx)<3.4)&(Y>y0-th)&(Y<y0+3);O_[z]=fr[1];O_[(abs(X-tx)<(Y-(y0-th-9))*.42)&(Y>y0-th-9)&(Y<=y0-th)]=fr[1]
+        M=hexes(mid);y1=hill(152,-14,430,13,4);O_[Y>y1]=M[1];O_[(Y>y1)&(Y<y1+2)]=M[2];O_[Y>y1+9]=M[0]
+        N=hexes(near_);y2=186-34*np.exp(-((X-352)/120)**2)+smooth(4,w,30,1,17)[0][None,:]*1.4;g=Y>y2;t=np.clip(2-(Y-y2)/9+smooth(h,w,5,3,18)*.6,0,2).astype(int);O_[g]=N[t][g];O_[g&(Y<y2+1.6)]=N[3]
+        r=np.random.default_rng(9)
+        for x in range(4,w-4,2):
+            b=int(y2[0,x] if y2.shape[0]==1 else y2[int(0),x]);l=int(r.integers(1,6));O_[max(0,b-l):b+1,x]=N[3 if r.random()<.45 else 1]
+        # the tree
+        Bk=hexes(bark);Lf=hexes(leaf);tm=np.zeros((h,w),np.float32);tips=[];r=np.random.default_rng(21)
+        def limb(x0,y0,x1,y1,a,b):
+            dx,dy=x1-x0,y1-y0;u=np.clip(((X-x0)*dx+(Y-y0)*dy)/(dx*dx+dy*dy+1e-6),0,1);e=np.hypot(X-x0-u*dx,Y-y0-u*dy);rr=a+(b-a)*u;z=e<rr;side=((X-x0-u*dx)*-1 if sx<x0 else (X-x0-u*dx))/np.maximum(rr,.5);O_[z]=Bk[np.clip(1.2+side*1.7,0,3).astype(int)][z]
+        def grow(x,y,a,l,b,k_):
+            for i in range(3): a+=r.normal()*.13;x1,y1=x+np.cos(a)*l/3,y+np.sin(a)*l/3;limb(x,y,x1,y1,b,b*.86);x,y,b=x1,y1,b*.86
+            if k_<=2: tips.append((x,y))
+            if k_==0: return
+            for s in(-1,1): grow(x,y,a+s*r.uniform(.32,.66),l*r.uniform(.66,.82),b*.72,k_-1)
+        fx=366;fy=float(y2[0,fx]);grow(fx,fy+3,-np.pi/2-.10,34,6.6,5)
+        for s in(-1,1,-.5): limb(fx+s*3,fy-6,fx+s*17,fy+4,3.6,1.)
+        lum=np.zeros((h,w),np.float32);cov=np.zeros((h,w),bool);wob=smooth(h,w,3,3,31)*2.
+        for x,y in tips:
+            for _ in range(3): X0,Y0,R0=x+r.normal()*9,y+r.normal()*6-2,r.uniform(5,11);e=np.hypot(X-X0,(Y-Y0)*1.25)+wob;z=e<R0;s=1-e/R0;w_=((X0-X)/R0*.8+(Y-Y0)/R0*-.3 if sx<X0 else 0)+.25*s;lum=np.where(z&(~cov|(r.random()<.6)),w_,lum);cov|=z
+        hole=smooth(h,w,3,4,33)>1.15;cov&=~hole;gl=np.clip(1.9+lum*2.1+smooth(h,w,2,2,35)*.55-np.clip((X-fx)/70,-.6,1)*.5,0,4).astype(int);O_[cov]=Lf[gl][cov]
+        for _ in range(26): x,y=int(r.uniform(fx-90,fx+60)),int(r.uniform(60,190));O_[y:y+1,x:x+2]=Lf[3]        # it is letting go of a few
+        Image.fromarray(O_).save(k.ART+'bg_dawn_%s.png'%name)
+    print('dawn')
 # ================================================================ the sky, and who is in it
 def beyond():
     O=k.ART;hexes=lambda s:np.array([[int(c[i:i+2],16) for i in(0,2,4)] for c in s.split()],np.uint8)
-    def sky(name,tones,fig,ray,seed):
+    def sky(name,tones,fig,ray,seed,her=True):
         h,w=470,836;Y,X=np.mgrid[0:h,0:w].astype(np.float32);C=hexes(tones);n=len(C);cx,cy=w*.56,h*.36;q=np.hypot(X-cx,Y-cy);an=np.arctan2(Y-cy,X-cx);r0=92
         v=smooth(h,w,70,12,seed)*.5+smooth(h,w,26,6,seed+1)*.32+smooth(h,w,9,3,seed+2)*.18;swirl=np.sin(an*3+q*.028+v*1.6)*.10;u=.10+np.exp(-((q-r0)/120)**2)*.50*(q>r0-4)+v*.09+swirl+Y/h*.10;t=np.clip(u*(n-1)+.5,0,n-2).astype(int);O_=C[mode(t,3,1)]
         st=(np.random.default_rng(seed).random((h,w))<.0010)&(q>200);O_[st]=C[-2]
@@ -94,14 +200,14 @@ def beyond():
         m=36;j=np.round(an/(2*np.pi/m));off=abs(an-j*2*np.pi/m)*q;l=np.where(j%3==0,172,np.where(j%3==1,140,126));z=(q>r0+7)&(q<l);wd=np.clip((l-q)/26,.5,1.7);O_[z&(off<wd)]=T[2];O_[z&(off<wd*.45)]=T[3];O_[(abs(q-r0-16)<1.1)]=T[1];O_[(abs(q-l)<2.2)&(off<2.2)]=T[3]
         # and she is bent over it as over a crib
         E=hexes(fig);hx_,hy=cx-6,cy+4;hood=((X-hx_)/45)**2+((Y-hy)/58)**2;sh=48+np.clip(Y-hy-34,0,999)*1.05+22*np.exp(-((Y-hy-70)/30)**2);body=(Y>hy+16)&(abs(X-hx_)<sh);fold=np.sin((X-hx_)*.10*(1-np.clip((Y-hy)/900,0,.5))+np.sin(Y*.018)*1.3)+smooth(h,w,30,8,seed+7)*.25
-        a=(hood<1)|body;ti=np.clip(1.2+fold*.9+(X-hx_>0)*-.35,0,2).astype(int);O_[a]=E[ti][a];edge=a&~(cv2.erode(a.astype(np.uint8),np.ones((3,3),np.uint8))>0)&(Y<hy+170);O_[edge]=E[4]
-        face=((X-hx_+4)/24)**2+((Y-hy-12)/36)**2;O_[face<1]=E[0];sk=((X-hx_+5)/15)**2+((Y-hy-8)/19)**2;O_[(sk<1)]=E[3];O_[(sk<1)&(X>hx_-1)]=E[2]
-        for s in(-1,1): e=((X-hx_+5-s*6.4)/4.3)**2+((Y-hy-9)/5.4)**2;O_[e<1]=E[0]
-        jaw=((X-hx_+5)/8.5)**2+((Y-hy-27)/10)**2;O_[(jaw<1)&(Y>hy+24)]=E[2];O_[(jaw<1)&(Y>hy+24)&(Y<hy+27)]=E[0];O_[(abs(X-hx_+5)<1.4)&(abs(Y-hy-17)<3)]=E[0]
+        a=(hood<1)|body;ti=np.clip(1.2+fold*.9+(X-hx_>0)*-.35,0,2).astype(int);a&=her;O_[a]=E[ti][a];edge=a&~(cv2.erode(a.astype(np.uint8),np.ones((3,3),np.uint8))>0)&(Y<hy+170);O_[edge]=E[4]
+        face=((X-hx_+4)/24)**2+((Y-hy-12)/36)**2;face=np.where(her,face,9);O_[face<1]=E[0];sk=((X-hx_+5)/15)**2+((Y-hy-8)/19)**2;sk=np.where(her,sk,9);O_[(sk<1)]=E[3];O_[(sk<1)&(X>hx_-1)]=E[2]
+        for s in(-1,1): e=((X-hx_+5-s*6.4)/4.3)**2+((Y-hy-9)/5.4)**2;O_[(e<1)&her]=E[0]
+        jaw=((X-hx_+5)/8.5)**2+((Y-hy-27)/10)**2;jaw=np.where(her,jaw,9);O_[(jaw<1)&(Y>hy+24)]=E[2];O_[(jaw<1)&(Y>hy+24)&(Y<hy+27)]=E[0];O_[(abs(X-hx_+5)<1.4)&(abs(Y-hy-17)<3)&her]=E[0]
         for s in(-1,1):           # tears, or thread
-            z=(abs(X-hx_+5-s*6.4)<.8)&(Y>hy+13)&(Y<hy+110+s*22);O_[z]=T[1]
+            z=(abs(X-hx_+5-s*6.4)<.8)&(Y>hy+13)&(Y<hy+110+s*22)&her;O_[z]=T[1]
         # two long hands, held out beneath the world
-        for s in(-1,1):
+        for s in((-1,1) if her else ()):
             px,py=hx_+s*150,hy+196
             for f in range(5):
                 ang=-np.pi/2+(f-2)*.24-s*.35;L_=(58,74,80,72,44)[f]
@@ -112,6 +218,8 @@ def beyond():
         Image.fromarray(O_).save(O+name+'.png')
     sky('bg_cradle_living','0b0611 160a1b 250f27 3b1734 571f3f 7d2c48 a84a53 d27d6b f0b996 fff1da','07030b 120818 20102a 6a4552 a85a58','4a1626 9a3038 f0906a fff0cc',91)
     sky('bg_cradle_dead','8d857f a79e94 bfb6a9 d3cabb e2dac9 ede6d6 f5efe2 faf6ec fefcf6 ffffff','3a3038 5a4c52 776868 e9dcc6 fff6e4','a08878 b05048 c8463e fff4e4',91)
+    sky('bg_cradle_empty_living','0b0611 160a1b 250f27 3b1734 571f3f 7d2c48 a84a53 d27d6b f0b996 fff1da','07030b 120818 20102a 6a4552 a85a58','4a1626 9a3038 f0906a fff0cc',91,False)
+    sky('bg_cradle_empty_dead','8d857f a79e94 bfb6a9 d3cabb e2dac9 ede6d6 f5efe2 faf6ec fefcf6 ffffff','3a3038 5a4c52 776868 e9dcc6 fff6e4','a08878 b05048 c8463e fff4e4',91,False)
     def isles(name,seed,tones,w,n,big):
         h=355;Y,X=np.mgrid[0:h,0:w].astype(np.float32);r=np.random.default_rng(seed);C=hexes(tones);out=np.zeros((h,w,4),np.uint8);rough=smooth(h,w,6,6,seed)
         def fill(m,c): out[m,:3]=C[c];out[m,3]=255
@@ -128,7 +236,7 @@ def beyond():
                 for s_ in np.linspace(0,1,150): px=x0+np.sin(s_*2.3)*62;py=h-s_*300;q=np.hypot((X[max(0,int(py-9)):int(py+9)]-px+w/2)%w-w/2,Y[max(0,int(py-9)):int(py+9)]-py)<7.5*(1-s_*.8);sl=out[max(0,int(py-9)):int(py+9)];sl[q,:3]=C[1];sl[q,3]=255;q2=q&(((X[max(0,int(py-9)):int(py+9)]-px+w/2)%w-w/2)<-2.2*(1-s_));sl[q2,:3]=C[2]
         Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8)]*2+[np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
     isles('van_cradle_far',61,'3a1c38 4e2844 74404f d88a68',1200,11,False);isles('van_cradle_mid',67,'140a18 241228 4a2540 b8553f',1300,5,True);print('beyond')
-ALL=[where_two_stand,beyond]
+ALL=[where_two_stand,what_she_kept,the_cradle,dawn,beyond]
 if __name__=='__main__':
     for f in ALL:
         if len(sys.argv)<2 or f.__name__ in sys.argv[1:]: f()

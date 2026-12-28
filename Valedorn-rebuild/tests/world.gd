@@ -51,12 +51,12 @@ func _ready() -> void:
 	for s in [["Burial Vault", 530, 300, ["ring"]], ["Smithy", 550, 300, ["ring", "plunge"]], ["Floodgate", 1170, 300, ["ring", "plunge", "mist"]],
 			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]],
 			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]],
-			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Silent Nave", 1780, 640, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["Where Death Waits", 200, 280, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["Where Two Stand", 1700, 400, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
+			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Silent Nave", 1780, 640, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["Where Death Waits", 200, 280, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Cradle", 200, 280, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
 		Game.fresh()
 		for a in s[3]: Game.abilities[a] = true
 		if s[0] in ["Broken Mill", "The Empty Table"]: Game.flags["boss:general"] = true   # the gate to the fields is open by then
-		if s[0] in ["Where Death Waits", "Where Two Stand"]: Game.flags["broken:The Named Dead"] = true   # the only way down was through its floor
-		if s[0] in ["The Silent Nave", "Where Death Waits", "Where Two Stand"]: for b in ["doctor", "general", "famine"]: Game.flags["boss:" + b] = true
+		if s[0] in ["Where Death Waits", "The Cradle"]: Game.flags["broken:The Named Dead"] = true   # the only way down was through its floor
+		if s[0] in ["The Silent Nave", "Where Death Waits", "The Cradle"]: for b in ["doctor", "general", "famine"]: Game.flags["boss:" + b] = true
 		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]), "First Vow:shrine")
 		check(got.seen.has("First Vow:shrine"), "from %s back to First Vow" % s[0])
 	print("The vault shaft")
@@ -92,10 +92,10 @@ func explore(room: Room, at: Vector2, until := "") -> Dictionary:
 		while not queue.is_empty():
 			var q: Array = queue.pop_back()
 			_touch(q[0], q[1], got)
-			if Room.DOORS.has(q[1].name) and Room.unlocked():
+			if Room.unlocked():
 				for th in q[1].things:
-					if (th.kind == "door" or (th.kind == "stair" and q[1].name == "Where Death Waits")) and absf(th.x - q[0].pos.x) < 26 and absf(th.y - q[0].pos.y) < 30:
-						var w: Motor = q[0].copy(); var to: Array = Room.DOORS[q[1].name]; w.pos = to[1]; var beyond: Room = Game.find(to[0]); got.rooms[beyond.name] = true
+					if th.kind in ["door", "stair"] and not Room.way(q[1].name, th.kind).is_empty() and absf(th.x - q[0].pos.x) < 26 and absf(th.y - q[0].pos.y) < 30:
+						var w: Motor = q[0].copy(); var to: Array = Room.way(q[1].name, th.kind); w.pos = to[1]; var beyond: Room = Game.find(to[0]); got.rooms[beyond.name] = true
 						if not been.has(_key(w, beyond)): been[_key(w, beyond)] = true; queue.append([w, beyond])
 			if until != "" and got.seen.has(until): return got
 			for mv in moves:

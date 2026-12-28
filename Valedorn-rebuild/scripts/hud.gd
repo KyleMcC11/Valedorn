@@ -32,6 +32,7 @@ func _draw() -> void:
 		"map": _map(); return
 		"vows": _vows(); return
 		"tale": _tale(); return
+		"fin": _fin(); return
 	for n in main.numbers: text(str(n.n), n.p - main.cam_pos, 20 if n.big else 14, Color("ffd27a") if n.big else PAPER, true)
 	if main.mode != "finish": _bars()
 	if main.banner_time > 0 and main.mode == "play":
@@ -44,7 +45,7 @@ func _draw() -> void:
 	elif main.mode == "play" and not main.near.is_empty():
 		var th: Dictionary = main.near; var p: Vector2 = Vector2(th.x, th.y - 74) - main.cam_pos
 		if th.kind == "hint": text(th.note, Vector2(320, 312), 14, PAPER, true)
-		else: text({shrine = "E   Pray and save", relic = "E   Take", vessel = "E   Take", urn = "E   Remember", lever = "E   Pull", door = "E   Enter" if Room.unlocked() else "E   Approach", stair = "E   Step through the seal" if main.room.name == "Where Death Waits" else "E   Look down", talk = "E   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
+		else: text({shrine = "E   Pray and save", relic = "E   Take", vessel = "E   Take", urn = "E   Remember", lever = "E   Pull", door = "E   Enter" if Room.unlocked() else "E   Approach", stair = {"Where Death Waits": "E   Step through the seal", "Where Two Stand": "E   Go down to her"}.get(main.room.name, "E   Stand before the cradle"), talk = "E   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
 	match main.mode:
 		"relic":
 			draw_rect(Rect2(0, 118, 640, 118), Color(0.03, 0.02, 0.05, 0.9)); draw_rect(Rect2(0, 118, 640, 1), GOLD); draw_rect(Rect2(0, 235, 640, 1), GOLD)
@@ -54,14 +55,12 @@ func _draw() -> void:
 			draw_rect(Rect2(110, 120, 420, 100), Color(0.03, 0.02, 0.05, 0.9)); draw_rect(Rect2(110, 120, 420, 100), GOLD, false, 1); var y := 158
 			for l in fold(main.words, 360, 18): text(l, Vector2(320, y), 18, PAPER, true); y += 24
 		"end":
-			if main.deeper:
-				draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("Far below, something is being rocked to sleep.", Vector2(320, 150), 24, GOLD, true)
-				text("The Mother of Mourning is waiting. This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true); return
 			draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("The cathedral does not open.", Vector2(320, 150), 24, GOLD, true)
 			var held := PackedStringArray(); for q in [["doctor", "Pestilence"], ["general", "War"], ["famine", "Famine"]]: if not Game.flags.has("boss:" + q[0]): held.append(q[1])
-			text(("Only Death still holds a seal." if held.is_empty() else "%s and Death still hold their seals." % ", ".join(held)) + " This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true)
+			text(("Only Death still holds a seal." if held.is_empty() else "%s and Death still hold their seals." % ", ".join(held)), Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true)
 		"dead": text("One remains.", Vector2(320, 170), 34, Color(0.75, 0.16, 0.18, clampf(main.mode_time - 0.4, 0, 1)), true)
 		"pause": _pause()
+		"choose": _choose()
 		"talk": _talk()
 
 ## A picture of what happened, and one line about it.
@@ -79,7 +78,7 @@ func _tale() -> void:
 	for i in 40: var h := 2 + (i * 37 % 11); draw_rect(Rect2(i * 16 + i * 7 % 9, 264 - h, 10, h), Color("08060a"))
 	for f in p[3]:
 		var w := 176.0; var h := 112.0; var foot := Vector2(80, 94); var sheet: Texture2D = _pic(f[0])
-		if f[0] == "doctor": var d: Dictionary = Foe.PARTED.doctor.data; w = d.w; h = d.h; foot = Vector2(d.foot[0], d.foot[1])
+		if Foe.PARTED.has(f[0]): var d: Dictionary = Foe.PARTED[f[0]].data; w = d.w; h = d.h; foot = Vector2(d.foot[0], d.foot[1])
 		elif f[0] == "vaelith": w = sheet.get_width(); h = sheet.get_height(); foot = Vector2(w / 2.0, h - 2); if fmod(main.clock, 3.0) < 1.5: foot.y += 1
 		var cols := int(sheet.get_width() / w); var s := Vector2(-2 if f[3] else 2, 2); draw_set_transform(Vector2(f[2] * 2, 264), 0, s)
 		draw_texture_rect_region(sheet, Rect2(-foot, Vector2(w, h)), Rect2(int(f[1]) % cols * w, int(f[1]) / cols * h, w, h), Color(f[4].r * a, f[4].g * a, f[4].b * a, a))
@@ -87,6 +86,24 @@ func _tale() -> void:
 	draw_rect(Rect2(0, 277, 640, 1), Color(GOLD, 0.6 * a)); draw_rect(Rect2(0, 17, 640, 1), Color(GOLD, 0.6 * a)); var y := 304
 	for l in fold(p[4], 540, 16): text(l, Vector2(320, y), 16, Color(PAPER, clampf(main.mode_time * 1.6 - 0.5, 0, 1)), true); y += 20
 	text("Space     Esc skips", Vector2(556, 12), 12, Color(DIM, a))
+
+## One life, and two of them. The fourth way is only open to those who kept every memory.
+func _choose() -> void:
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.84)); text("One life lies in the cradle. It was always one.", Vector2(320, 62), 20, GOLD, true); draw_rect(Rect2(220, 74, 200, 1), Color(GOLD, 0.6)); var y := 112; var i := 0
+	for e in Story.ENDINGS:
+		if i == 3 and not Game.remembers():
+			var m := Game.memories(); text("There may be another way. The dead would know.   %d of %d memories kept" % [m.x, m.y], Vector2(320, y + 4), 13, DIM, true); break
+		var on: bool = main.choice == i; text(e[0], Vector2(320, y), 20, PAPER if on else DIM, true); text(e[1], Vector2(320, y + 17), 13, Color(PAPER if on else DIM, 0.9 if on else 0.6), true)
+		if on: var w := font.get_string_size(e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x / 2; for s in [-1, 1]: draw_rect(Rect2(320 + s * (w + 14) - 2, y - 8, 5, 5), GOLD)
+		if Game.flags.has("ending:%d" % (i + 1)): text("seen", Vector2(548, y), 12, DIM)
+		y += 50; i += 1
+	text("Space   Choose          Esc   Not yet", Vector2(320, 336), 13, DIM, true)
+
+func _fin() -> void:
+	draw_rect(Rect2(0, 0, 640, 360), Color.BLACK); var a := clampf(main.mode_time * 0.8, 0, 1); var e: Array = Story.ENDINGS[maxi(0, main.closing - 1)]
+	text(e[0], Vector2(320, 150), 34, Color(GOLD, a), true); draw_rect(Rect2(250, 164, 140, 1), Color(GOLD, a)); text(e[2], Vector2(320, 190), 16, Color(PAPER, clampf(main.mode_time - 0.8, 0, 1)), true)
+	text("Valedorn: Until One Remains", Vector2(320, 268), 14, Color(DIM, clampf(main.mode_time - 1.8, 0, 1)), true)
+	if main.mode_time > 2.4: text("Space", Vector2(320, 300), 13, Color(DIM, 0.6 + 0.4 * sin(main.clock * 3)), true)
 
 func _talk() -> void:
 	if main.leaf >= main.speech.size(): return
@@ -145,7 +162,7 @@ func _map() -> void:
 					var p := o + (Vector2(r.cell) + Vector2(th.x / 640.0, th.y / 360.0)) * k - Vector2(0, 14); draw_rect(Rect2(p + Vector2(-1, -4), Vector2(2, 9)), GOLD); draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 2)), GOLD)
 	var me: Vector2 = o + (Vector2(main.room.cell) + (main.hero.m.pos - Vector2(0, 23)) / Vector2(640, 360)) * k
 	if fmod(main.clock, 0.6) < 0.4: draw_rect(Rect2(me.round() - Vector2(2, 2), Vector2(5, 5)), PAPER)
-	text(main.room.name, Vector2(320, 322), 16, PAPER, true); text("%d of %d rooms" % [seen, Game.rooms.size()], Vector2(320, 342), 12, DIM, true)
+	text(main.room.name, Vector2(320, 338), 16, PAPER, true); text("%d of %d rooms" % [seen, Game.rooms.size()], Vector2(320, 353), 12, DIM, true)
 	var i := 0
 	for a in Game.RELICS:
 		if Game.has(a): var p := Vector2(470, 62 + i * 24); main.icon(self, a, p); text(Game.RELICS[a][0], p + Vector2(20, 5), 12); i += 1
