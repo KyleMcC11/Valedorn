@@ -87,6 +87,7 @@ Vaelith (`scripts/mother.gd`, drawn by `tools/smith.py`) is the last fight. When
     godot --headless --fixed-fps 60 res://tests/pictures.tscn    data/pictures.json lists what every room shows. After changing what is in a room, add `-- write`
     godot --headless --fixed-fps 60 res://tests/monkey.tscn -- 0 1 40     someone who presses buttons at random, 40 seconds in every room. `mortal` at the end lets them die
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
+    godot --write-movie out.avi --fixed-fps 60 res://tests/film_play.tscn -- vow     plain gameplay, everything on screen. Also: keep fields silence doctor death
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_parish.tscn  films every room of the parish
 
 Font: Crimson Text, SIL Open Font License (see fonts/OFL.txt).

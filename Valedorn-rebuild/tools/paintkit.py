@@ -199,6 +199,7 @@ def broken_top(y,amp=16,seed=0,x0=0,x1=9999):
     """the wall ends here; above it there is only sky"""
     e=y+smooth(H,W,26,900,seed+3)*amp+np.round(smooth(H,W,9,900,seed+4)*amp*.5/7)*7;z=(yy<e)&(xx>=x0)&(xx<x1);B.cut(z);r=(yy>=e)&(yy<e+3)&(xx>=x0)&(xx<x1)&(B.m>=0);B.t[r]+=.22;B.h[r]+=3
 # ---------------------------------------------------------------- what holds you up
+def buried_scene(n,*a): import buried as b;b.scene(n,*a)
 def footing(buried=()):
     """stone wherever the tiles are solid: fitted blocks at the edges, worn slabs on top, darkness within"""
     global up,dist,fi,fg
@@ -206,11 +207,12 @@ def footing(buried=()):
     for y in range(H): run=np.where(S[y],run+1,0);up[y]=run
     up=np.where(np.cumsum(~S,0)>0,up,99);idx,gap=rubble(s+31,25,15);n=idx.max()+1;cnt=np.maximum(1,np.bincount(idx[S],minlength=n));md=np.bincount(idx[S],dist[S],minlength=n)/cnt;rv=np.random.default_rng(s+4).random(n);tv=np.random.default_rng(s+6).normal(size=n)*.05
     face=S&((md<13)|((md<27)&(rv<.62))|((md<44)&(rv<.22)))[idx];bh,bt=courses(s+12,17,26,30,62,1.2);F.put(S,bh*.6,3,bt*.8-.06-np.clip(dist-30,0,60)*.0022)
+    nth=0
     for x,half,y0,y1,fig in buried:
         d=arch(x,half,y0,y1,1.3);F.put(S&(d>0)&(d<8)&(dist>22),5-abs(d-4)*.6,3,.05);F.put(S&(d<=0)&(dist>22),0,3,-.12)
-        if fig=='skulls':
-            for yq in range(int(y0),int(y1)-6,15):
-                for xq in range(int(x-half+8),int(x+half-5),11): skull(F,xq+R.uniform(-1,1),yq+R.uniform(-1,1),4.2,.12,3)
+        if fig=='skulls':       # the name is old: buried.py now decides what each region hides here
+            z=S&(d<=0)&(dist>22);v=np.nonzero(z[:,int(np.clip(x,0,W-1))])[0]
+            if len(v)>16: buried_scene(nth,x,half,v[0]+4,min(y1,v[-1]+1),z);nth+=1
         elif fig: mourner(F,x,y1,fig,3,.02,2)
     edge=np.minimum(gap,3.2);F.put(face,1.5+edge*1.35,2,(tv[idx]-.10-np.clip(dist-6,0,40)*.0075+np.where(gap<1.,-.16,0)));fi,fg=rubble(s+44,34,13);z=S&(up<=15)&(up>0);z&=~((up>10)&(np.random.default_rng(s+3).random(fi.max()+1)<.42)[fi])
     F.put(z,4+np.minimum(fg,2.6)*1.3,2,(np.random.default_rng(s+8).normal(size=fi.max()+1)*.05)[fi]+.03-np.clip(up-5,0,20)*.012+np.where(fg<.9,-.17,0)+np.where(up<=2,.20,0));lips=(~S)&(np.roll(S,-1,0)|np.roll(S,-2,0))&(yy<H-3)&(yy>3);wear=np.random.default_rng(s+12).random(fi.max()+1);F.put(lips&((wear[np.roll(fi,-3,0)]>.35)|np.roll(S,-1,0)),6,2,.24)

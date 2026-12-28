@@ -13,7 +13,6 @@ static var asked := {}         # filled for tests/pictures.tscn
 var line := {}                 # room: the pictures it still needs
 var here: Room
 var walker := Vector2.ZERO     # whoever is walking: the door nearest to them is seen to first
-var before := ""
 
 static func shader(n: String, unlit := false) -> Shader:
 	var k := n + ("!" if unlit else "")
@@ -68,19 +67,12 @@ static func neighbours(r: Room) -> Array[Room]:
 		if w.size(): out.append(Game.find(w[0]))
 	return out
 
-## Called on entering a room: what lies around it is sent for, and what is far behind is let go.
+## Called on entering a room: what lies around it is sent for. Nothing is let go again: the renderer may still hold on to it.
 func look(r: Room) -> void:
-	here = r; var keep := {}; line.clear(); var around := neighbours(r)
-	for n: String in TABLE.data.get(r.name, []) + TABLE.data.get(before, []): keep[n] = true
-	for o in around:
-		for n: String in TABLE.data.get(o.name, []):
-			keep[n] = true
-			if not _tex.has(n) and n != _head: line.get_or_add(o, []).append(n)
+	here = r; line.clear()
+	for o in neighbours(r):
+		for n: String in TABLE.data.get(o.name, []): if not _tex.has(n) and n != _head: line.get_or_add(o, []).append(n)
 		RoomView.prepare(o)
-	var known := {}
-	for k in TABLE.data: for n in TABLE.data[k]: known[n] = true
-	for n in _tex.keys(): if known.has(n) and not keep.has(n): _tex.erase(n)
-	before = r.name
 
 func _process(_dt: float) -> void:
 	if _head != "":

@@ -195,7 +195,10 @@ func _offer() -> void:
 ## One thing at a time, said when it is needed, and gone once it has been done.
 func _lesson() -> void:
 	var s: String = Game.named(main.lesson); var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 44; var a := clampf(main.lesson_time * 3.0, 0, 1)
+	var up := 46.0 if main.room.sealed else 0.0      # clear of a boss's name
+	draw_set_transform(Vector2(0, -up))
 	draw_rect(Rect2(320 - w / 2, 316, w, 28), Color(0.03, 0.02, 0.05, 0.82 * a)); draw_rect(Rect2(320 - w / 2, 316, w, 1), Color(GOLD, a)); draw_rect(Rect2(320 - w / 2, 343, w, 1), Color(GOLD, a)); text(s, Vector2(320, 336), 17, Color(PAPER, a), true)
+	draw_set_transform(Vector2.ZERO)
 
 const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488"), iron = Color("8a3a2c"), wheat = Color("9a7a34")}
 func _map() -> void:
