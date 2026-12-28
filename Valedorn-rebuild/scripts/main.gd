@@ -340,12 +340,13 @@ func taken(th: Dictionary) -> bool:
 		"vessel": return Game.flags.has("vessel:" + room.name)
 		"cache": return Game.flags.has("cache:" + room.name)
 		"lever": return Game.flags.has(th.note)
+		"hint": return room.name == "Tree of Vows" and Game.has("breath" if "branches" in th.note else "mist")
 	return false
 
 func _nearby() -> void:
 	near = {}
 	for th in room.things:
-		if th.kind in ["shrine", "relic", "vessel", "cache", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
+		if th.kind in ["shrine", "relic", "vessel", "cache", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < (50 if th.kind == "hint" else 28) and absf(th.y - hero.m.pos.y) < 36 and not taken(th) and (th.kind != "hint" or near.is_empty()): near = th
 	if near.get("kind", "") == "stair" and not Game.flags.has("boss:mother" if room.name == "The Cradle" else "boss:death"): near = {}
 	if Game.flags.has("boss:doctor") and room.name == "Plague Doctor" and not Game.has("breath") and absf(hero.m.pos.x - 320) < 30: near = {kind = "relic", note = "breath", x = 320, y = 260}
 	if near.is_empty() or near.kind == "hint" or not Input.is_action_just_pressed("use") or not hero.m.grounded: return

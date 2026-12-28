@@ -124,4 +124,19 @@ func _ready() -> void:
 		var missing := []
 		for o in Ahead.neighbours(r): for n in Ahead.TABLE.data[o.name]: if not Ahead._tex.has(n): missing.append(n)
 		check(missing.is_empty(), "around %s, in %d ms %s" % [q, Time.get_ticks_msec() - z, str(missing)])
+	print("Nobody is left wondering where to go")
+	Game.fresh(); Game.abilities["ring"] = true; await put("Tree of Vows", Vector2(230, 620)); await wait(10)
+	check(main.near.get("kind", "") == "hint" and "twice" in main.near.note, "the tree says its branches are out of reach"); check(Game.road()[1] == "Smithy", "the map points under West Walk")
+	await put("West Walk", Vector2(310, 260)); for f in main.foes: f.queue_free()
+	main.foes.clear(); await wait(10); check("{down}" in main.near.get("note", ""), "the boards in West Walk say how to drop through")
+	for n in 3:
+		Input.action_press("down"); await wait(4); await tap("jump"); Input.action_release("down"); await wait(50)
+	check(main.room.name == "Smithy", "and dropping through them leads to the Smithy: " + main.room.name)
+	var steps := []
+	Game.fresh()
+	for q in Game.ROAD:
+		steps.append(Game.road() == q and Game.find(q[1]) != null)
+		if q[0].begins_with("boss:"): Game.flags[q[0]] = true
+		else: Game.abilities[q[0]] = true
+	check(steps.all(func(x): return x) and Game.road().is_empty(), "the road runs from the first room to the last, %d steps" % steps.size())
 	print("\nFEEL: ", "all passed" if fails == 0 else "%d FAILED" % fails); get_tree().quit(fails)

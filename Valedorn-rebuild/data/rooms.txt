@@ -217,6 +217,7 @@
 #############.....##############
 #############.....##############
 + shrine 23 13
++ hint 15 13 {down} and {jump} together   Drop through the boards. There is a way down here.
 + pilgrim 9 13
 + candles 20 13
 + candles 26 13
@@ -298,6 +299,7 @@
 + leaves 2 31
 + leaves 14 31
 + hint 24 31 Black thorns. Only something half a ghost could pass.
++ hint 12 31 The branches are too high for one leap. Come back when you can leap twice.
 + urn 21 7 I remember your voice before I remember my own.
 
 @ Floodgate | 2,5 | 2,1 | sanctuary | parish | 0.65
