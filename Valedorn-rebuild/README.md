@@ -68,7 +68,7 @@ The Cradle of Sin lies under the broken seal in Where Death Waits. It has five r
 Vaelith (`scripts/mother.gd`, drawn by `tools/smith.py`) is the last fight. When she falls, stand before the cradle to choose how it ends. The endings are in `scripts/story.gd` (`ENDINGS`, and `end1` to `end4` in `TALES`). The fourth opens only when every urn in the game has been read.
 
 ## Tests
-    godot --headless res://tests/world.tscn                  (long) the map can be finished, gates hold, candles can burn together. Run it in parts, side by side: `-- 0` to `-- 6`, `-- back0` to `-- back3`, `-- wicks`
+    godot --headless res://tests/world.tscn                  (long) the map can be finished, gates hold, candles can burn together. Run it in parts, side by side: `-- 0` to `-- 6`, `-- back0` to `-- back3`, `-- wicks`, `-- side0`, `-- side1`
     godot --headless --fixed-fps 60 res://tests/worlds.tscn  the newer enemies, one-world things, walls of light, candles
     godot --headless --fixed-fps 60 res://tests/hands.tscn   menus, gamepad, options, keeping, offerings
     godot --headless --fixed-fps 60 res://tests/masher.tscn -- doctor     how a boss fares against someone who only swings

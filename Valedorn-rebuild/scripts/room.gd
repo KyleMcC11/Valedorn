@@ -40,6 +40,10 @@ func _beyond(cx: int, cy: int) -> Room:
 ## Does this tile stop movement? `ghost` is a dash that passes through thorns.
 ## who: 0 for the living, 1 for the dead, -1 for everything else. Walls of light hold only one of them.
 func solid(cx: int, cy: int, ghost := false, who := -1) -> bool:
+	if cy >= 0 and cy < lines and cx > 0 and cx < cols - 1:      # plain air and plain stone, which is nearly always the answer
+		var c: int = rows[cy].unicode_at(cx)
+		if c == 46: return false
+		if c == 35: return true
 	var o := _beyond(cx, cy)
 	if o: return o.solid(cx + (cell.x - o.cell.x) * 32, cy + (cell.y - o.cell.y) * 18, ghost, who)
 	if sealed and (cx < 1 or cx >= cols - 1): return true

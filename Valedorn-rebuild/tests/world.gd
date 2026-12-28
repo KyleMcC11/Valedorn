@@ -56,7 +56,14 @@ func _ready() -> void:
 				for o in [[w[0], w[1]], [w[1], w[0]]]:
 					var burns := float(o[0].note.get_slice(" ", 1)); var need := least(r, o[0], o[1]) / 60.0 + 0.8; best = minf(best, need / burns); print("        %s, %s first: %.1f s of the %.0f it burns" % [r.name, o[0].note.get_slice(" ", 0), need, burns])
 				check(best < 0.7, "both candles in %s can burn at once, with time to spare" % r.name)
-	if part in ["explore", "wicks"] or part.is_valid_int(): _done(); return
+	if part == "all" or part.begins_with("side"):
+		print("Out of the side rooms")
+		for q in [["The Seed Vault", 100, 300], ["The Dry Canal", 1200, 300], ["Choir of the Unsung", 460, 660], ["Choir of the Unsung", 560, 160], ["The Last Bed", 560, 300], ["The Empty Nursery", 1200, 280], ["The Red Loom", 1220, 280]]:
+			if part.length() == 5 and part.ends_with(str(1)) != (q[0] in ["Choir of the Unsung", "The Red Loom"]): continue      # side0 and side1: half each
+			Game.fresh(); for a in Game.RELICS: Game.abilities[a] = true
+			for b in ["doctor", "general", "famine", "death"]: Game.flags["boss:" + b] = true
+			Game.flags["wick:" + q[0]] = true; Game.flags["broken:The Named Dead"] = true; check(explore(Game.find(q[0]), Vector2(q[1], q[2]), "any").seen.keys().any(func(k): return k.ends_with(":shrine")), "from %s at %d back to a shrine" % [q[0], q[1]])
+	if part in ["explore", "wicks", "side"] or part.begins_with("side") or part.is_valid_int(): _done(); return
 	var share := int(part.substr(4)) if part.length() == 5 and part.begins_with("back") else -1      # back0 to back3: a quarter of them each
 	var turn := -1
 	print("Ways back")
@@ -101,13 +108,13 @@ func explore(room: Room, at: Vector2, until := "") -> Dictionary:
 	var queue := [[m, room]]; var been := {_key(m, room): true}; var stood := {room.name: [queue[0]]}
 	var moves := _moves(); var known := Game.flags.duplicate()
 	while not queue.is_empty():
-		var q: Array = queue.pop_back()
+		var q: Array = queue.pop_front() if until == "any" else queue.pop_back()      # the nearest shrine: look close by first
 		_touch(q[0], q[1], got)
 		if Room.unlocked():
 			for th in q[1].things:
 				if th.kind in ["door", "stair"] and not Room.way(q[1].name, th.kind).is_empty() and absf(th.x - q[0].pos.x) < 26 and absf(th.y - q[0].pos.y) < 30:
 					var w: Motor = q[0].copy(); var to: Array = Room.way(q[1].name, th.kind); w.pos = to[1]; var beyond: Room = Game.find(to[0]); got.rooms[beyond.name] = true; _reach(w, beyond, been, queue, stood)
-		if until != "" and got.seen.has(until): return got
+		if until != "" and (got.seen.has(until) or (until == "any" and got.seen.keys().any(func(k): return k.ends_with(":shrine")))): return got
 		for mv in moves:
 			for res in _play(q[0], q[1], mv, got): _reach(res[0], res[1], been, queue, stood)
 		if Game.flags.size() > known.size():      # something opened: try again from every place already stood on that it could matter to

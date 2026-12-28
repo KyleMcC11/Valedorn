@@ -673,6 +673,9 @@ static func icon(n: CanvasItem, id: String, p: Vector2) -> void:
 			for i in 26:
 				var u := i / 25.0; n.draw_rect(Rect2((p + Vector2(-12 + u * 24, sin(u * 9.0) * 5)).round(), Vector2(2, 2)), Color(1.9, 0.35, 0.35))
 			for i in 14: n.draw_rect(Rect2((p + Vector2(12, 0) + Vector2.from_angle(i / 14.0 * TAU) * 4).round(), Vector2(2, 2)), g)
+		"grip":
+			n.draw_rect(Rect2(p + Vector2(-7, 2), Vector2(14, 6)), Color(0.75, 0.75, 0.85)); n.draw_rect(Rect2(p + Vector2(-7, 2), Vector2(14, 1)), g)
+			for i in 4: n.draw_rect(Rect2(p + Vector2(-7 + i * 4, -5 + (i % 3)), Vector2(2, 8)), Color(1.4, 1.4, 1.55)); n.draw_rect(Rect2(p + Vector2(-5 + i * 4, -7 + (i % 3)), Vector2(2, 3)), Color(1.6, 1.6, 1.7))
 		"breath":
 			for i in 2:
 				for j in 6: n.draw_rect(Rect2(p + Vector2(-j - 1, -8 + i * 9 + j), Vector2(2, 2)), b); n.draw_rect(Rect2(p + Vector2(j, -8 + i * 9 + j), Vector2(2, 2)), g)
