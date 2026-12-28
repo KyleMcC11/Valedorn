@@ -131,9 +131,25 @@ r.put('famine 23 15','longtable 16 15','candelabrum 4 15','candelabrum 28 15')
 r=R('The Silent Nave',8,0,3,2,'cathedral','silence',.4)
 r.box(0,15,21,17).box(31,15,39,17).box(53,15,95,17).box(70,14,95,14).box(74,13,95,13).box(78,12,95,12)
 r.hills(1,32,'f17 u2 f8 d2 f6 u2 f7 d2 f42')
-r.bar(51,54,27,'=').bar(46,49,24,'=').bar(51,54,21,'=').bar(46,49,18,'=')
+r.cut(95,28,95,31).bar(51,54,27,'=').bar(46,49,24,'=').bar(51,54,21,'=').bar(46,49,18,'=')
 r.put('door 5 15','hint 10 15 They kneel and listen. Her steps make no sound. His do.','hushed 17 15','hushed 35 15','anchor 46 6','hushed 63 15','vessel 91 12','candles 84 12','candles 94 12','candelabrum 80 12','urn 60 15 They cut the tongues from the bells first. Then they looked at one another.','candelabrum 2 15',
- 'shrine 8 32','candles 5 32','candles 11 32','talk 14 32 verger','coffin 37 32','hushed 60 32','hushed 72 32','coffin 66 32','tallcandle 57 32','tallcandle 79 32','candles 84 32','bones 47 30','stair 89 32')
+ 'shrine 8 32','candles 5 32','candles 11 32','talk 14 32 verger','coffin 37 32','hushed 60 32','hushed 72 32','coffin 66 32','tallcandle 57 32','tallcandle 79 32','candles 84 32','bones 47 30')
+r=R('The Long Fall',11,1,1,5,'cathedral','silence',.45)
+r.cut(0,10,0,13).box(0,14,8,16)
+r.box(18,22,31,24).bar(23,29,21,'^').box(0,31,13,33).bar(2,8,30,'^').box(16,45,31,47).bar(21,28,44,'^').box(0,55,11,57).box(14,69,31,71).bar(19,28,68,'^')
+for a,b,y,c in ((11,15,19,'='),(8,13,27,'='),(17,21,36,'='),(24,28,41,'='),(9,13,50,'='),(16,20,60,'='),(23,27,64,'='),(6,10,74,'='),(11,15,78,'='),(20,24,83,'=')): r.bar(a,b,y,c)
+r.box(0,88,31,89).cut(12,88,19,89).bar(12,19,88,'=')
+r.put('hint 5 14 It is a long way down. She falls more slowly than he does.','candles 2 14','hushed 7 55','candles 3 55','candelabrum 1 55','urn 9 55 I was the last to fall silent. I had only wanted to say goodnight.','sister 22 57','widow 10 38','lantern 26 71','candles 28 88','bones 6 88','bones 24 88','sister 8 82')
+r=R('The Named Dead',9,6,3,2,'cathedral','silence',.5)
+r.cut(76,0,83,1).box(0,15,95,17).bar(74,78,3,'=').bar(84,88,7,'=').bar(72,76,11,'=')
+r.cut(56,15,63,16).bar(56,63,16,'^').cut(36,15,44,16).bar(36,44,16,'^').bar(39,41,12,'c').box(9,15,13,17,'X')
+r.box(0,32,95,35).cut(0,28,0,31).bar(15,19,20,'=').bar(8,12,24,'=').bar(14,18,28,'=')
+r.box(58,30,66,31).box(60,28,64,29).cut(46,32,52,32).bar(46,52,32,'^')
+r.put('candles 90 15','coffin 86 15','hushed 68 15','tallcandle 70 15','hushed 50 15','coffin 47 15','sister 30 10','hushed 24 15','coffin 28 15','tallcandle 20 15','hint 17 15 The floor is cracked here too. It is hollow below.','urn 4 15 Every name in Valedorn is cut into these walls. Ours has been scratched out twice.',
+ 'shrine 23 32','candles 20 32','candles 26 32','candelabrum 30 32','tallcandle 4 32','hushed 38 32','coffin 41 32','widow 56 26','bones 62 28','hushed 72 32','hushed 80 32','coffin 76 32','vessel 91 32','candles 88 32','candles 93 32')
+r=R('Where Death Waits',8,7,1,1,'cathedral','silence',.5)
+r.box(0,14,31,17).cut(31,10,31,13)
+r.put('death 9 14','stair 16 14','candles 3 14','candles 28 14')
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air

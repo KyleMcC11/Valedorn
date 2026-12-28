@@ -7,6 +7,7 @@ hx=lambda s:np.array([[int(c[i:i+2],16) for i in(0,2,4)] for c in s.split()],np.
 BONE,ROBE,STRAW,STEEL,WOOD,VOID,EMBER,SKIN=range(8)
 LOOK=dict(famine=[hx('1d1512 3d2f25 65523d 917b58 bba67a dccda0 f7efcf'),hx('0d090b 1a1215 2b1d20 40292a 5b3a34 7a5243 9a7055'),hx('22150b 452b12 72491b a06f2a c9963f e6c263 fbe9a4'),hx('14151b 2b2f3a 4b5361 747f8c a2adb3 cdd4d1 f6f6ea'),hx('150d0b 2b1b13 452c1c 624129 82593a a47a52 c49d72'),hx('060405 090506 0d0708 120a0a 1a0e0c 26140f 321a12'),hx('7a2408 b8420c e8741a ff9d2e ffc45a ffe49a ffffff'),hx('1c1311 3a2822 5a4235 7b5f4a 9d8061 bda37f dcc8a2')],
  reaper=[hx('1a1512 382d25 5b4b3c 82705a a99679 cbbb9a ece2c6'),hx('0f0c0b 201916 352a22 4e3f31 6a5742 877157 a58e70'),hx('1f150c 402a14 694720 936930 ba8f49 d9b76e f3dea2'),hx('15110f 2e2520 4f4138 77645a 9f8e80 c6b9a8 ece6d6'),hx('150d0b 2b1b13 452c1c 624129 82593a a47a52 c49d72'),hx('060405 090506 0d0708 120a0a 1a0e0c 26140f 321a12'),hx('7a2408 b8420c e8741a ff9d2e ffc45a ffe49a ffffff'),hx('1c1412 392a23 58443a 786150 98806a b8a186 d6c4a8')],
+ death=[hx('17181f 3a3c44 666764 97937f c4bca2 e6dfc6 fffbea'),hx('05060c 0b0d17 141828 222842 384264 5e6d94 98a9cb'),hx('1a1f2e 39435a 616f88 8f9db2 bcc7d2 e2e8ea ffffff'),hx('150f0c 33251a 5d4426 8f6d33 c29b4c ebcd80 fff2c0'),hx('0d0b10 1d1a22 332e38 504852 72666e 9c8f90 cbbfb8'),hx('04050a 070912 0b0e1a 111524 192033 253049 36455f'),hx('2a4c7a 4a7ab0 7fb0dc b5daf2 dcf0fa f4fbff ffffff'),hx('12060c 2a0d18 481523 6b2130 8f353c b4574f d98d74')],
  # bone, robe, wrappings, bronze, wood, dark, light, sealing wax
  hushed=[hx('1b1c22 3b3c42 64635f 918c80 bab3a0 dcd6c2 f6f2e4'),hx('14100f 2f2723 524639 786a57 a29279 c9bb9c eee4ca'),hx('23252c 474a50 74756f a19f90 c9c5b0 e6e2cf fbf8ec'),hx('120f10 2c221c 4e3b26 7a5c33 a98548 d5b36c f7e3a6'),hx('0f0b0d 211a1b 392c29 57443a 78604f 9c826b c4aa8c'),hx('04050a 070912 0b0e1a 111524 192033 253049 36455f'),hx('2a4c7a 4a7ab0 7fb0dc b5daf2 dcf0fa f4fbff ffffff'),hx('1c0508 420a10 751218 a81f20 d23c30 ee6e50 ffb48c')])
 class Cel:
@@ -155,9 +156,52 @@ def hush(P,w,h,foot,k,who):
     c.ball(hd+hf*8.2-hu*3.9,2.1,2.6,WAX,29,.02,-ha);c.limb(hd+hf*8.4-hu*6,hd+hf*8.2-hu*9.5,.9,.6,WAX,28,-.05);e=P.get('eye',1.)
     if e>.5: c.ball(hd+hf*7.6+hu*1.4,1.5,.95,EMBER,29,.1)
     return c.done(LOOK[who])
+def grim(P,w,h,foot,k,who):
+    """tall, winged and veiled in white; a clock for a halo; a snuffer on a long pole for the candles of the living"""
+    CLO,GLD,STO=STRAW,STEEL,SKIN;c=Cel(w,h,foot,k);A=lambda n:np.array(P[n],float);hip,ch,hd,M=A('hip'),A('chest'),A('head'),A('M');sw=P.get('sway',0);up=(ch-hip)/np.hypot(*(ch-hip));fw=np.array([up[1],-up[0]]);a=np.radians(P['a']);D=np.array([np.cos(a),np.sin(a)]);S=np.array([-D[1],D[0]])*-P.get('side',1);ln=P.get('grip',52);tip=M+D*ln;dep=P.get('dep',22);wg=P.get('wing',0.);vl=P.get('veil',0.)
+    c.limb(M-D*min(128-ln,max(0,M[1]-1)/max(.05,D[1])),tip,1.7,1.9,WOOD,dep);[c.limb(M+D*q-S*2.3,M+D*q+S*2.3,1.1,1.1,GLD,dep+1) for q in(-34,-14,14,34)]
+    c.path([tip+D*(12*np.sin(v*np.pi))+S*(11-11*np.cos(v*np.pi)) for v in np.linspace(0,1,9)],1.8,1.5,GLD,dep+1);q0=tip+S*22
+    for i in range(12): u=i/11.;c.ball(q0-D*(u*22),2.2,1.8+7.6*u**1.3,GLD,dep+3+u*2,(.16 if i in(4,11) else -.03),a)
+    c.ball(q0-D*23,1.2,7.6,VOID,dep+9,0,a);c.limb(q0,q0+D*5,1.6,.6,GLD,dep+4)
+    # wings: long bones, and black feathers hanging from them
+    for s,z in((-1,-8.),(1,-5.)):
+        sh=ch+up*2-fw*(4 if s<0 else 0);e=sh+np.array([-14-20*wg if s<0 else -10+44*wg,16+20*wg]);tp=e+np.array([-6-46*wg if s<0 else -12+62*wg,-10+26*wg+8*np.sin(P.get('beat',0))*wg]);bone=[sh,e,tp]
+        for i in range(17):
+            u=i/16.;p=sh+(e-sh)*(u/.35) if u<.35 else e+(tp-e)*((u-.35)/.65);l=(46+34*np.sin(u*2.6)+((i*5)%4)*4)*(1.-.18*wg);dx=(-.10-.14*u)*(1-wg)*(1)+wg*(u*1.1-.18)*(-1 if s<0 else 1);v=np.array([np.sin(dx),-np.cos(dx)]);l=min(l,max(8,(p[1]-3)/max(.2,-v[1])));q=p+v*l+[-sw*1.4,0];c.limb(p,p+(q-p)*.6,3.4,3.6,ROBE,z+(i%3)*1.3,(.05,-.05,.0)[i%3]);c.limb(p+(q-p)*.6,q,3.6,.7,ROBE,z+(i%3)*1.3,(.05,-.05,.0)[i%3]);c.limb(p,p+(q-p)*.95,.6,.5,ROBE,z+4.6+(i%3)*1.3,.16)
+        c.path(bone,3.4,1.8,ROBE,z+5,.10)
+    # a halo that keeps the hour
+    ha=np.radians(P.get('look',0));hf=np.array([np.cos(ha),np.sin(ha)]);hu=np.array([-hf[1],hf[0]]);o=hd-hf*2+hu*3;E=lambda r,t0:o+np.array([np.cos(t0)*.86,np.sin(t0)])*r
+    for r in(20,25):
+        for j in range(36): c.limb(E(r,j*np.pi/18),E(r,(j+1)*np.pi/18),1.,1.,GLD,-2)
+    for j in range(12): c.limb(E(20,j*np.pi/6),E(29 if j%3==0 else 25,j*np.pi/6),1.2,.8,GLD,-1.5,.08)
+    for r,t0 in((18,2.05),(13,.7)): c.limb(o,E(r,t0),1.1,.7,GLD,-1,.12)
+    # the shroud: no feet beneath it, only ribbons
+    n=17
+    for i in range(n):
+        u=i/(n-1.);v=u*2-1;t0=hip+fw*v*9+up*4;y1=4+((i*7)%5)*3.2+abs(v)*3;x1=hip[0]+v*21-4-sw*(3+abs(v)*3);pts=[t0+(np.array([x1,y1])-t0)*[q**.85,q]+[np.sin(q*5+i*2+sw)*1.4,0] for q in np.linspace(0,1,9)];c.path(pts,4.2,1.2,CLO,(8-abs(v)*8+(i%2)*2.4),(-.10 if i%2 else .0)-.10*(v<-.3))
+    c.limb(hip,ch,9,10,CLO,3,-.04)
+    low=lambda p:np.array([p[0],max(p[1],3.)])
+    for q in(-1,1): c.path([ch+fw*(6+q*3)+up*3,hip+fw*(7+q*2.2),low(hip+fw*(8+q*3)-[sw*1.2,20]),low(hip+fw*(8+q*3.4)-[sw*2,37])],1.9,2.4,STO,12,-.02);c.limb(low(hip+fw*(8+q*3.4)-[sw*2,37]),low(hip+fw*(8+q*3.4)-[sw*2,43]),1.1,.6,GLD,12.5)
+    c.limb(hip-fw*10+up*3,hip+fw*10+up*2,1.8,1.8,GLD,14,-.05);g=hip+fw*3-[sw*.5,8];c.ball(g+[0,3.4],2.5,2.8,GLD,15);c.ball(g-[0,3.4],2.5,2.8,EMBER,15,-.1);c.limb(g+[-3,7],g+[3,7],.9,.9,GLD,16);c.limb(g+[-3,-7],g+[3,-7],.9,.9,GLD,16)
+    N=A('N') if P.get('free') else M-D*22
+    for i,(sh,hn,dp) in enumerate(((ch-fw*6-up*1,N,3. if not P.get('free') else 15.),(ch+fw*5-up*2,M,dep-5))):
+        E2=knee(sh,hn,30,30,1);dn=(hn-E2)/max(.1,np.hypot(*(hn-E2)));c.limb(sh,E2,5,5.4,CLO,dp,-.02-.08*(i==0));c.limb(E2,E2+dn*17,5.8,6.4,CLO,dp+.5,-.08*(i==0))
+        for j in range(4): q=E2+dn*(4+j*4.4);c.limb(q,q-[1.5+sw*1.2,15+((j*3)%4)*3],3,.8,CLO,dp-.5,-.05*(j%2)-.05)
+        c.limb(E2+dn*15,hn,2.1,1.7,BONE,dp+3);pn=np.array([-dn[1],dn[0]]);[(c.limb(hn,hn+dn*3+pn*(j-1.5)*2.2,1.2,1.,BONE,dp+6),c.limb(hn+dn*3+pn*(j-1.5)*2.2,hn+dn*(9 if P.get('free') and i==0 else 4)+pn*(j-1.5)*3,1.,.6,BONE,dp+6)) for j in range(4)]
+    # hood, skull, veil
+    for i in range(9): v=i/4.-1;q=ch+up*(6-abs(v)*2)+fw*v*8;c.limb(q,ch-up*(9-abs(v)*3)+fw*v*13-[sw,0],3.4,2.2,CLO,12-abs(v)*5+(i%2)*1.4,(.06 if i%2 else -.06))
+    c.limb(ch+up*3,hd-hf*2-hu*2,7,8,CLO,12,-.04);c.ball(hd-hf*1.5+hu*1.5,10.5,11,CLO,13,.02,-ha);c.path([hd-hf*6+hu*7,hd-hf*12+hu*2,hd-hf*14-hu*8-[sw,0]],5,2,CLO,11,-.06);c.ball(hd+hf*4.4-hu*.5,6,8.8,VOID,21,0,-ha)
+    c.ball(hd+hf*4.6+hu*1.6,5.4,5.4,BONE,23);c.limb(hd+hf*6-hu*2.6,hd+hf*7.4-hu*5,3.2,2.2,BONE,23);c.ball(hd+hf*7+hu*1,1.9,2.,VOID,30);c.ball(hd+hf*7.4+hu*1,.95,.95,EMBER,33,.1);c.ball(hd+hf*9.6-hu*1.6,.8,1.1,VOID,30);c.limb(hd+hf*7.6-hu*.8,hd+hf*7.8-hu*5.4,.6,.5,EMBER,31,-.12)
+    if vl<.5:
+        for i in range(8): v=i/3.5-1;p0=hd+hf*(5+v*4.6)+hu*(7.4-v*v*2);p1=hd+hf*(6.4+v*5.4)-hu*(15+((i*3)%4)*2.4)-[sw*1.1,0];c.path([p0,(p0+p1)/2+hf*1.6,p1],2.1,1.5,CLO,34-abs(v)*3+(i%2)*1.2,(.05 if i%2 else -.09))
+        c.limb(hd+hf*.5+hu*7.6,hd+hf*9.6+hu*6,1.2,1.2,GLD,40)
+    else:
+        for i in range(7): v=i/3.-1;p0=hd+hf*(4+v*4)+hu*9.5;c.path([p0,p0-hf*8+hu*4,p0-hf*(16+v*3)-hu*(6+(i%3)*4)-[sw,0]],2.1,1.1,CLO,27-abs(v)*3+(i%2),(.05 if i%2 else -.09))
+        c.limb(hd+hf*.5+hu*8.6,hd+hf*9.4+hu*7.4,1.2,1.2,GLD,40)
+    return c.done(LOOK[who])
 def sheet(name,w,h,foot,k,anims,cols=8):
     fr=[];info={}
-    for q,(ps) in anims.items(): info[q]=dict(start=0,count=len(ps),frames=list(range(len(fr),len(fr)+len(ps))));fr+=[(hush if name=='hushed' else pose)(p,w,h,foot,k,name) for p in ps]
+    for q,(ps) in anims.items(): info[q]=dict(start=0,count=len(ps),frames=list(range(len(fr),len(fr)+len(ps))));fr+=[(dict(hushed=hush,death=grim).get(name,pose))(p,w,h,foot,k,name) for p in ps]
     rows=(len(fr)+cols-1)//cols;A=np.zeros((rows*h,cols*w,4),np.uint8);B=A.copy()
     for i,(a,b) in enumerate(fr):
         y,x=i//cols*h,i%cols*w;A[y:y+h,x:x+w]=a;B[y:y+h,x:x+w]=b
@@ -179,3 +223,15 @@ hw=hm(hip=(-6,45),chest=(-9,78),head=(0,95),M=(-14,58),a=160,f1=(13,0),f2=(-16,0
 hh=hm(hip=(-6,45),chest=(-11,77),head=(-8,95),M=(18,62),a=104,look=18,sway=4,f1=(10,0),f2=(-15,0));hk=hm(hip=(-4,20),chest=(9,50),head=(24,58),M=(27,38),a=96,f1=(18,0),f2=(-26,2),look=-40,eye=0.);hi=hm(hip=(-6,22),chest=(-2,55),head=(4,72),M=(26,42),a=100,f1=(18,0),f2=(-26,2),look=26)
 hx1=hm(hip=(-4,14),chest=(14,34),head=(30,38),M=(34,24),a=40,f1=(20,0),f2=(-28,2),look=-46,eye=0.);hx2=hm(hip=(-6,9),chest=(18,13),head=(38,12),M=(44,8),a=4,f1=(18,1),f2=(-30,2),look=-24,eye=0.)
 sheet('hushed',200,140,(108,132),.60,dict(idle=ho(HS,8),pray=ho(hp,8,.8),rise=seq(7,hp,{**hp,'eye':1.,'look':0},HS),walk=march(10),windup=seq(6,HS,hr),slam=seq(5,hr,hd1,hd2),lift=seq(5,hd2,HS),draw=seq(6,HS,hw),sweep=seq(6,hw,hs1,hs2),after=seq(5,hs2,HS),hurt=[hh,mix(hh,HS,.4)],kneel=ho(hk,8),impaled=[hi,mix(hi,hk,.3),mix(hi,hk,.6)],death=seq(9,hi,hx1,hx2)))
+DS=dict(hip=(0,60),chest=(5,98),head=(14,119),M=(36,72),a=90,look=-12,sway=0,wing=0.,veil=0.,grip=52,dep=22,side=1,beat=0.,N=(30,60),free=0)
+dm=lambda **q:{**DS,**q}
+def hover(B,n,am=1.6,beat=0.): return [{**B,'chest':(B['chest'][0]+np.sin(i/n*6.283)*.6,B['chest'][1]+np.sin(i/n*6.283)*am),'head':(B['head'][0]+np.sin(i/n*6.283-.5)*.8,B['head'][1]+np.sin(i/n*6.283-.6)*am*1.2),'M':(B['M'][0],B['M'][1]+np.sin(i/n*6.283-.3)*am*.6),'sway':B['sway']+np.sin(i/n*6.283-1)*1.6,'beat':i/n*6.283*beat} for i in range(n)]
+gl=dm(hip=(-4,60),chest=(8,96),head=(20,115),M=(38,72),a=84,sway=5,look=-16,wing=.15)
+db=dm(hip=(-8,58),chest=(-10,96),head=(4,115),M=(-12,84),a=150,look=-14,sway=-3,wing=.3);dt=dm(hip=(5,54),chest=(22,88),head=(38,103),M=(46,50),a=30,look=-22,sway=7,wing=.35);dl=dm(hip=(9,50),chest=(28,81),head=(45,93),M=(50,30),a=-6,look=-26,sway=8,wing=.3);dp=dm(hip=(7,51),chest=(25,83),head=(42,96),M=(40,26),a=-20,look=-22,sway=5,wing=.2)
+dp2={**dp,'side':-1};dr=dm(hip=(4,57),chest=(10,95),head=(24,115),M=(44,82),a=62,side=-1,look=2,sway=4,wing=.4);do=dm(hip=(-2,60),chest=(-3,99),head=(10,120),M=(8,108),a=122,side=-1,look=8,sway=-3,wing=.4)
+dw=dm(hip=(-2,64),chest=(0,104),head=(9,126),M=(30,92),a=84,N=(-30,98),free=1,look=8,sway=-2,wing=1.);dh=dm(hip=(-1,63),chest=(1,103),head=(9,126),M=(24,122),a=90,N=(28,74),free=1,look=16,sway=-1,wing=.45)
+dx=dm(hip=(-7,57),chest=(-10,94),head=(-3,115),M=(26,76),a=106,look=20,sway=5,wing=.3);dk=dm(hip=(-4,26),chest=(12,62),head=(28,74),M=(36,48),a=92,look=-34,wing=.1);di=dm(hip=(-5,30),chest=(4,67),head=(13,87),M=(34,52),a=100,look=24,wing=.55)
+de1=dm(hip=(-3,22),chest=(10,56),head=(23,71),M=(32,40),a=96,look=-30,wing=.3,N=(20,52),free=1);de2=dm(hip=(-4,16),chest=(8,48),head=(20,57),M=(34,16),a=8,look=-46,wing=0.,N=(18,40),free=1);v2=lambda q:{**q,'veil':1.}
+AN=dict(idle=hover(DS,10),glide=hover(gl,10),hook_up=seq(6,DS,db),hook=seq(7,db,dt,dl,dp),turn_up=seq(4,dp,dp2),back=seq(6,dp2,dr,do),spread=seq(6,DS,dw),shed=hover(dw,6,2.2,1.),**{'raise':seq(6,DS,dh)},hour=hover(dh,6,1.4,1.),rest=seq(5,dp,DS),hurt=[dx,mix(dx,DS,.4)],kneel=hover(dk,8))
+A2={q+'2':[v2(p) for p in ps] for q,ps in AN.items()}
+sheet('death',360,240,(182,212),1.0,dict(**AN,**A2,unveil=seq(5,DS,dh)+[v2(dh)]*4+seq(3,v2(dh),v2(dw)),impaled=[v2(p) for p in(di,mix(di,dk,.3),mix(di,dk,.6))],death=[v2(p) for p in seq(9,di,de1,de2)]),10)

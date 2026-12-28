@@ -188,8 +188,12 @@ func show_frame(dt: float) -> void:
 	still = still + dt if m.grounded and act == "" and absf(m.vel.x) < 8 and not dead else 0.0
 	turn -= dt; skid -= dt
 	if m.grounded and act == "":
-		if m.ax != 0 and signf(m.vel.x) == -m.ax and absf(m.vel.x) > 70: turn = 0.09; if randf() < 0.4: main.dust(m.pos, 1)
-		elif m.ax == 0 and absf(m.vel.x) > 60: skid = 0.13; if randf() < 0.3: main.dust(m.pos + Vector2(m.face * 8, 0), 1)
+		if m.ax != 0 and signf(m.vel.x) == -m.ax and absf(m.vel.x) > 70:
+			turn = 0.09
+			if randf() < 0.4: main.dust(m.pos, 1)
+		elif m.ax == 0 and absf(m.vel.x) > 60:
+			skid = 0.13
+			if randf() < 0.3: main.dust(m.pos + Vector2(m.face * 8, 0), 1)
 	else: skid = 0; turn = 0
 	run_phase = run_phase + absf(m.vel.x) * dt / (13.0 if m.elara else 11.5) if m.grounded and absf(m.vel.x) > 20 else 0.0
 	spr.frame = pose(); spr.flip_h = m.face < 0; spr.offset = Vector2(8.0 * m.face, -38); spr.rotation = 0.0; spr.position = Vector2.ZERO

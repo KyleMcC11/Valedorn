@@ -21,7 +21,7 @@ var blood: Array = []
 var victim: Foe
 var cut := 0
 const FX := preload("res://art/fx.json")
-const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), famine = Color("c98a2a"), general = Color("d9481e")}
+const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), death = Color("cfdcee"), famine = Color("c98a2a"), general = Color("d9481e")}
 var clock := 0.0
 var hold := 0.0             # hit-stop
 var deeper := false            # which of the two ends of the road is shown
@@ -120,6 +120,7 @@ func enter(r: Room) -> void:
 				"reaper": f = Reaper.new()
 				"famine": f = Famine.new()
 				"hushed": f = Hushed.new()
+				"death": f = Death.new()
 				_: f = Foe.new()
 			view.add_child(f); f.setup(th.kind, Vector2(th.x, th.y), self); foes.append(f)
 	banner_time = 2.6
@@ -222,7 +223,7 @@ func _play(dt: float) -> void:
 	if awaiting != "" and fallen.is_empty(): var a := awaiting; awaiting = ""; tell(a); return
 	var boss: Foe = null
 	for f in foes: if f.boss: boss = f
-	if boss and hero.m.pos.x > 90 and not room.sealed: room.sealed = true; say(Story.GREET[boss.kind]); Game.sfx("break", 0.8)
+	if boss and hero.m.pos.x > 90 and hero.m.pos.x < room.size().x - 70 and not room.sealed: room.sealed = true; say(Story.GREET[boss.kind]); Game.sfx("break", 0.8)
 	_bolts(dt); _nearby()
 	look = lerpf(look, hero.m.face * 34.0, 1.0 - exp(-2.2 * dt))
 	cam_pos = cam_pos.lerp(_cam_goal(), 1.0 - exp(-9.0 * dt))
@@ -243,6 +244,7 @@ func _nearby() -> void:
 	near = {}
 	for th in room.things:
 		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
+	if near.get("kind", "") == "stair" and not Game.flags.has("boss:death"): near = {}
 	if Game.flags.has("boss:doctor") and room.name == "Plague Doctor" and not Game.has("breath") and absf(hero.m.pos.x - 320) < 30: near = {kind = "relic", note = "breath", x = 320, y = 260}
 	if near.is_empty() or near.kind == "hint" or not Input.is_action_just_pressed("use") or not hero.m.grounded: return
 	match near.kind:

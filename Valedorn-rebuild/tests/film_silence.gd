@@ -39,5 +39,5 @@ func _ready() -> void:
 	await put("The Silent Nave", Vector2(1110, 300)); main.cam_pos = main._cam_goal(); await wait(20); await hold(24, ["right"]); await duel(700)
 	await put("The Silent Nave", Vector2(1420, 280)); main.cam_pos = main._cam_goal(); await hold(85, ["right"]); await wait(50)
 	await put("The Silent Nave", Vector2(1110, 640)); main.cam_pos = main._cam_goal(); await hold(18, ["right"]); await duel(900)
-	await put("The Silent Nave", Vector2(1590, 640)); settle(); await go_to(1782); await wait(50); await tap("use"); await wait(110)
+	await put("The Silent Nave", Vector2(1590, 640)); settle(); await go_to(1860); await wait(50)
 	get_tree().quit()

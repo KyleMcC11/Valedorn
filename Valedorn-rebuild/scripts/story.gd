@@ -19,7 +19,11 @@ const TALES := {
 		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color(0.55, 0.55, 0.65)]], "A second chain. In the dark, someone hums a lullaby."]],
 	famine = [
 		["wheat", true, Vector2(0.0, 0.7), [["elara", 0, 128, false, Color.WHITE]], "The third fragment. For one breath the fields stand gold again, the way the dead remember them. No one is left to bring them in."],
-		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color(0.85, 0.85, 0.95)]], "\"You are so close now,\" says the Mother of Mourning. \"One more, my dears. Only one.\""]]}
+		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color(0.85, 0.85, 0.95)]], "\"You are so close now,\" says the Mother of Mourning. \"One more, my dears. Only one.\""]],
+	death = [
+		["silence", true, Vector2(0.5, 0.75), [["elara", 0, 176, false, Color.WHITE]], "The fourth fragment weighs nothing at all. He puts it into her hands himself. \"I would have come for you gently,\" says Death. \"Both of you. On the same night.\""],
+		["vault", false, Vector2(0.5, 0.6), [], "Caelen lays the four pieces side by side. They were never made to break a curse. Put together, they have the shape of a lock."],
+		["vault", true, Vector2(0.5, 0.6), [["vaelith", 0, 176, false, Color.WHITE]], "The last chain falls. \"Three hundred years,\" says the Mother of Mourning, and she steps out over the broken seal. \"Thank you, my dears.\""]]}
 
 const TALKS := {
 	digger = ["The Gravedigger", ["You're the one from the oldest grave. I filled that hole myself. Three hundred years, near enough.", "There were two of you, and one name on the stone. She made me cut it that way.", "Wheat, towers, bells. We had all of it. Now the dead walk up and ask me the hour."]],
@@ -39,8 +43,9 @@ const SHRINES := {
 	"Red Keep": [["Caelen", "He was my captain."], ["Elara", "Then let him rest."]],
 	"Harvest Road": [["Elara", "It's beautiful here. It's all still gold on my side."], ["Caelen", "Tell me about it. It's all dust on mine."]],
 	"Fields of Want": [["Elara", "Each time we change places, something laughs. Do you hear it?"], ["Caelen", "I thought that was the wind."]],
-	"The Silent Nave": [["Caelen", "It's quiet."], ["Elara", "Then listen. That's your heart. I had almost forgotten the sound of it."]]}
+	"The Silent Nave": [["Caelen", "It's quiet."], ["Elara", "Then listen. That's your heart. I had almost forgotten the sound of it."]],
+	"The Named Dead": [["Elara", "If it doesn't break the curse. If it's only this, for ever."], ["Caelen", "Then it's this."], ["Elara", "He sounded sorry for us, in my dreams. I never asked him why."]]}
 
 ## She grows stronger with every exchange, and lets them know it.
 const WHISPERS := {1: "Something very old opens its eyes.", 15: "\"Again,\" whispers a voice that is neither of theirs.", 45: "\"Every time you cross, you leave the door a little wider.\"", 100: "\"You could stop,\" says Vaelith kindly. \"But you won't. I never could.\"", 200: "\"I can almost stand.\""}
-const GREET := {doctor = "\"I came for the sick. There was no one else left to heal.\"", general = "\"You are late to your post, guardsman.\"", famine = "\"Sit. Eat. There is nothing. There is so much of it.\""}
+const GREET := {doctor = "\"I came for the sick. There was no one else left to heal.\"", general = "\"You are late to your post, guardsman.\"", famine = "\"Sit. Eat. There is nothing. There is so much of it.\"", death = "\"I have been patient with you both. Please. Not this one.\""}

@@ -51,11 +51,12 @@ func _ready() -> void:
 	for s in [["Burial Vault", 530, 300, ["ring"]], ["Smithy", 550, 300, ["ring", "plunge"]], ["Floodgate", 1170, 300, ["ring", "plunge", "mist"]],
 			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]],
 			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]],
-			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Silent Nave", 1780, 640, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
+			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Silent Nave", 1780, 640, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["Where Death Waits", 200, 280, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
 		Game.fresh()
 		for a in s[3]: Game.abilities[a] = true
 		if s[0] in ["Broken Mill", "The Empty Table"]: Game.flags["boss:general"] = true   # the gate to the fields is open by then
-		if s[0] == "The Silent Nave": for b in ["doctor", "general", "famine"]: Game.flags["boss:" + b] = true
+		if s[0] == "Where Death Waits": Game.flags["broken:The Named Dead"] = true   # the only way down was through its floor
+		if s[0] in ["The Silent Nave", "Where Death Waits"]: for b in ["doctor", "general", "famine"]: Game.flags["boss:" + b] = true
 		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]), "First Vow:shrine")
 		check(got.seen.has("First Vow:shrine"), "from %s back to First Vow" % s[0])
 	print("The vault shaft")

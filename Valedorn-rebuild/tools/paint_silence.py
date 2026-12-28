@@ -79,6 +79,108 @@ def the_silent_nave():
     [lamp(x,y,r,e,q) for x,y,r,e,q in((530,300,260,.7,'sky'),(930,300,280,.7,'sky'),(530,560,230,.9,'sky'),(930,540,240,.9,'sky'),(105,250,140,.7,'fire'),(1700,230,200,.7,'fire'),(1790,600,130,.7,'sky'),(1350,600,170,.6,'fire'),(1670,600,150,.5,'fire'),(160,600,200,.7,'fire'),(720,560,170,.6,'sky'))]
     glow(530,560,120,.08);glow(930,540,120,.08);glow(1745,150,110,.03)
     near(('chain',240,150,260),('censer',1000,90,240),('rags',1500,0,90,80),('chain',2290,120,130),('rags',1960,0,70,60),('grille',330,760,8),('grille',1500,760,9),('chain',1760,560,260),('roots',900,0,4,90));finish()
+# ================================================================ the way down
+def names(x0,x1,y0,y1,gap=9,t=0.,worn=.12):
+    """a tablet cut with the names of the dead, line under line"""
+    B.put(box(x0-5,y0-5,x1+5,y1+5),8,TRIM,t+.02);B.put(box(x0-5,y0-5,x1+5,y0-3),11,TRIM,t+.10);B.put(box(x0,y0,x1,y1),5,TRIM,t-.10)
+    y=y0+6
+    while y<y1-5:
+        x=x0+5+R.uniform(0,5)
+        while x<x1-9:
+            l=min(R.uniform(8,24),x1-5-x);z=box(x,y,x+l,y+4)
+            if R.random()>worn: g=((np.floor(xx/1.)+np.floor(yy)*2+np.floor(xx/3.)*int(x))%4)<2.2;B.put(z&g,3,DARK,.02+t);B.put(box(x,y+4,x+l,y+5)&(np.floor(xx)%3>0),6,TRIM,t+.08)
+            x+=l+R.uniform(4,7)
+        y+=gap
+def tallow(x0,x1,y,n,hi=30,P=None):
+    """candles burnt down and lit again on the stubs of the last, for three hundred years"""
+    P=P or B;u=(xx-x0)/(x1-x0);m=np.sin(np.clip(u,0,1)*np.pi)**.5*hi*.42*(.7+.3*np.sin(xx*.23)+.2*np.sin(xx*.71));P.put((u>0)&(u<1)&(yy>y-m)&(yy<y),10+np.sin(xx*.9)*1.2,BONE,-.16-np.clip((yy-y+m)*.004,0,.1))
+    for k in range(n):
+        x=x0+(x1-x0)*(k+.5)/n+R.uniform(-3,3);q=np.sin(np.clip((x-x0)/(x1-x0),0,1)*np.pi)**.5;h=hi*(.45+.6*R.random())*max(.35,q);w=R.uniform(1.6,2.8);P.put((abs(xx-x)<w)&(yy>y-h)&(yy<y),14+w-abs(xx-x),BONE,-.06);P.put((abs(xx-x-w*.6)<.8)&(yy>y-h)&(yy<y-h+R.uniform(5,14)),17,BONE,.04)
+        if R.random()<.62: D['flames'].append([float(round(x)),float(round(y-h-1)),float(round(y-h+2))])
+def the_long_fall():
+    begin('The Long Fall','silence',417);wall(.35,1.7,.0)
+    # ---- the shaft was a tower once, and every floor of it has a use the next has forgotten
+    window(330,58,150,262,.55,.5,1.35,11,True,1.,-.28);window(520,44,150,262,None,.8,1.35,11,True,.8,-.28);niche(80,18,170,262,72,.0)
+    for x in(196,436,606): shaft(x,9,70,300,.0,6,62)
+    vault([196,436,606],64,30,-.01);band(B,20,620,300,((3,3),(5,1),(3,4)),TRIM,6)
+    names(396,592,330,424);names(52,150,366,500,9,-.02);deep(90,40,540,618,-.02,1.1,True,8);deep(500,46,574,700,-.03,1.1,True,8);organ(250,470,9,8,-.03)
+    band(B,20,620,520,((4,5),(3,2),(5,4)),TRIM,6)
+    for x in(330,606): column(B,x,14,520,900,TRIM,8,(690,),-.05,5);capital(B,x,14,520,TRIM,-.03)
+    ossuary(360,580,750,5,17,-.08);ossuary(30,300,712,6,17,-.10);niche(90,24,880,960,72,-.04);niche(180,24,880,960,72,-.04);niche(270,20,890,960,0,-.04);statue(420,896,74,None,-.12)
+    band(B,20,620,984,((4,5),(3,2),(5,4)),TRIM,6,-.03);rose(470,1080,58,.62,.35);deep(80,38,1050,1098,-.04,1.1,False,8)
+    for x in(300,606): column(B,x,14,984,1380,TRIM,8,(1180,),-.07,0);capital(B,x,14,984,TRIM,-.05)
+    names(36,220,1190,1340,9,-.05,.2);names(440,580,1174,1262,9,-.05,.2);deep(120,54,1420,1560,-.05,1.05,True,8);effigy(500,1379,90,-.06);ossuary(340,600,1474,7,17,-.12);niche(255,20,1240,1330,72,-.06)
+    band(B,20,620,1610,((4,5),(3,2),(5,4)),TRIM,6,-.05)
+    for x in(120,540): deep(x,46,1670,1758,-.06,1.05,True,8)
+    for x in(40,200,460,600): column(B,x,11,1622,1758,TRIM,7,(),-.08,0)
+    for x,y,s_,tl in((300,1010,.8,.05),(130,770,.55,-.04)): dumb_bell(B,x,y,s_,y-190,-.02,tl)
+    # one chain, from the top of the tower to the bottom, that used to carry the great bell
+    chain(B,330,20,1700,6.,IRON);dumb_bell(B,330,1696,1.0,1690,-.10,.42) if False else None
+    footing(((90,50,294,336,0),(500,60,456,496,'skulls'),(140,60,634,676,'skulls'),(480,70,914,956,'skulls'),(120,50,1114,1156,0),(470,70,1394,1436,'skulls')))
+    slab(220,320,380,'chain',24);slab(160,280,540,'pier',620);slab(340,440,720,'pier',900);slab(480,580,820,'pier',900);slab(180,280,1000,'pier',1100);slab(320,420,1200,'pier',1380);slab(460,560,1280,'pier',1380)
+    slab(120,220,1480,'chain',1160);slab(220,320,1560,'chain',1160);slab(400,500,1660,'pier',1760);slab(240,400,1760,'gap')
+    corbels(20,176,340,21);corbels(364,620,500,21);corbels(20,276,680,21);corbels(324,620,960,21);corbels(20,236,1160,21);corbels(284,620,1440,21)
+    top=lambda v:np.full(W,float(v));drift(100,176,top(280),6);drift(370,430,top(440),6);drift(30,120,top(620),6)
+    debris((120,176,280,8),(364,420,440,9),(180,276,620,8),(326,400,900,9),(150,236,1100,8),(286,360,1380,9),(30,110,1760,9),(420,600,1760,9));cracks(20)
+    for x,y,n in((172,340,40),(372,500,60),(268,680,60),(334,960,70),(226,1160,60),(296,1440,80)): roots(F,x,y,4,n,WOOD,2.6,1.,-.06)
+    D['snow']=[[200,620,0,900]];D['ropes']=[[440,502,120,0],[60,342,90,0],[210,682,120,0],[590,962,140,0],[60,1162,110,0],[420,1442,120,0]];D['cloths']=[[196,120,120,0],[606,560,150,0],[300,1020,130,1]]
+    D['drips']=[[190,344,620],[300,684,1380],[590,1444,1760]]
+    crows((520,250,0),(470,440,1),(90,618,0))
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((420,220,300,.9,'sky'),(330,560,260,.7,'sky'),(200,820,240,.55,'sky'),(440,1080,240,.7,'sky'),(150,1300,230,.5,'sky'),(330,1560,240,.6,'sky'),(60,250,120,.8,'fire'),(80,1070,170,1.,'fire'),(520,1400,170,.9,'fire'),(560,1720,190,1.,'fire'),(90,1720,170,.8,'fire'),(500,700,170,.6,'sky'))]
+    near(('chain',90,420,400),('chain',590,760,300),('censer',60,860,240),('chain',596,1190,260),('roots',20,1160,5,120),('chain',60,1640,300));finish()
+def the_named_dead():
+    begin('The Named Dead','silence',433);wall(.35,1.7,-.02)
+    # ---- the gallery: every name in Valedorn
+    for i,x in enumerate(range(150,1400,156)):
+        if i in(2,6): niche(x,26,130,262,104,.0)
+        elif i==4: statue(x,298,128,None,-.05)
+        else: names(x-52,x+52,92,262,9,.0,.5 if i==0 else .1)
+    for x in range(72,1480,156): shaft(x,10,70,300,.0,6,62)
+    vault(list(range(72,1480,156)),66,26,-.02);band(B,20,1430,282,((3,3),(5,1),(3,4)),TRIM,6)
+    deep(1610,64,150,298,-.03,1.1,True,10);deep(1820,44,180,298,-.03,1.1,True,8)
+    for x in(1450,1736,1890): column(B,x,13,40,300,TRIM,8,(),-.04,0);capital(B,x,13,62,TRIM,-.02);base(B,x,13,300,TRIM,-.04)
+    # ---- the chambers: beds of stone, three deep
+    for i,x in enumerate(range(120,1900,178)):
+        if i%3==1: deep(x,60,460,640,-.05,1.05,True,10)
+        elif i%3==2:
+            for y in(452,520,588):
+                B.put(box(x-62,y-40,x+62,y+4),0,DARK,.02);B.put(box(x-66,y+4,x+66,y+10),10,TRIM,.04);u=(xx-x+52)/104;bh=np.interp(u,[0,.05,.14,.2,.45,.8,.95,1],[0,7,9,5,8,5,7,0]);B.put((u>0)&(u<1)&(yy>y+4-bh)&(yy<y+4),6+np.sin(xx*.8+yy*.3),CLOTH if (i+y)%4==0 else BONE,-.20)
+            names(x-50,x+50,618,636,8,-.05)
+        else: ossuary(x-64,x+64,424,4,17,-.10);names(x-58,x+58,506,626,9,-.04,.15)
+    for x in range(31,1910,178): column(B,x,14,400,640,TRIM,8,(),-.06,0);capital(B,x,14,394,TRIM,-.04);base(B,x,14,640,TRIM,-.06)
+    for x in range(31,1730,178): rib(x,394,x+89,364,2.4,4,-.06);rib(x+178,394,x+89,364,2.4,4,-.06)
+    footing(((500,60,314,344,'skulls'),(1220,50,314,344,'skulls'),(900,40,314,344,0),(1700,60,314,344,'skulls'),(300,70,660,712,'skulls'),(700,70,660,712,'skulls'),(1500,70,660,712,'skulls'),(1760,60,660,712,0)))
+    slab(1480,1580,60,'chain',40);slab(1680,1780,140,'chain',40);slab(1440,1540,220,'chain',40)
+    slab(300,400,400,'chain',360);slab(160,260,480,'chain',360);slab(280,380,560,'pier',640)
+    corbels(24,176,360,23);corbels(284,1896,360,23)
+    debris((640,716,300,9),(904,960,300,8),(1060,1116,300,8),(1284,1340,300,8),(1090,1158,640,12),(1342,1410,640,12),(860,916,640,8),(1060,1100,640,6),(200,290,640,9));cracks(12);cracks(8,380,630)
+    for x,y,n in((180,360,60),(282,360,50),(1540,40,50),(1670,40,50),(1000,360,60)): roots(F,x,y,4,n,WOOD,2.4,1.,-.06)
+    D['snow']=[[1530,1660,40,300]];D['shafts']+=[[1540,40,1660,40,-50,280,1.0]];D['ropes']=[[620,40,70,0],[1180,40,80,0],[760,362,90,0],[1450,362,80,0]];D['cloths']=[[384,110,110,0],[852,110,110,1],[1164,110,120,0],[565,430,120,0],[1455,430,120,1]];D['drips']=[[980,362,640],[1240,362,560]]
+    [lamp(x,y,r,e,q) for x,y,r,e,q in((1600,150,280,.8,'sky'),(1800,280,150,.9,'fire'),(1000,240,220,.5,'sky'),(500,240,220,.5,'sky'),(400,270,150,.8,'fire'),(90,250,150,.7,'fire'),(460,600,230,1.,'fire'),(90,600,170,.8,'fire'),(800,560,220,.5,'sky'),(1250,520,240,.6,'sky'),(1560,560,220,.5,'sky'),(1800,600,210,1.,'fire'))]
+    glow(1600,150,120,.07);glow(460,600,90,.05)
+    near(('chain',300,190,260),('censer',860,110,240),('arch',1250,300,130,150,-1) if False else ('chain',1240,150,240),('grille',600,760,9),('chain',1500,560,240),('roots',420,360,4,90),('grille',1700,760,8));finish()
+def where_death_waits():
+    begin('Where Death Waits','silence',449);wall(.35,1.8,-.02);cx,cy=330,146;q=np.hypot(xx-cx,yy-cy);an=np.arctan2(yy-cy,xx-cx)
+    # ---- the last seal: a lock as tall as a house, and the thing is on the other side of it
+    for a,b,z,m,t in((104,110,11,TRIM,.08),(88,104,7,TRIM,-.03),(84,88,10,TRIM,.06),(58,84,4,WALL,-.06),(54,58,10,GOLD,-.04),(26,54,5,IRON,.0),(23,26,10,GOLD,.0)): w=(q>=a)&(q<b);B.put(w,z-abs(q-(a+b)/2)*.12,m,t)
+    B.put((q>88)&(q<104)&(abs((an/np.pi*18)%1-.5)>.45),3,TRIM,-.14);B.put((q>62)&(q<80)&(((an/np.pi*40)%1)<.55)&(abs(q-71)>2),2,DARK,.05)     # an inscription around the rim
+    for j in range(12): a=j*np.pi/6;c,sn=np.cos(a),np.sin(a);seg(B,[(cx+c*(58 if j%3 else 52),cy+sn*(58 if j%3 else 52)),(cx+c*86,cy+sn*86)],2.6 if j%3==0 else 1.3,2.6 if j%3==0 else 1.3,GOLD if j%3==0 else IRON,9,-.02)
+    for j,a in enumerate((-2.36,-.79,.79,2.36)):      # four hollows, one for each Horseman's fragment
+        x,y=cx+np.cos(a)*40,cy+np.sin(a)*40;d=np.hypot(xx-x,yy-y);B.put(d<8,2,DARK,-.05);B.put((d>=8)&(d<10.5),10,GOLD,.04)
+    B.put(q<23,3,DARK,-.08);B.put(np.hypot(xx-cx,yy-cy+5)<7,1,DARK,-.2);B.put((abs(xx-cx)<2.5+(yy-cy)*.32)&(yy>cy-2)&(yy<cy+15),1,DARK,-.2)
+    for a in(.42,2.72,-.42,-2.72):    # chains across it, and where they are let into the wall
+        x,y=cx+np.cos(a)*260,cy+np.sin(a)*190
+        n=int(np.hypot(x-cx,y-cy)/7)
+        for k in range(12,n): u=k/n;X,Y=cx+(x-cx)*u,cy+(y-cy)*u+np.sin((u-.3)*4.4)*5;p=(xx-X)*np.cos(a)+(yy-Y)*np.sin(a);v=-(xx-X)*np.sin(a)+(yy-Y)*np.cos(a);e=(p/5.2)**2+(v/(3.4 if k%2 else 1.4))**2;B.put((e<1)&((e>.35)|(k%2==0)),14,IRON,.08)
+    for x in(82,578): window(x,34,110,232,None,.0,1.35,10,True,.9,-.24 if x<300 else .24)
+    for x in(150,510): statue(x,278,128,None,-.05)
+    for x in(28,200,460,612): shaft(x,10,66,278,.0,6,58)
+    band(B,20,170,250,((3,3),(5,1),(3,4)),TRIM,5,-.02);band(B,490,620,250,((3,3),(5,1),(3,4)),TRIM,5,-.02)
+    tallow(34,134,280,13,34);tallow(216,300,280,11,26);tallow(362,446,280,11,26);tallow(528,600,280,9,34)
+    footing(((110,60,296,352,'skulls'),(330,80,296,352,'skulls'),(550,60,296,352,'skulls')));corbels(24,616,40,21);haunch(20,40,1,50,50);haunch(620,40,-1,50,50);cracks(6);debris((22,44,280,7),(590,612,280,5) if False else (440,470,280,4))
+    D['snow']=[[40,140,40,280],[530,630,40,280]];D['cloths']=[[200,90,110,0],[460,90,110,1]];D['ropes']=[[260,40,50,0],[400,40,60,0]]
+    [lamp(x,y,r,e,q_) for x,y,r,e,q_ in((330,150,230,1.,'sky'),(84,256,130,1.1,'fire'),(258,260,120,.9,'fire'),(404,260,120,.9,'fire'),(566,256,130,1.,'fire'))];glow(330,146,120,.06);[glow(x,262,60,.07) for x in(84,258,404,566)]
+    near(('rags',0,0,84,70),('rags',580,0,60,84),('grille',30,336,5),('grille',520,336,6));finish()
 # ================================================================ the door in the Belfry, open
 def door():
     A=np.array(Image.open(k.ART+'door.png').convert('RGBA'));h,w=A.shape[:2];Y,X=np.mgrid[0:h,0:w].astype(float);a=A[...,3]>0;c=w/2-.5;lum=A[...,:3].mean(2);ys=np.nonzero(a.any(1))[0];y0=ys[0]
@@ -116,7 +218,7 @@ def beyond():
         roof=base+18+12*np.abs(((X/(w/(n*1.5)))%1)-.5)*2;fill((Y>roof)&(out[...,3]==0),0);fill((abs(Y-roof)<1.4),3)
         Image.fromarray(out).save(O+name+'.png');Image.fromarray(np.dstack([np.full((h,w),128,np.uint8)]*2+[np.full((h,w),255,np.uint8),out[...,3]])).save(O+name+'_n.png')
     spires('van_silence_far',31,'24324d 30415f 45597a 8298b2',170,13,1200,False);spires('van_silence_mid',57,'0b101e 131b2e 22304b 6d84a2',215,8,1300,True);print('beyond')
-ALL=[the_silent_nave,door,beyond]
+ALL=[the_silent_nave,the_long_fall,the_named_dead,where_death_waits,door,beyond]
 if __name__=='__main__':
     for f in ALL:
         if len(sys.argv)<2 or f.__name__ in sys.argv[1:]: f()

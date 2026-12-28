@@ -44,7 +44,7 @@ func _draw() -> void:
 	elif main.mode == "play" and not main.near.is_empty():
 		var th: Dictionary = main.near; var p: Vector2 = Vector2(th.x, th.y - 74) - main.cam_pos
 		if th.kind == "hint": text(th.note, Vector2(320, 312), 14, PAPER, true)
-		else: text({shrine = "E   Pray and save", relic = "E   Take", vessel = "E   Take", urn = "E   Remember", lever = "E   Pull", door = "E   Enter" if Room.unlocked() else "E   Approach", stair = "E   Look down", talk = "E   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
+		else: text({shrine = "E   Pray and save", relic = "E   Take", vessel = "E   Take", urn = "E   Remember", lever = "E   Pull", door = "E   Enter" if Room.unlocked() else "E   Approach", stair = "E   Approach the seal", talk = "E   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
 	match main.mode:
 		"relic":
 			draw_rect(Rect2(0, 118, 640, 118), Color(0.03, 0.02, 0.05, 0.9)); draw_rect(Rect2(0, 118, 640, 1), GOLD); draw_rect(Rect2(0, 235, 640, 1), GOLD)
@@ -55,8 +55,8 @@ func _draw() -> void:
 			for l in fold(main.words, 360, 18): text(l, Vector2(320, y), 18, PAPER, true); y += 24
 		"end":
 			if main.deeper:
-				draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("The stair goes down, and does not end.", Vector2(320, 150), 24, GOLD, true)
-				text("Death is waiting beneath. This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true); return
+				draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("The seal is broken.", Vector2(320, 150), 24, GOLD, true)
+				text("Something is climbing up toward you in the dark. This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true); return
 			draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("The cathedral does not open.", Vector2(320, 150), 24, GOLD, true)
 			var held := PackedStringArray(); for q in [["doctor", "Pestilence"], ["general", "War"], ["famine", "Famine"]]: if not Game.flags.has("boss:" + q[0]): held.append(q[1])
 			text(("Only Death still holds a seal." if held.is_empty() else "%s and Death still hold their seals." % ", ".join(held)) + " This is as far as the road goes for now.", Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true)

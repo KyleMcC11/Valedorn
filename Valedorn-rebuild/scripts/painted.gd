@@ -105,6 +105,7 @@ func _draw_air() -> void:
 		air.draw_rect(Rect2(p.round(), Vector2.ONE), Color(c.lightened(0.4), k * (0.6 + 0.4 * sin(t * 1.3 + m.z * 3.0))))
 
 func _draw_life() -> void:
+	if view.room.name == "Where Death Waits" and Game.flags.has("boss:death"): _broken_seal(back.position)
 	var lag := back.position; var hot: Array = RoomView.COLD if view.elara else RoomView.HOT
 	for q in d.get("snow", []):        # snow through the broken roof; among the dead it is petals
 		for i in 46:
@@ -176,3 +177,13 @@ func _perch(p: Vector2, way: int, peck: bool) -> void:
 
 ## How hard the hero, passing by, stirs something that hangs here.
 func _near(p: Vector2) -> float: return push * 1.3 * maxf(0.0, 1.0 - hero.distance_to(p + Vector2(0, 20)) / 60.0)
+
+## The last seal after Death has fallen: split from rim to rim, with something breathing on the other side.
+func _broken_seal(lag: Vector2) -> void:
+	var c := Vector2(330, 146) + lag; var beat := 0.7 + 0.3 * sin(t * 1.6); var hot := Color(1.9, 0.35, 0.5, 1.0) if not view.elara else Color(1.5, 0.3, 1.5, 1.0)
+	for k in 7:
+		var a := k * 0.92 + 0.3; var p := c; var r := 6.0
+		while r < 98.0 - (k * 17) % 34:
+			var turn := a + 0.32 * sin(r * 0.17 + k * 2.0) + 0.14 * sin(r * 0.43 + k); var q := (c + Vector2.from_angle(turn) * r).round(); var w := 3.0 if r < 34 else (2.0 if r < 66 else 1.0)
+			life.draw_line(p, q, Color(0.02, 0.0, 0.03), w + 3); life.draw_line(p, q, Color(hot.r * beat, hot.g * beat, hot.b * beat), w); p = q; r += 6.0
+	for i in 5: life.draw_circle(c, 30.0 - i * 5, Color(hot, 0.05 * beat))

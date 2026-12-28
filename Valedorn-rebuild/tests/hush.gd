@@ -42,5 +42,5 @@ func _ready() -> void:
 		if absf(h.pos.x - main.hero.m.pos.x) > 50: Input.action_press("right" if main.hero.m.face > 0 else "left"); await wait(3); _free()
 		else: await tap("light"); await wait(8)
 	check(not is_instance_valid(h) or h.state == "dying", "he can be cut down"); await wait(150)
-	await put(NAVE, Vector2(1790, 640)); alone(700); await tap("use"); await wait(10); check(main.mode == "end" and main.deeper, "the stair down is where the road ends for now")
+	await put(NAVE, Vector2(1860, 640)); alone(700); Input.action_press("right"); await wait(50); _free(); check(main.room.name == "The Long Fall", "beyond the crypt the way goes down")
 	print("\nHUSH: ", "all passed" if fails == 0 else "%d FAILED" % fails); DirAccess.remove_absolute(Game.save_path); get_tree().quit(fails)

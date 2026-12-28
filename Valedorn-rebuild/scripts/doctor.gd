@@ -280,8 +280,9 @@ func _draw_foul() -> void:
 			"vial": layer.draw_set_transform(f.p.round(), snappedf(f.a * 11, PI / 4)); layer.draw_texture(VIAL, Vector2(-6, -9)); layer.draw_set_transform(Vector2.ZERO)
 			"crow": _bird(f.p, f.v, f.a, minf(1.0, f.t * 6))
 			"dive":
-				if f.wait > 0: _bird(f.p + Vector2(0, sin(f.a * 6) * 3), Vector2(main.hero.m.pos.x - f.p.x, 0), f.a, 1.0); if fmod(f.a, 0.16) < 0.08: layer.draw_rect(Rect2(f.p + Vector2(-1, -14), Vector2(3, 5)), Color("ff5a3a"))
-				else: _bird(f.p, f.v, 0.2, 1.0)
+				if f.wait > 0: _bird(f.p + Vector2(0, sin(f.a * 6) * 3), Vector2(main.hero.m.pos.x - f.p.x, 0), f.a, 1.0)
+				if f.wait > 0 and fmod(f.a, 0.16) < 0.08: layer.draw_rect(Rect2(f.p + Vector2(-1, -14), Vector2(3, 5)), Color("ff5a3a"))
+				if f.wait <= 0: _bird(f.p, f.v, 0.2, 1.0)
 
 func _bird(p: Vector2, v: Vector2, a: float, show: float) -> void:
 	if show < 0.3: return

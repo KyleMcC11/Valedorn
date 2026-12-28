@@ -50,7 +50,7 @@ All fourteen rooms of the Weeping Parish and all eight of the Crimson Citadel ar
 
 The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. All five of its rooms are painted by `tools/paint_fields.py`.
 
-The Cathedral of Silence opens through the door in the Belfry once Pestilence, War and Famine have fallen. So far it has one room, the Silent Nave (`tools/paint_silence.py`), and one enemy, the Hushed (`scripts/hushed.gd`), who kneel until they hear a noise. Caelen's steps and any blow can be heard; Elara's steps cannot. The stair at the bottom of the nave is where the road ends for now.
+The Cathedral of Silence opens through the door in the Belfry once Pestilence, War and Famine have fallen. It has four rooms (`tools/paint_silence.py`): the Silent Nave, the Long Fall, the Named Dead and Where Death Waits. Its enemy is the Hushed (`scripts/hushed.gd`), who kneel until they hear a noise. Caelen's steps and any blow can be heard; Elara's steps cannot. Death (`scripts/death.gd`) is the last Horseman; when he puts out the light, stand by a burning candle, and once his veil is lifted it has to be a candle of your own realm (gold for Caelen, blue for Elara). The broken seal behind him is where the road ends for now.
 
 ## Tests
     godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half, or a number from 0 to 6 for one stage
@@ -58,6 +58,7 @@ The Cathedral of Silence opens through the door in the Belfry once Pestilence, W
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
     godot --headless --fixed-fps 60 res://tests/hunger.tscn  the reapers and Famine
     godot --headless --fixed-fps 60 res://tests/hush.tscn    the Belfry door and the Hushed
+    godot --headless --fixed-fps 60 res://tests/vigil.tscn   Death
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_parish.tscn  films every room of the parish
 
