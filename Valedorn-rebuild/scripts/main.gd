@@ -152,9 +152,16 @@ func _cam_goal() -> Vector2:
 	var s := room.size()
 	return Vector2(clampf(hero.m.pos.x - 320 + look, 0, s.x - 640), clampf(hero.m.pos.y - 215, 0, s.y - 360))
 
+var cam_was := Vector2.ZERO
+var cam_gap := Vector2.ZERO
 func _place_cam() -> void:
 	var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (shake if Game.shaking else 0.0)
-	cam.position = (cam_pos + j).round(); view.follow(cam_pos.round(), hero.m.pos)
+	# while the picture travels with the hero, the two move by whole pixels together, or the hero would tremble against the screen
+	var at := cam_pos.round(); var me := hero.m.pos.round()
+	for a in 2:
+		if absf(cam_pos[a] - cam_was[a]) > 0.2 and absf(cam_pos[a] - hero.m.pos[a] - cam_gap[a]) < 0.8: at[a] = me[a] + cam_gap[a]
+		cam_gap[a] = at[a] - me[a]
+	cam_was = cam_pos; cam.position = at + j.round(); view.follow(at, hero.m.pos)
 
 func _physics_process(dt: float) -> void:
 	clock += dt; mode_time += dt; banner_time -= dt; toast_time -= dt
@@ -363,17 +370,17 @@ func travel(kind: String) -> void:
 
 # ---- the first lessons
 
-const LESSONS := [["move", "{walk}   Walk"], ["jump", "{jump}   Jump"], ["light", "{light}   Strike, three in a row"], ["parry", "{parry}   Parry, just as the blow falls"], ["dash", "{dash}   Roll through danger"], ["flask", "{flask}   Drink a flask"], ["heavy", "{heavy}   Heavy strike"], ["map", "{map}   Map"]]
+const LESSONS := [["move", "{walk}   Walk"], ["jump", "{jump}   Jump"], ["light", "{light}   Strike, three in a row"], ["parry", "{parry}   Parry, just as the blow falls"], ["dash", "{dash}   Roll through danger"], ["flask", "{flask}   Drink a flask"], ["heavy", "{heavy}   Heavy strike"], ["below", "In the air, {down} and {light}   Strike below, and be thrown back up"], ["above", "{up} and {light}   Strike above"], ["map", "{map}   Map"]]
 func _teach(dt: float) -> void:
 	if not Game.flags.has("learning"): return
 	var close := false; var warned := false
 	for f in foes: if is_instance_valid(f) and absf(f.pos.x - hero.m.pos.x) < 150 and absf(f.pos.y - hero.m.pos.y) < 60: close = true; warned = warned or f.state == "windup"
-	var done := {move = absf(hero.m.vel.x) > 60, jump = not hero.m.grounded and hero.m.vel.y < 0, light = hero.act == "light", parry = hero.act == "parry", dash = hero.rolling(), flask = hero.act == "drink", heavy = hero.act == "heavy", map = mode == "map"}
-	var due := {move = true, jump = hero.m.pos.x > 560 or room.name != "First Vow", light = close, parry = close and warned, dash = close and Game.flags.has("taught:parry"), flask = Game.hp <= Game.max_hp - 2 and Game.flasks > 0, heavy = close and Game.flags.has("taught:dash"), map = Game.visited.size() > 4 and not close}
+	var done := {move = absf(hero.m.vel.x) > 60, jump = not hero.m.grounded and hero.m.vel.y < 0, light = hero.act == "light", parry = hero.act == "parry", dash = hero.rolling(), flask = hero.act == "drink", heavy = hero.act == "heavy", map = mode == "map", below = hero.act == "light" and hero.aim == "down", above = hero.act == "light" and hero.aim == "up"}
+	var due := {move = true, jump = hero.m.pos.x > 560 or room.name != "First Vow", light = close, parry = close and warned, dash = close and Game.flags.has("taught:parry"), flask = Game.hp <= Game.max_hp - 2 and Game.flasks > 0, heavy = close and Game.flags.has("taught:dash"), below = close and Game.flags.has("taught:heavy"), above = close and Game.flags.has("taught:below"), map = Game.visited.size() > 4 and not close}
 	for l in LESSONS: if done[l[0]] and not Game.flags.has("taught:" + l[0]) and (due[l[0]] or l[0] == lesson_id): Game.flags["taught:" + l[0]] = true; if lesson_id == l[0]: lesson = ""; lesson_id = ""
 	if lesson != "":
 		lesson_time += dt
-		if lesson_time > 14.0 or (lesson_id in ["light", "parry", "dash", "heavy"] and not close): lesson = ""; if lesson_time > 14.0: Game.flags["taught:" + lesson_id] = true; lesson_id = ""
+		if lesson_time > 14.0 or (lesson_id in ["light", "parry", "dash", "heavy", "below", "above"] and not close): lesson = ""; if lesson_time > 14.0: Game.flags["taught:" + lesson_id] = true; lesson_id = ""
 		return
 	for l in LESSONS: if due[l[0]] and not Game.flags.has("taught:" + l[0]): lesson = l[1]; lesson_id = l[0]; lesson_time = 0.0; return
 

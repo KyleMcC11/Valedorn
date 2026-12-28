@@ -2,13 +2,14 @@ class_name Hero
 extends Node2D
 ## Caelen and Elara: reads input, drives the Motor, plays the poses and lands the blows.
 
-const RUNS := [[16, 17, 18, 45, 19, 2, 20, 21, 22, 44, 23, 42], [16, 17, 18, 46, 19, 4, 20, 21, 22, 42, 5, 23]]
-const LIGHT := [
-	[[0, 48, 49, 50, 10, 11, 51, 40], [51, 40, 32, 49, 33, 50, 34, 48], [48, 50, 34, 9, 35, 11, 51, 40]],
-	[[0, 48, 49, 50, 10, 11, 51, 40], [51, 40, 32, 50, 33, 10, 11, 51], [40, 32, 49, 50, 33, 10, 51, 40]]]
-const HEAVY := [48, 50, 9, 9, 49, 9, 50, 10, 11, 51, 40]
-const PARRY := [24, 25, 25, 26, 26, 27]
-const EVADE := [24, 25, 25, 26, 26, 27]
+const SHEET := {false: preload("res://art/caelen.json"), true: preload("res://art/elara.json")}
+const STRIDE := [80.0, 90.0]         # ground covered by one full turn of the legs, so that the feet hold where they fall
+static func count(elara: bool, n: String) -> int: return int(SHEET[elara].data.anims[n][1])
+## The picture for a movement: which one, and how far through it.
+static func at(elara: bool, n: String, i: int) -> int:
+	var a: Array = SHEET[elara].data.anims.get(n, SHEET[elara].data.anims["rise"]); return int(a[0]) + clampi(i, 0, int(a[1]) - 1)
+static func round_at(elara: bool, n: String, i: int) -> int: return at(elara, n, i % count(elara, n))
+static func through(elara: bool, n: String, u: float) -> int: return at(elara, n, int(clampf(u, 0.0, 0.999) * count(elara, n)))
 
 var m := Motor.new()
 var main: Node
@@ -30,9 +31,7 @@ var land_time := 0.0
 var swap_time := 0.0
 var run_phase := 0.0
 var still := 0.0         # how long they have stood
-var skid := 0.0
 var still_air := 0.0
-var turn := 0.0
 var lift := 0.0          # smooths single steps
 var last_safe := Vector2.ZERO
 var ghosts: Array = []
@@ -43,7 +42,7 @@ var untouched := false   # what is acting now stands in the other world
 
 func _ready() -> void:
 	z_index = 5
-	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = 13; spr.offset = Vector2(8, -38); add_child(spr)
+	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = int(SHEET[false].data.rows); spr.offset = Vector2(8, -38); add_child(spr)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
 	lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.position = Vector2(0, -40); lamp.height = 40; add_child(lamp)
 	skin()
@@ -64,12 +63,17 @@ func listen() -> void:
 func pressed(k: String) -> bool: return Input.is_action_just_pressed(k) or caught.has(k)
 func begin_light() -> void:
 	if m.ax != 0: m.face = m.ax       # each blow may turn
+	aim = "up" if Input.is_action_pressed("up") else ("down" if Input.is_action_pressed("down") and not m.grounded else "")
+	if combo == 2 and m.grounded and m.ax == 0 and aim == "": m.vel.x = m.face * 190.0       # the last blow carries the body with it
 	begin("light", (0.36 if combo < 2 else 0.44) * (0.74 if m.elara else 1.0)); main.swing()
 
+var aim := ""            # which way a light blow goes: ahead, up, or down
 func rolling() -> bool: return m.dash > 0.0 and not m.elara
 func body() -> Rect2: return Rect2(m.pos.x - 8, m.pos.y - 46, 16, 46) if not rolling() else Rect2(m.pos.x - 9, m.pos.y - 26, 18, 26)
 
 func reach() -> Rect2:
+	if act == "light" and aim == "up": return Rect2(m.pos.x - 30, m.pos.y - 112, 60, 72)
+	if act == "light" and aim == "down": return Rect2(m.pos.x - 24, m.pos.y - 24, 48, 54)
 	if m.elara and act == "light": return Rect2(m.pos.x + (-10.0 if m.face > 0 else -84.0), m.pos.y - 54, 94, 48)
 	var w: float = 68.0 if act == "heavy" else [58.0, 58.0, 64.0][combo]      # as far as the drawn blade goes, and a hand behind
 	return Rect2(m.pos.x + (-10.0 if m.face > 0 else -w), m.pos.y - 62, w + 10.0, 64)
@@ -82,7 +86,7 @@ func tick(dt: float, r: Room) -> void:
 	var free := act == ""
 	if act != "" and age >= span:
 		if act == "light" and queued: combo = (combo + 1) % 3; m.ax = int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left")); begin_light()
-		else: act = ""; free = true
+		else: rising = 0.3 if act == "rest" else 0.0; act = ""; free = true
 	var locked := act in ["hurt", "rest", "drink"] or dead
 	m.ax = 0 if locked else int(Input.is_action_pressed("right")) - int(Input.is_action_pressed("left"))
 	m.jump_press = not locked and pressed("jump")
@@ -120,7 +124,7 @@ func tick(dt: float, r: Room) -> void:
 	for e in m.events:
 		match e:
 			"jump", "jump2": Game.sfx("jump"); main.dust(m.pos, 4 if e == "jump" else 9)
-			"land": land_time = 0.1; Game.sfx("land"); main.dust(m.pos, 5)
+			"land": land_time = 0.1; landing = 0.2; setting = 0.2; run_phase = 3.0; Game.sfx("land"); main.dust(m.pos, 5)
 			"roll": act = ""; want.dash = 0.0; safe_time = maxf(safe_time, 0.3); Game.sfx("dash", 0.75); main.dust(m.pos, 8)
 			"kick": Game.sfx("jump", 1.1); main.dust(m.pos + Vector2(-m.face * 8, -14), 7)
 			"dash": act = ""; want.dash = 0.0; safe_time = maxf(safe_time, 0.24); Game.sfx("dash"); main.dust(m.pos, 6)
@@ -128,7 +132,7 @@ func tick(dt: float, r: Room) -> void:
 			"plunge": want.heavy = 0.0; begin("plunge", 9.0)
 			"thread": act = ""; Game.sfx("slash", 1.6); main.burst(m.ring, Color(1.8, 0.4, 0.4), 8)
 			"fling": Game.sfx("jump", 1.2); main.dust(m.pos, 3)
-			"slam": act = ""; land_time = 0.22; main.slam(m.pos)
+			"slam": act = ""; land_time = 0.22; landing = 0.2; main.slam(m.pos)
 			"break": main.broke()
 			"spike": main.spiked()
 			"refused": Game.sfx("land", 0.7); main.dust(m.pos + Vector2(0, -26), 4)
@@ -137,6 +141,8 @@ func tick(dt: float, r: Room) -> void:
 		var p := age / span
 		if p > (0.2 if act == "light" else 0.46) and p < (0.62 if act == "light" else 0.75):
 			if act == "light" or not m.elara: main.strike(reach(), (2 if combo < 2 else (3 if m.elara else 4)) if act == "light" else (7 if Game.vow("oath") and not m.elara else 5), struck, act == "heavy" or combo == 2)
+			if act == "light" and aim == "down" and not struck.has("up") and not m.grounded and struck.keys().any(func(k): return k is Foe and not k.absent()):
+				struck["up"] = true; m.vel.y = -345.0; m.air_jump = true; m.air_dash = true; Game.sfx("jump", 1.3)       # thrown back up off whatever was below
 		if act == "heavy" and p > 0.52 and not struck.has("done"):
 			struck["done"] = true
 			if m.elara: main.ring(m.pos)
@@ -150,69 +156,70 @@ func harm(from_x: float, amount := 1) -> bool:
 	Game.sfx("hurt")
 	return true
 
+## One movement flows into the next: which is showing, and which picture of it.
+var showing := "idle"
+var step_at := 0
+var setting := 0.0       # how long since they set off
+var stopping := 0.0
+var turning := 0.0
+var landing := 0.0
+var rising := 0.0        # getting up from prayer
+var air_time := 0.0
 func pose() -> int:
-	var s := int(m.elara)
-	if dead: return [14, 8, 15][mini(2, int(age * 5))]
-	var p := clampf(age / maxf(span, 0.01), 0, 0.999)
+	var e := m.elara; var p := clampf(age / maxf(span, 0.01), 0, 0.999); showing = "idle"; step_at = 0
+	if dead: return _through("die", age / 1.05)
 	match act:
-		"light": return LIGHT[s][combo][int(pow(p, 0.75) * 8)]
-		"heavy": return HEAVY[int(p * 11)]
-		"parry": return PARRY[int(p * 6)]
-		"cast": return 35 if p > 0.25 else 48
-		"hurt": return 14
-		"rest": return 15
-		"drink": return 1
-		"finish":
-			if age < 0.16: return 48
-			if age < 0.52: return 9
-			if age < 1.12: return 10
-			if age < 1.45: return 11
-			return 40
-		"plunge": return 34 if not m.elara else 47
-	if m.dash > 0: return EVADE[clampi(int((1.0 - m.dash / Motor.DASH_TIME) * 6), 0, 5)] if m.elara else 28
-	if m.reel: return 50
-	if m.climb: return [6, 30][int(m.pos.y / 13.0) % 2]
-	if m.wall != 0 and not m.grounded: return 6
-	if m.gliding: return 31 if int(still_air * 5) % 2 else 47
-	if swap_time > 0 and m.grounded: return 12
+		"light":
+			if aim == "up": return _through("cutup" if m.grounded else "airup", p)
+			if aim == "down": return _through("airdown", p)
+			if not m.grounded: return _through("air%d" % (combo % 2 + 1), p)
+			return _through("cut%d%s" % [combo + 1, "run" if absf(m.vel.x) > 36 else ""], p)
+		"heavy", "parry", "cast", "hurt", "drink": return _through(act, p)
+		"rest": return _through("kneel", age / 0.5) if age < 0.5 else _round("pray", int(age * 8))
+		"finish": return _through("finish", age / 1.6)
+		"plunge": return _round("plunge", int(age * 20))
+	if m.dash > 0: return _through("dash", 1.0 - m.dash / Motor.DASH_TIME) if e else _through("roll", 1.0 - m.dash / Motor.ROLL_TIME)
+	if m.reel: return _round("reel", int(air_time * 18))
+	if m.climb: return _round("climb", posmod(int(-m.pos.y / 5.0), 8))
+	if m.wall != 0 and not m.grounded: return _round("wall", int(air_time * 11))
+	if m.gliding: return _round("glide", int(still_air * 12))
+	if swap_time > 0 and m.grounded and absf(m.vel.x) < 20: return _through("swap", 1.0 - swap_time / 0.26)
 	if not m.grounded:
 		var v := m.vel.y
-		if v < -330: return 44
-		if v < -230: return 29
-		if v < -120: return 45
-		if v < -30: return 30
-		if v < 80: return 46
-		if v < 190: return 6
-		if v < 290: return 47
-		return 31
-	if land_time > 0: return 43 if land_time > 0.05 else 42
-	if turn > 0: return 41
-	if absf(m.vel.x) > 20 and m.ax == 0: return 40
-	if absf(m.vel.x) > 20: return RUNS[s][int(run_phase) % 12]
-	if turn > 0: return 41
-	if skid > 0: return 40
-	if Game.hp <= maxi(2, Game.max_hp / 3): return 64 + int(still * 7) % 10
-	# left alone, each has a gesture of their own: the blade before the visor, the flame let leap and caught
-	var g := fmod(still, 13.0) - 5.0
-	if g >= 0 and g < 28 / 10.0: return 74 + int(g * 10.0)
-	return 52 + int(still * 7.5) % 12
+		if v < -170: return _through("rise", (v + 432.0) / 262.0)
+		if v < 190: return _through("apex", (v + 170.0) / 360.0)
+		return _round("fall", int(air_time * 20))
+	if absf(m.vel.x) > 20 and m.ax != 0:
+		if turning > 0: return _through("turn", 1.0 - turning / 0.15)
+		if landing > 0.1: return _through("landrun", (0.2 - landing) / 0.1)
+		if setting < 0.11: return _through("start", setting / 0.11)
+		return _round("run", int(run_phase))
+	if landing > 0: return _through("land", 1.0 - landing / 0.2)
+	if stopping > 0: return _through("stop", 1.0 - stopping / 0.26)
+	if rising > 0: return _through("kneel", rising / 0.3)
+	if Game.hp <= maxi(2, Game.max_hp / 3): return _round("tired", int(still * 10))
+	var g := fmod(still, 14.0) - 8.0        # left alone, each has a gesture of their own
+	return _through("gesture", g / 2.9) if g >= 0 and g < 2.9 else _round("idle", int(still * 9))
+func _through(n: String, u: float) -> int: showing = n; step_at = int(clampf(u, 0.0, 0.999) * count(m.elara, n)); return at(m.elara, n, step_at)
+func _round(n: String, i: int) -> int: showing = n; step_at = i % count(m.elara, n); return at(m.elara, n, step_at)
 
 func show_frame(dt: float) -> void:
 	position = (m.pos + Vector2(0, lift)).round()
 	still = still + dt if m.grounded and act == "" and absf(m.vel.x) < 8 and not dead else 0.0
-	turn -= dt; skid -= dt
-	if m.grounded and act == "":
-		if m.ax != 0 and signf(m.vel.x) == -m.ax and absf(m.vel.x) > 70:
-			turn = 0.09
-			if randf() < 0.4: main.dust(m.pos, 1)
-		elif m.ax == 0 and absf(m.vel.x) > 60:
-			skid = 0.13
-			if randf() < 0.3: main.dust(m.pos + Vector2(m.face * 8, 0), 1)
-	else: skid = 0; turn = 0
-	run_phase = run_phase + absf(m.vel.x) * dt / (13.0 if m.elara else 11.5) if m.grounded and absf(m.vel.x) > 20 else 0.0
-	spr.frame = pose(); spr.flip_h = m.face < 0; spr.offset = Vector2(8.0 * m.face, -38); spr.rotation = 0.0; spr.position = Vector2.ZERO
-	if rolling():   # over his shoulder and up again
-		spr.position = Vector2(0, -19); spr.offset = Vector2(4.0 * m.face, -21); spr.rotation = snappedf((1.0 - m.dash / Motor.ROLL_TIME) * TAU, PI / 4) * m.face
+	turning -= dt; stopping -= dt; landing -= dt; rising -= dt; air_time = 0.0 if m.grounded else air_time + dt
+	var going := m.grounded and m.ax != 0 and act == ""; var fast := absf(m.vel.x)
+	if going and signf(m.vel.x) == -m.ax and fast > 60:
+		turning = 0.15; run_phase = 4.0
+		if randf() < 0.5: main.dust(m.pos, 1)
+	if going: stopping = 0.0; rising = 0.0; setting += dt
+	elif m.grounded and act == "" and m.ax == 0 and setting > 0.1 and fast > 90: stopping = 0.26; main.dust(m.pos + Vector2(m.face * 8, 0), 2)
+	if not going: setting = 0.0 if m.grounded else 0.2
+	if act != "": stopping = 0.0; landing = 0.0; turning = 0.0
+	var before := int(run_phase)
+	if m.grounded and fast > 20 and (setting >= 0.11 or act == "light"): run_phase = fmod(run_phase + fast * dt / STRIDE[int(m.elara)] * 16.0, 16.0)
+	elif not m.grounded or fast <= 20: run_phase = 2.0
+	if act == "" and going and int(run_phase) != before and int(run_phase) in [1, 9] and randf() < 0.6: main.dust(m.pos - Vector2(m.face * 6, 0), 1)      # where the foot comes down
+	spr.frame = pose(); spr.flip_h = m.face < 0; spr.offset = Vector2(8.0 * m.face, -38)
 	still_air = still_air + dt if m.gliding else 0.0
 	if m.gliding and randf() < 0.35: main.bits.append({p = m.pos + Vector2(randf_range(-20, 20), randf_range(-30, 0)), v = Vector2(randf_range(-10, 10), -60), t = 0.35, g = 0.0, c = Color(0.5, 1.3, 1.7, 0.8), s = 1})
 	if m.wall != 0 and m.vel.y > 20 and randf() < 0.3: main.dust(m.pos + Vector2(m.wall * 9, -20), 1)
@@ -240,12 +247,12 @@ func _draw() -> void:
 	if act in ["light", "heavy"]:
 		var p := age / span; var a := 0.19 if act == "light" else 0.46
 		if p > a and p < a + 0.4:
-			if not m.elara: _arc((p - a) / 0.4)
+			if not m.elara or aim != "": _arc((p - a) / 0.4)
 			elif act == "light": _lunge((p - a) / 0.4)
 
 ## The thread that ties them: taut, with a little shiver in it.
 func _thread() -> void:
-	var a := Vector2(26 * m.face, -54); var b := m.ring - position; var n := int(a.distance_to(b) / 2.0); var side := (b - a).normalized().orthogonal()
+	var a := Vector2(12 * m.face, -63); var b := m.ring - position; var n := int(a.distance_to(b) / 2.0); var side := (b - a).normalized().orthogonal()
 	for i in n:
 		var u := i / float(n); var q := a.lerp(b, u) + side * sin(u * 14.0 + still + Time.get_ticks_msec() * 0.03) * 2.0 * sin(PI * u)
 		draw_rect(Rect2(q.round() - Vector2(1, 1), Vector2(3, 3)), Color("7d1a26")); draw_rect(Rect2(q.round(), Vector2(2, 1)), Color("ff6a5a"))
@@ -256,6 +263,9 @@ func _arc(k: float) -> void:
 	var a0 := -2.5; var a1 := 1.15
 	if combo == 1 and act == "light": a0 = 1.9; a1 = -1.3
 	if act == "heavy": a0 = -2.7; a1 = 1.3
+	var mid_y := -30.0
+	if act == "light" and aim == "up": a0 = 0.7; a1 = -2.7; rx = 38.0; ry = 56.0; mid_y = -46.0
+	if act == "light" and aim == "down": a0 = -0.7; a1 = 2.7; rx = 36.0; ry = 44.0; mid_y = -18.0
 	var head := minf(1.0, k * 2.2); var tail := clampf(k * 2.4 - 1.05, 0, 1)
 	if tail >= head: return
 	var steps := 64
@@ -266,12 +276,12 @@ func _arc(k: float) -> void:
 		var thick := (18.0 if big else 14.0) * pow(along, 0.8) * (1.0 - smoothstep(0.86, 1.0, along) * 0.8) * (1.0 - k * 0.45)
 		var j := 0.0
 		while j < thick:
-			var q := Vector2(cos(ang) * (rx - j) * m.face, sin(ang) * (ry - j * ry / rx) - 30)
+			var q := Vector2(cos(ang) * (rx - j) * m.face, sin(ang) * (ry - j * ry / rx) + mid_y)
 			draw_rect(Rect2(q.round(), Vector2(3, 3)), pale if j < thick * 0.34 else (mid if j < thick * 0.75 else deep)); j += 2.0
 
 ## Elara's rapier: a needle of light, three heights in turn.
 func _lunge(k: float) -> void:
-	var y: float = [-31.0, -24.0, -36.0][combo]; var tip := 84.0 * minf(1.0, k * 3.0); var tail := 84.0 * clampf(k * 1.7 - 0.6, 0, 1); var x := tail
+	var y: float = [-36.0, -28.0, -42.0][combo]; var tip := 84.0 * minf(1.0, k * 3.0); var tail := 84.0 * clampf(k * 1.7 - 0.6, 0, 1); var x := tail
 	while x < tip:
 		var u := (x - tail) / maxf(1.0, tip - tail); var w := (10.0 if combo == 2 else 7.0) * sin(PI * pow(u, 0.6)) * (1.0 - k * 0.5)
 		if w >= 1:

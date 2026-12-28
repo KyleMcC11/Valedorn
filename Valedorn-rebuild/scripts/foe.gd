@@ -13,10 +13,10 @@ const INFO := {
 	hound = {hp = 8, w = 150, h = 90, speed = 138.0, name = "Gallows Hound", wide = 54, tall = 42, core = 16, fall = 1.5},
 	archer = {hp = 10, w = 150, h = 110, speed = 50.0, name = "The Last Arbalest", wide = 36, tall = 72, core = 13, fall = 1.6},
 	unwed = {hp = 12, w = 190, h = 140, speed = 60.0, name = "The Unwed", wide = 42, tall = 64, core = 14, fall = 1.7},
-	death = {hp = 162, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
+	death = {hp = 178, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
 	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 72, tall = 150, core = 30, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
 	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 62, tall = 130, core = 28, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
-	doctor = {hp = 66, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 22, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
+	doctor = {hp = 70, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 22, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
 	general = {hp = 66, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 18, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
 var kind := "pilgrim"
 var main: Node

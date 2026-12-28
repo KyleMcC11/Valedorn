@@ -21,7 +21,7 @@ var done := false
 var still := 0.0
 var open := 0.0              # how far the circle has opened
 var turning := 0.0           # while they change over, the old ring crosses the screen
-var frame := 52
+var frame := 0
 var glow := 0.0
 var bound := 0.0             # how long she has left with this one in her hands
 var threads := 0             # how many still have to be cut
@@ -41,7 +41,7 @@ func box() -> Rect2: return Rect2(pos.x - 20, pos.y - 56, 40, 72)
 
 func setup(m: Node) -> void:
 	main = m; z_index = 4
-	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = 13; add_child(spr)
+	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = int(Hero.SHEET[false].data.rows); add_child(spr)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
 	lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.position = Vector2(0, -40); lamp.height = 40; lamp.texture_scale = 2.2; add_child(lamp)
 	place(); skin()
@@ -78,8 +78,8 @@ func tick(dt: float) -> void:
 	var last: Vector2 = pos if trail.is_empty() else trail[-1].p; var gone := last.distance_to(h.m.pos)
 	if gone > 110.0: place()
 	elif gone > 0.5:
-		var f: int = h.spr.frame
-		if h.act != "" or h.rolling(): f = Hero.RUNS[int(elara)][int(h.run_phase) % 12] if h.m.grounded else 46
+		var f: int = Hero.at(elara, h.showing, h.step_at)
+		if h.act != "" or h.m.dash > 0: f = Hero.round_at(elara, "run", int(h.run_phase)) if h.m.grounded else Hero.at(elara, "apex", 3)
 		trail.append({p = h.m.pos, f = f, w = h.m.face, g = h.m.grounded or h.m.climb, d = gone}); total += gone
 	var moved := false; var air := 230.0 * dt
 	while not trail.is_empty() and (total > GAP or (air > 0.0 and not _standing())):
@@ -88,7 +88,7 @@ func tick(dt: float) -> void:
 		pos = n.p; frame = n.f; face = n.w; ground = n.g; moved = true
 	still = 0.0 if moved else still + dt
 	if not moved:
-		frame = 52 + int(still * 7.5) % 12
+		frame = Hero.round_at(elara, "idle", int(still * 9))
 		if absf(h.m.pos.x - pos.x) > 6: face = 1 if h.m.pos.x > pos.x else -1
 	# ---- and the blow that answers
 	var lunge := 0.0
@@ -96,7 +96,7 @@ func tick(dt: float) -> void:
 		var u := clampf(age / 0.34, 0.0, 0.999); var foe := _foe()
 		if foe and not done: face = 1 if foe.pos.x > pos.x else -1
 		if not elara: lunge = sin(minf(1.0, u * 1.5) * PI * 0.5) * 30.0 * (1.0 - smoothstep(0.75, 1.0, u))
-		frame = Hero.LIGHT[int(elara)][0][int(u * 8)]
+		frame = Hero.through(elara, "cut1", u)
 		if not done and age > 0.12:
 			done = true
 			if elara:

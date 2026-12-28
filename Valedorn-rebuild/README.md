@@ -2,7 +2,7 @@
 Rebuild 3, for Godot 4.8. Import `project.godot`, let the art import, press F5.
 
 ## Controls
-A D move, Space jump (hold for height), S + Space drop through a ledge, J strike, K heavy strike,
+A D move, Space jump (hold for height), S + Space drop through a ledge, J strike (with W upward, with S in the air downward, which throws you back up off whatever you hit), K heavy strike,
 L parry (Caelen), Shift dodge (Elara), U cold fire (Elara), Q exchange, I Red Thread, E use, F flask, W S climb ladders,
 T the Two Vows, O Starfall (Elara, once sworn), M map, Esc pause and options.
 Every key can be changed under Options, Controls. A gamepad does everything too (its buttons are listed there), but it has not been tried on real hardware.
@@ -39,6 +39,7 @@ All the enemies are done this way (`rig_doctor.py`, `rig_sister.py`), and so are
 To finish them with K: parry the Pilgrim; strike the Sister's fire back at her; parry the Doctor or the General once he is nearly spent; parry the Iron Guard.
 The Iron Guard blocks light blows from the front. Strike the General's head back at him to daze him.
 
+`tools/heroes.py` draws Caelen and Elara: poses joined by curves, with cape, coat and hair as simulated cloth. `Hero.pose()` chooses which movement is showing.
 `tools/smith.py` and `tools/smith_more.py` draw the later ones from nothing: the Hushed, Death, Vaelith, the Gallows Hound (`scripts/hound.gd`), the Last Arbalest (`scripts/arbalest.gd`) and the Unwed (`scripts/unwed.gd`), who crosses between the worlds after every flight.
 Turn the Hound aside in the air. Strike the Arbalest's bolt and it goes home.
 

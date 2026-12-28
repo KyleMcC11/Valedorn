@@ -59,4 +59,30 @@ func _ready() -> void:
 	var f2: float = h.m.pos.y; await tap("jump"); await wait(3)
 	while not h.m.grounded: await wait(1); if h.m.vel.y > 0 and h.m.pos.y > f2 - 14: Input.action_press("parry")
 	await wait(4); Input.action_release("parry"); check(h.act == "parry", "a parry pressed just before landing")
+	print("The way they move")
+	for e in [false, true]:
+		var nm := "Elara" if e else "Caelen"; await put("Undercrypt", Vector2(300, 300), e); h = main.hero
+		for f in main.foes: f.queue_free()
+		main.foes.clear(); h.safe_time = 0; Input.action_press("right"); var n := 0
+		while absf(h.m.vel.x) < Motor.RUN[int(e)] * 0.98 and n < 60: await wait(1); n += 1
+		check(n <= 7, "%s is at full speed in %d frames" % [nm, n]); await wait(50); var jumps := 0; var plain := 0; var last := 0.0; var last2 := 0.0; var was: float = h.position.x - main.cam.position.x; var was2: float = roundf(h.m.pos.x) - roundf(main.cam_pos.x); var seen := {}
+		for i in 60:
+			await wait(1); var now: float = h.position.x - main.cam.position.x; seen[h.step_at] = true
+			var now2: float = roundf(h.m.pos.x) - roundf(main.cam_pos.x)
+			if absf(now - was) > 0.5: jumps += int(signf(now - was) == -last); last = signf(now - was)
+			if absf(now2 - was2) > 0.5: plain += int(signf(now2 - was2) == -last2); last2 = signf(now2 - was2)
+			was = now; was2 = now2
+		check(jumps == 0, "and does not tremble against the picture (%d times a second; rounding each alone would be %d)" % [jumps, plain]); check(seen.size() >= 14, "through %d different pictures" % seen.size())
+		Input.action_release("right"); n = 0
+		while absf(h.m.vel.x) > 1 and n < 60: await wait(1); n += 1
+		check(n <= 7, "and stops in %d" % n); await wait(20)
+	await put("Undercrypt", Vector2(480, 300)); h = main.hero; var foe := only("pilgrim"); rest(foe); foe.hp = 60; foe.pos = Vector2(520, 300); h.m.pos = Vector2(520, 215); h.m.vel = Vector2.ZERO; h.m.grounded = false; await wait(2)
+	Input.action_press("down"); var bounced := 0; var low := 0.0
+	for i in 100:
+		if h.act == "" and not h.m.grounded: Input.action_press("light")
+		else: Input.action_release("light")
+		var v0: float = h.m.vel.y; await wait(1)
+		if v0 > -100 and h.m.vel.y < -300: bounced += 1
+	_free(); Input.action_release("down"); check(bounced >= 2 and foe.hp < 60, "a strike downward throws them back up, again and again (%d)" % bounced)
+	await wait(60); foe.hp = 60; foe.pos = Vector2(520, 215); foe.floats = true; h.m.pos = Vector2(520, 300); await wait(3); Input.action_press("up"); await tap("light"); await wait(16); Input.action_release("up"); check(foe.hp < 60, "a strike upward reaches what is overhead")
 	print("\nFEEL: ", "all passed" if fails == 0 else "%d FAILED" % fails); get_tree().quit(fails)

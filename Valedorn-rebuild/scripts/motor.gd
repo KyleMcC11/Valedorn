@@ -6,9 +6,10 @@ const HALF := 8.0
 const TALL := 46.0
 const GRAVITY := 1120.0
 const JUMP := -432.0
-const FALL_MAX := 460.0
+const FALL_MAX := 490.0
 const RUN := [154.0, 196.0]          # Caelen, Elara
-const ACCEL := [1150.0, 1500.0]
+const ACCEL := [1750.0, 2300.0]     # up to speed in a few steps, and stopped in as few
+const HANG := 58.0                   # slower than this at the top of a jump, they hang for a moment
 const COYOTE := 0.095
 const BUFFER := 0.13
 const LEAP := [-432.0, -454.0]      # she jumps a little higher
@@ -138,7 +139,8 @@ func step(dt: float, r: Room) -> void:
 	var side := int(elara)
 	if dash > 0.0:
 		dash -= dt
-		vel = Vector2(dash_dir * (DASH_SPEED if elara else ROLL_SPEED), 0 if elara else maxf(0.0, vel.y))
+		var spent := 1.0 - maxf(dash, 0.0) / (DASH_TIME if elara else ROLL_TIME)       # it bursts out and settles, over the same ground
+		vel = Vector2(dash_dir * (DASH_SPEED if elara else ROLL_SPEED) * (1.3 - 0.6 * spent), 0 if elara else maxf(0.0, vel.y))
 		if not elara and buffer > 0.0 and dash < ROLL_TIME * 0.5: dash = 0.0
 		if not elara and not grounded and coyote <= 0.0: dash = 0.0   # rolled off an edge
 		if dash <= 0.0:
@@ -168,7 +170,7 @@ func step(dt: float, r: Room) -> void:
 		gliding = elara and jump_hold and vel.y > 0.0 and not grounded and coyote <= 0.0 and stun <= 0.0
 		wall = _holds(r)
 		if wall != 0: air_jump = true; face = -wall
-		vel.y = minf(vel.y + (2400.0 if plunge else GRAVITY) * dt, 620.0 if plunge else (CLING if wall != 0 and vel.y > 0.0 else (GLIDE if gliding else FALL_MAX)))
+		vel.y = minf(vel.y + (2400.0 if plunge else GRAVITY * (0.55 if jump_hold and absf(vel.y) < HANG and wall == 0 else (1.16 if vel.y > 0.0 else 1.0))) * dt, 620.0 if plunge else (CLING if wall != 0 and vel.y > 0.0 else (GLIDE if gliding else FALL_MAX)))
 	else: gliding = false; wall = 0
 	_move_x(vel.x * dt, r)
 	_move_y(vel.y * dt, r)
@@ -309,6 +311,10 @@ func _move_y(dy: float, r: Room) -> void:
 		var cy := floori((head + dy) / Room.T)
 		for cx in range(x0, x1 + 1):
 			if r.solid(cx, cy, false, int(elara)):
+				for i in range(1, 7):       # a corner that only just catches the head lets them by
+					for way in [-i, i]:
+						var p := pos + Vector2(way, 0)
+						if not hits(r, p) and not hits(r, p + Vector2(0, dy)): pos = p + Vector2(0, dy); return
 				pos.y = (cy + 1) * Room.T + TALL; vel.y = 0
 				return
 		pos.y += dy

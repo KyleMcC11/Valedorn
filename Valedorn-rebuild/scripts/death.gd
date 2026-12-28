@@ -49,7 +49,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x); var quick := 1.0 if phase == 1 else 0.8
 	if state in ["idle", "chase"] and far > 6: face = 1 if d.x > 0 else -1
 	if push != 0: _walk(push * dt, r)
-	if phase == 1 and hp <= 84 and state in ["chase", "rest"]:
+	if phase == 1 and hp <= 92 and state in ["chase", "rest"]:
 		phase = 2; go("unveil", 1.9); last = "hour"; Game.sfx("shrine", 0.5); main.say("He lifts his veil. Gold flames for the living. Blue flames for the dead.")
 	match state:
 		"idle": if main.room.sealed: go("chase", 1.1)
