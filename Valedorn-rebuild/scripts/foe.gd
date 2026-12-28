@@ -10,11 +10,11 @@ const INFO := {
 	guard = {hp = 14, w = 176, h = 112, speed = 62.0, name = "Iron Guard", wide = 36, tall = 58, core = 13, fall = 1.6},
 	reaper = {hp = 11, w = 190, h = 120, speed = 54.0, name = "Starved Reaper", wide = 38, tall = 74, core = 13, fall = 1.6},
 	hushed = {hp = 13, w = 200, h = 140, speed = 40.0, name = "The Hushed", wide = 40, tall = 70, core = 14, fall = 1.6},
-	death = {hp = 150, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 17, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
-	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 72, tall = 150, core = 19, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
-	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 62, tall = 130, core = 20, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
-	doctor = {hp = 60, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 18, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
-	general = {hp = 78, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 17, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
+	death = {hp = 150, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
+	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 72, tall = 150, core = 30, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
+	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 62, tall = 130, core = 28, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
+	doctor = {hp = 60, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 22, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
+	general = {hp = 78, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 18, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
 var kind := "pilgrim"
 var main: Node
 var pos := Vector2.ZERO

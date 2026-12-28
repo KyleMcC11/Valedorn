@@ -64,6 +64,7 @@ Vaelith (`scripts/mother.gd`, drawn by `tools/smith.py`) is the last fight. When
     godot --headless --fixed-fps 60 res://tests/hush.tscn    the Belfry door and the Hushed
     godot --headless --fixed-fps 60 res://tests/vigil.tscn   Death
     godot --headless --fixed-fps 60 res://tests/cradle.tscn  both lovers at once, Vaelith, the choice, the four endings
+    godot --headless --fixed-fps 60 res://tests/feel.tscn    solid ground, solid bodies, hit boxes, no press lost
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_parish.tscn  films every room of the parish
 

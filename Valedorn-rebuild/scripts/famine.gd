@@ -71,7 +71,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 			var u := 1.0 - clock / length; var pull := 118.0 * minf(1.0, u * 5) * (1.0 if phase == 1 else 1.14)
 			if d.x * face > -10 and hero.m.dash <= 0: hero.m._move_x(-signf(d.x) * pull * dt, r)
 			for i in 2: chaff.append({p = heart() + Vector2(face * randf_range(120, 330), randf_range(-60, 74)), t = 1.2})
-			if not hit_done and far < 40 and hero.m.pos.y > pos.y - 90 and hero.harm(pos.x, 2 if phase == 2 else 1):
+			if not hit_done and far < 52 and hero.m.pos.y > pos.y - 90 and hero.harm(pos.x, 2 if phase == 2 else 1):
 				hit_done = true; hp = mini(INFO.famine.hp, hp + 5); main.impact(5, 7); main.burst(heart(), Color(2.2, 1.3, 0.4), 22); go("rest", 0.5)
 			elif clock <= 0: go("choke", 1.5); main.shake = 4
 		"choke": if clock <= 0: go("chase", 0.4)

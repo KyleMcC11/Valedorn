@@ -57,7 +57,8 @@ func brawl(n: int) -> void:
 		var gap := f.pos.x - h.m.pos.x; var way := 1 if gap > 0 else -1
 		if h.act in ["", "light"] and f.has_method("parry_due") and f.parry_due(h): h.act = ""; h.m.face = way; Input.action_press("parry")
 		elif f.helpless() and absf(gap) < 66 and h.act in ["", "parry"]: Input.action_press("heavy")
-		elif absf(gap) > 52: if h.act == "": Input.action_release("left" if gap > 0 else "right"); Input.action_press("right" if gap > 0 else "left")
+		elif absf(gap) > 52:
+			if h.act == "": Input.action_release("left" if gap > 0 else "right"); Input.action_press("right" if gap > 0 else "left")
 		elif h.act == "" or (h.act == "light" and not h.queued): _free(); h.m.face = way; Input.action_press("light")
 		await wait(1)
 	_free()

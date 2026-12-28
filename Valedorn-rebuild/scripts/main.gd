@@ -326,7 +326,7 @@ func strike(area: Rect2, damage: int, struck: Dictionary, strong: bool) -> void:
 	if beloved and beloved.bound > 0.0 and not struck.has(beloved) and area.intersects(beloved.box()): struck[beloved] = true; beloved.cut()
 
 func parried(f: Foe) -> void:
-	f.go("kneel", 1.5 if f.boss and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; Game.mana = minf(100, Game.mana + (45 if Game.vow("kindling") else 15))
+	f.go("kneel", 1.5 if f.boss and f.hp > Foe.WEAK else 2.6); play_fx("fx_parry", hero.m.pos + Vector2(hero.m.face * 26, -36), hero.m.face); Game.sfx("parry"); impact(9, 5); hero.safe_time = 0.4; hero.blink = false; hero.span = minf(hero.span, hero.age + 0.1); Game.mana = minf(100, Game.mana + (45 if Game.vow("kindling") else 15))
 	if Game.vow("mercy"): Game.hp = mini(Game.max_hp, Game.hp + 1)
 	burst(hero.m.pos + Vector2(hero.m.face * 24, -36), Color(2.4, 2.0, 1.2), 22)
 
