@@ -58,7 +58,7 @@ func setup(v: RoomView) -> void:
 
 ## A plate is hung in pieces, so that each piece is lit by the few lamps near it.
 func _plate(pic: String, z: int, ghost: float) -> Node2D:
-	var n := Node2D.new(); n.z_index = z; var tex := RoomView.art(pic); var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader"); m.set_shader_parameter("depth", 0.0); m.set_shader_parameter("ghost", ghost); m.set_shader_parameter("memory", RoomView.memory(view.room)); mats.append(m); add_child(n)
+	var n := Node2D.new(); n.z_index = z; var tex := RoomView.art(pic); var m := ShaderMaterial.new(); m.shader = Ahead.shader("layer"); m.set_shader_parameter("depth", 0.0); m.set_shader_parameter("ghost", ghost); m.set_shader_parameter("memory", RoomView.memory(view.room)); mats.append(m); add_child(n)
 	for y in range(0, tex.get_height(), 180):
 		for x in range(0, tex.get_width(), 320):
 			var s := Sprite2D.new(); s.centered = false; s.texture = tex; s.region_enabled = true; s.region_rect = Rect2(x, y, mini(320, tex.get_width() - x), mini(180, tex.get_height() - y)); s.position = Vector2(x, y); s.material = m; n.add_child(s)

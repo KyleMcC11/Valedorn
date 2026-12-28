@@ -43,7 +43,7 @@ var untouched := false   # what is acting now stands in the other world
 func _ready() -> void:
 	z_index = 5
 	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = int(SHEET[false].data.rows); spr.offset = Vector2(8, -38); add_child(spr)
-	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
+	mat = ShaderMaterial.new(); mat.shader = Ahead.shader("figure"); spr.material = mat
 	lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.position = Vector2(0, -40); lamp.height = 40; add_child(lamp)
 	skin()
 

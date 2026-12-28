@@ -42,7 +42,7 @@ func box() -> Rect2: return Rect2(pos.x - 20, pos.y - 56, 40, 72)
 func setup(m: Node) -> void:
 	main = m; z_index = 4
 	spr = Sprite2D.new(); spr.hframes = 8; spr.vframes = int(Hero.SHEET[false].data.rows); add_child(spr)
-	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
+	mat = ShaderMaterial.new(); mat.shader = Ahead.shader("figure"); spr.material = mat
 	lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.position = Vector2(0, -40); lamp.height = 40; lamp.texture_scale = 2.2; add_child(lamp)
 	place(); skin()
 

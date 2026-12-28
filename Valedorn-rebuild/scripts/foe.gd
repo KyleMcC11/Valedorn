@@ -57,7 +57,7 @@ func setup(k: String, p: Vector2, owner_main: Node) -> void:
 	kind = k; pos = p; home = p; main = owner_main; hp = INFO[k].hp; z_index = 4; t = randf() * 5
 	spr = Sprite2D.new(); spr.texture = RoomView.art(k); spr.region_enabled = true; add_child(spr); look_x = face
 	rig = PARTED[k].data; _show("idle", 0)
-	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
+	mat = ShaderMaterial.new(); mat.shader = Ahead.shader("figure"); spr.material = mat
 	mat.set_shader_parameter("rim", 0.8 if Game.fx[5] else 0.0); mat.set_shader_parameter("lift", 1.08)
 	mat.set_shader_parameter("rim_color", Color(0.4, 0.8, 0.95) if k == "sister" else Color(1, 0.65, 0.4))
 	if k == "widow": mat.set_shader_parameter("rim_color", Color(1, 0.5, 0.25))

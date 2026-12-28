@@ -46,9 +46,9 @@ func setup(r: Room) -> void:
 		var s := Sprite2D.new(); s.centered = false; s.region_enabled = true; s.texture_repeat = TEXTURE_REPEAT_ENABLED
 		s.set_meta("pic", d[0]); s.set_meta("front", d[1] > 1.0)
 		s.z_index = 14 if d[1] > 1.0 else -46 + i * 4
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader")
+		var m := ShaderMaterial.new(); m.shader = Ahead.shader("layer")
 		if not d[4]:
-			var flat: Shader = m.shader.duplicate(); flat.code = flat.code.replace("shader_type canvas_item;", "shader_type canvas_item;\nrender_mode unshaded;"); m.shader = flat
+			m.shader = Ahead.shader("layer", true)
 		m.set_shader_parameter("depth", d[2]); m.set_shader_parameter("bright", d[3]); m.set_shader_parameter("memory", RoomView.memory(r)); m.set_shader_parameter("sink", d[6] if d.size() > 6 else 0.0); m.set_shader_parameter("front", d[1] > 1.0)
 		s.material = m; add_child(s); planes.append({node = s, speed = d[1], start = d[5], mat = m, lit = d[4]})
 		i += 1

@@ -33,18 +33,10 @@ var stains: Node2D
 var marks: Array = []
 var ambient: CanvasModulate
 var t := 0.0
-static var _tex := {}
 static var _glow: Texture2D
 
 ## A picture with its normal map, or flat when stone depth is off.
-static func art(n: String) -> CanvasTexture:
-	if not _tex.has(n):
-		var c := CanvasTexture.new(); c.diffuse_texture = load("res://art/%s.png" % n)
-		c.set_meta("n", load("res://art/%s_n.png" % n)); c.specular_color = Color(0.55, 0.5, 0.5); c.specular_shininess = 0.35
-		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_tex[n] = c
-	_tex[n].normal_texture = _tex[n].get_meta("n") if Game.fx[0] else null
-	return _tex[n]
+static func art(n: String) -> CanvasTexture: return Ahead.picture(n)
 
 static func glow_texture() -> Texture2D:
 	if _glow == null:
@@ -63,9 +55,9 @@ func setup(r: Room, realm: bool) -> void:
 	var s := r.size()
 	ambient = CanvasModulate.new(); add_child(ambient)
 	back = Sprite2D.new(); back.centered = false; back.z_index = -50; var sky := "cradle_empty" if r.name == "The Cradle" else r.bg      # she has come down from it
-	back.texture = load("res://art/bg_%s_living.png" % sky)
-	back_mat = ShaderMaterial.new(); back_mat.shader = load("res://shaders/backdrop.gdshader")
-	back_mat.set_shader_parameter("dead", load("res://art/bg_%s_dead.png" % sky)); back.material = back_mat; add_child(back)
+	back.texture = Ahead.picture("bg_%s_living" % sky)
+	back_mat = ShaderMaterial.new(); back_mat.shader = Ahead.shader("backdrop")
+	back_mat.set_shader_parameter("dead", Ahead.picture("bg_%s_dead" % sky)); back.material = back_mat; add_child(back)
 	depth = Depth.new(); add_child(depth); depth.setup(r)
 	if Painted.has(r): painted = Painted.new(); add_child(painted); painted.setup(self)
 	haze = _fog(-47); veil = _fog(-40); mist = _fog(2)
@@ -86,7 +78,7 @@ func setup(r: Room, realm: bool) -> void:
 
 func _fog(z: int) -> ColorRect:
 	var c := ColorRect.new(); c.size = Vector2(640, 360); c.z_index = z; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/fog.gdshader"); c.material = m; add_child(c)
+	var m := ShaderMaterial.new(); m.shader = Ahead.shader("fog"); c.material = m; add_child(c)
 	return c
 
 func _cell(cx: int, cy: int) -> bool:
@@ -176,11 +168,11 @@ func _draw_planks(n: Node2D, k: String) -> void:
 			x = e
 
 ## Corner shade: how enclosed each point is, from a blurred copy of the solid map.
-func _shade() -> void:
+static func shadow(room: Room, broken: bool) -> Image:
 	var w := room.cols * 5; var h := room.lines * 5
 	var hard := Image.create(w, h, false, Image.FORMAT_RF)
 	for y in h:
-		for x in w: hard.set_pixel(x, y, Color(1.0 if _cell(x / 5, y / 5) else 0.0, 0, 0))
+		for x in w: hard.set_pixel(x, y, Color(1.0 if stone(room, x / 5, y / 5, broken) else 0.0, 0, 0))
 	var soft: Image = hard.duplicate()
 	soft.resize(room.cols, room.lines, Image.INTERPOLATE_BILINEAR); soft.resize(w, h, Image.INTERPOLATE_CUBIC)
 	var wide: Image = hard.duplicate()
@@ -193,21 +185,30 @@ func _shade() -> void:
 			else: a = clampf(s * 0.5 + d * 0.2 - 0.12, 0, 0.36)
 			a = floorf(a * 12.0 + 0.5) / 12.0
 			out.set_pixel(x, y, Color(0.02, 0.01, 0.04, a))
-	shade.texture = ImageTexture.create_from_image(out)
+	return out
 
-func occlude() -> void:
-	for o in occluders: o.queue_free()
-	occluders.clear()
+static func stone(r: Room, cx: int, cy: int, broken: bool) -> bool: var c := r.at(cx, cy); return c == "#" or (c == "X" and not broken)
+static func _key(r: Room, broken: bool) -> String: return r.name + ("*" if broken else "")
+## Everything about a room that can be worked out before it is entered.
+static func prepare(r: Room) -> void:
+	for b in [false, true]:
+		if b != Game.flags.has("broken:" + r.name) and not Array(r.rows).any(func(l): return "X" in l): continue
+		Ahead.begin("shadow " + _key(r, b), shadow.bind(r, b)); Ahead.begin("blocks " + _key(r, b), blocks.bind(r, b))
+	if r.theme == "wheat": Ahead.begin("crops " + r.name, sown.bind(r))
+func _shade() -> void:
+	var b := Game.flags.has("broken:" + room.name); shade.texture = ImageTexture.create_from_image(Ahead.answer("shadow " + _key(room, b), shadow.bind(room, b)))
+static func blocks(room: Room, broken: bool) -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	var used := {}
 	for y in room.lines:
 		for x in room.cols:
-			if used.has(Vector2i(x, y)) or not _cell(x, y): continue
+			if used.has(Vector2i(x, y)) or not stone(room, x, y, broken): continue
 			var w := 1
-			while x + w < room.cols and _cell(x + w, y) and not used.has(Vector2i(x + w, y)): w += 1
+			while x + w < room.cols and stone(room, x + w, y, broken) and not used.has(Vector2i(x + w, y)): w += 1
 			var h := 1; var ok := true
 			while y + h < room.lines and ok:
 				for i in w:
-					if not _cell(x + i, y + h) or used.has(Vector2i(x + i, y + h)): ok = false; break
+					if not stone(room, x + i, y + h, broken) or used.has(Vector2i(x + i, y + h)): ok = false; break
 				if ok: h += 1
 			for j in h:
 				for i in w: used[Vector2i(x + i, y + j)] = true
@@ -216,7 +217,13 @@ func occlude() -> void:
 			if x == 0: b.position.x -= 40; b.size.x += 40
 			if x + w == room.cols: b.size.x += 40
 			if y + h == room.lines: b.size.y += 40
-			_block(b.grow_individual(-ix, -iy, -ix, -iy))
+			out.append(b.grow_individual(-ix, -iy, -ix, -iy))
+	return out
+
+func occlude() -> void:
+	for o in occluders: o.queue_free()
+	occluders.clear(); var br := Game.flags.has("broken:" + room.name)
+	for q in Ahead.answer("blocks " + _key(room, br), blocks.bind(room, br)): _block(q)
 	for th in room.things:
 		if th.kind == "column": _block(Rect2(th.x - 9, th.y - 190, 18, 186))
 	for y in room.lines:
@@ -251,11 +258,11 @@ func _prop(th: Dictionary) -> void:
 		"lantern":
 			var s := _spr("lantern", p + Vector2(0, 60), 2); s.set_meta("swing", true)
 			lamp(p + Vector2(0, 50), Color(1, 0.66, 0.34), 200, 1.7)
-		"banner": var s := _spr("banner", p + Vector2(0, 84), -2); var m := ShaderMaterial.new(); m.shader = load("res://shaders/cloth.gdshader"); m.set_shader_parameter("glow", 0.55); s.material = m
+		"banner": var s := _spr("banner", p + Vector2(0, 84), -2); var m := ShaderMaterial.new(); m.shader = Ahead.shader("cloth"); m.set_shader_parameter("glow", 0.55); s.material = m
 		"window": lamp(p, Color(1, 0.36, 0.3), 330, 0.8, false).set_meta("realm", true)
 		"brazier": _spr("brazier", p, 2); fires.append([p + Vector2(0, -38), 11.0]); lamp(p + Vector2(0, -48), Color(1, 0.55, 0.26), 200, 2.0)
 		"beacon": _spr("beacon", p, -1); fires.append([p + Vector2(0, -68), 30.0]); lamp(p + Vector2(0, -96), Color(1, 0.5, 0.24), 420, 2.6, false)
-		"warbanner": var s := _spr("warbanner", p + Vector2(0, 150), -2); var m := ShaderMaterial.new(); m.shader = load("res://shaders/cloth.gdshader"); m.set_shader_parameter("glow", 0.55); s.material = m
+		"warbanner": var s := _spr("warbanner", p + Vector2(0, 150), -2); var m := ShaderMaterial.new(); m.shader = Ahead.shader("cloth"); m.set_shader_parameter("glow", 0.55); s.material = m
 		"anvil", "rack", "ballista", "scarecrow", "cart", "fence", "longtable": _spr(th.kind, p + Vector2(0, 1), -1)
 		"stook", "carcass": _spr(th.kind, p + Vector2(0, 1), 2)
 		"talk":
@@ -276,13 +283,13 @@ func _prop(th: Dictionary) -> void:
 		"water":
 			var a: PackedStringArray = th.note.split(" "); var c := ColorRect.new()
 			c.position = Vector2(th.x - 10, int(a[0]) * T - 2); c.size = Vector2(int(th.y / T) * T, 60); c.z_index = 12; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			c.set_meta("water", true); c.position.y = int(a[0]) * T; var m := ShaderMaterial.new(); m.shader = load("res://shaders/water.gdshader")
+			c.set_meta("water", true); c.position.y = int(a[0]) * T; var m := ShaderMaterial.new(); m.shader = Ahead.shader("water")
 			m.set_shader_parameter("height", 60.0); m.set_shader_parameter("width", c.size.x); c.material = m; add_child(c)
 
 func refresh() -> void:
 	for l in lights:
 		l.shadow_enabled = Game.fx[1] and l.get_meta("s")
-	for k in _tex: art(k)
+	Ahead.renew()
 	shade.visible = true; shade.modulate.a = 1.0 if Game.fx[2] else 0.0
 	mist.visible = Game.fx[4]; haze.visible = Game.fx[4]; veil.visible = Game.fx[4] and Game.fx[6]
 	depth.refresh()
@@ -363,16 +370,20 @@ func _process(dt: float) -> void:
 	queue_redraw(); molten.queue_redraw()
 
 ## The crop: grey stubble to the living, a standing harvest to the dead. It leans with the wind and parts for whoever walks through.
-func _sow() -> void:
+static func sown(room: Room) -> Array:
+	var crops := []
 	var r := RandomNumberGenerator.new(); r.seed = hash(room.name)
 	for x in range(2, room.cols * T - 2, 4):
 		for y in range(1, room.lines):
 			var cx := x / T; var s := room.top(x, y)
-			if s == INF and _cell(cx, y) and not _cell(cx, y - 1) and not room.slope(cx, y - 1): s = y * T
+			if s == INF and stone(room, cx, y, false) and not stone(room, cx, y - 1, false) and not room.slope(cx, y - 1): s = y * T
 			if s == INF: continue
 			var thick := sin(x * 0.011 + y) + sin(x * 0.027) * 0.6
 			if room.things.any(func(th): return th.kind in ["shrine", "relic", "vessel"] and absf(th.x - x) < 26): thick = -1.0
 			if r.randf() < 0.5 + thick * 0.4: crops.append([x + r.randi_range(-1, 2), s, r.randf_range(0.6, 1.15), r.randf() * TAU, r.randf() < 0.3])
+	return crops
+func _sow() -> void:
+	crops = Ahead.answer("crops " + room.name, sown.bind(room))
 	rows_back = Node2D.new(); rows_back.z_index = -1; rows_back.draw.connect(_draw_crops.bind(false)); add_child(rows_back)
 	rows_front = Node2D.new(); rows_front.z_index = 6; rows_front.draw.connect(_draw_crops.bind(true)); add_child(rows_front)
 

@@ -54,21 +54,27 @@ var lesson_time := 0.0
 var grief_time := 0.0
 var motes: Array = []       # grief on its way to you
 var acting: Foe = null      # the enemy whose turn it is
+var ahead: Ahead
 var awaiting := ""          # a tale to tell once a fallen Horseman is still
 
 func _ready() -> void:
+	ahead = Ahead.new(); add_child(ahead)
 	hero = Hero.new(); hero.main = self; add_child(hero)
 	cam = Camera2D.new(); cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT; add_child(cam); cam.make_current()
 	over = Node2D.new(); over.z_index = 20; over.draw.connect(_draw_over); add_child(over)
 	var am := CanvasItemMaterial.new(); am.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; over.material = am
 	var l := CanvasLayer.new(); l.layer = 5; add_child(l)
 	var c := ColorRect.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); c.material = post; l.add_child(c)
+	post = ShaderMaterial.new(); post.shader = Ahead.shader("post"); c.material = post; l.add_child(c)
 	var h := CanvasLayer.new(); h.layer = 6; add_child(h)
 	hud = load("res://scripts/hud.gd").new(); hud.main = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); h.add_child(hud)
 	has_save = Game.read_save()
 	if not has_save: Game.fresh()
 	respawn(); mode = "title"
+	# every effect is drawn once behind the title, so that none has to be made ready in the middle of a fight
+	for n in ["water", "cloth", "layer", "layer!", "figure", "fog"]:
+		var p := Sprite2D.new(); p.texture = PIC.urn; p.z_index = -60; p.position = cam_pos + Vector2(320, 180); var pm := ShaderMaterial.new(); pm.shader = Ahead.shader(n.trim_suffix("!"), n.ends_with("!")); p.material = pm; add_child(p)
+		get_tree().create_timer(0.5).timeout.connect(p.queue_free)
 	if DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for n in ["chapel", "depths", "citadel", "battle", "fields", "silence", "cradle"]:
 		var p := AudioStreamPlayer.new(); var w: AudioStreamOggVorbis = load("res://sound/music_%s.ogg" % n).duplicate(); w.loop = true
@@ -146,7 +152,7 @@ func enter(r: Room) -> void:
 	if beloved: beloved.queue_free(); beloved = null
 	if r.both(): beloved = Beloved.new(); add_child(beloved); beloved.setup(self)
 	banner_time = 2.6
-	cam_pos = _cam_goal(); _place_cam()
+	cam_pos = _cam_goal(); _place_cam(); ahead.look(r)
 
 func _cam_goal() -> Vector2:
 	var s := room.size()
@@ -288,6 +294,7 @@ func toggle(i: int) -> void:
 	for f in foes: if is_instance_valid(f): f.mat.set_shader_parameter("rim", 0.8 if Game.fx[5] else 0.0)
 
 func _play(dt: float) -> void:
+	ahead.walker = hero.m.pos
 	if hold > 0: hold -= dt; hero.listen(); return
 	if Input.is_action_just_pressed("map"): set_mode("map"); return
 	if Input.is_action_just_pressed("vows"): set_mode("vows"); return

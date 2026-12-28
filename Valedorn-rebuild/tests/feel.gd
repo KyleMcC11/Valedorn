@@ -117,4 +117,11 @@ func _ready() -> void:
 							for k in 40: m.step(1 / 60.0, r)
 							if m.dash > 0.0: held["%s %s %d,%d %s" % [r.name, "Elara" if who else "Caelen", x, y, "left" if way < 0 else "right"]] = true
 	check(tried > 5000 and held.is_empty(), "%d of them, in every room, both ways (%d never ended) %s" % [tried, held.size(), str(held.keys().slice(0, 6))])
+	print("The next room is ready before the door")
+	for q in ["Sick Ward", "Red Keep", "Fields of Want", "The Long Fall", "Where Two Stand"]:
+		var r: Room = Game.find(q); await put(q, Vector2(100, 100)); var z := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - z < 4000 and (main.ahead.line.size() or Ahead._head != ""): await wait(1); OS.delay_msec(4)
+		var missing := []
+		for o in Ahead.neighbours(r): for n in Ahead.TABLE.data[o.name]: if not Ahead._tex.has(n): missing.append(n)
+		check(missing.is_empty(), "around %s, in %d ms %s" % [q, Time.get_ticks_msec() - z, str(missing)])
 	print("\nFEEL: ", "all passed" if fails == 0 else "%d FAILED" % fails); get_tree().quit(fails)
