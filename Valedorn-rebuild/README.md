@@ -52,6 +52,8 @@ The Starving Kingdom opens through a gate at the right end of Floodgate once the
 
 The Cathedral of Silence opens through the door in the Belfry once Pestilence, War and Famine have fallen. It has four rooms (`tools/paint_silence.py`): the Silent Nave, the Long Fall, the Named Dead and Where Death Waits. Its enemy is the Hushed (`scripts/hushed.gd`), who kneel until they hear a noise. Caelen's steps and any blow can be heard; Elara's steps cannot. Death (`scripts/death.gd`) is the last Horseman; when he puts out the light, stand by a burning candle, and once his veil is lifted it has to be a candle of your own realm (gold for Caelen, blue for Elara). The broken seal behind him is where the road ends for now.
 
+The Cradle of Sin lies under the broken seal in Where Death Waits. Its first room, Where Two Stand, is painted by `tools/paint_cradle.py`. Here both lovers are out at once (`scripts/beloved.gd`): the one you do not lead follows, strikes when you strike, and carries a circle of their own realm. Trading places in the Cradle does not feed Vaelith. The road ends at the stair on the right for now.
+
 ## Tests
     godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half, or a number from 0 to 6 for one stage
     godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death

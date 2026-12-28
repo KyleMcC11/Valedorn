@@ -5,8 +5,8 @@ extends Node2D
 
 ## What moves in each is listed in data/painted/<name>.json, written by the painters in tools/.
 ## shafts: left x y, right x y, how far the light falls x y, strength. crows perch until someone comes near.
-const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "silence": ["5f7596", "d9a79c"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"], "fields": ["8f8460", "d8b56a"]}
-const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444", "fields": "f0d890", "silence": "a9c8f0"}
+const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "silence": ["5f7596", "d9a79c"], "cradle": ["5a2843", "d9ccb4"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"], "fields": ["8f8460", "d8b56a"]}
+const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444", "fields": "f0d890", "silence": "a9c8f0", "cradle": "ff8f8a"}
 const LAG := 0.04                 # the far wall slides this much behind the stone in front of it
 const RUSH := 0.35                # and what is near slides this much ahead
 const CROW := preload("res://art/crow.png")
@@ -107,6 +107,11 @@ func _draw_air() -> void:
 func _draw_life() -> void:
 	if view.room.name == "Where Death Waits" and Game.flags.has("boss:death"): _broken_seal(back.position)
 	var lag := back.position; var hot: Array = RoomView.COLD if view.elara else RoomView.HOT
+	for q in d.get("threads", []):     # red thread, drawn tight, with a tremor running down it
+		var a := Vector2(q[0], q[1]) + lag; var b := Vector2(q[2], q[3]) + lag; var n := int(a.distance_to(b) / 3.0); var side := (b - a).normalized().orthogonal(); var beat := fposmod(t * 0.22 + q[0] * 0.013, 1.6)
+		for i in n:
+			var u := i / float(n); var near := maxf(0.0, 1.0 - absf(u - beat) * 9.0); var p := (a.lerp(b, u) + side * (sin(u * PI) * float(q[4]) + sin(u * 40.0 + t * 9.0) * near * 2.0)).round()
+			life.draw_rect(Rect2(p, Vector2(1, 4)), Color("6e1a2a").lerp(Color(2.0, 0.55, 0.5), near))
 	for q in d.get("snow", []):        # snow through the broken roof; among the dead it is petals
 		for i in 46:
 			var u := fposmod(t * (0.045 + 0.02 * (i % 3)) + i * 0.381, 1.0); var p := Vector2(lerpf(q[0], q[1], fposmod(i * 0.618, 1.0)) + sin(t * 0.7 + i * 1.9) * 12.0 - u * 26.0, lerpf(q[2], q[3], u)) + lag

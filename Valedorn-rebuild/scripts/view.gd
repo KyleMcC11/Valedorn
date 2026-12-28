@@ -309,6 +309,10 @@ func set_realm(e: bool, from: Vector2, now := false) -> void:
 		tw.tween_callback(func(): _ring("radius", 5000.0))
 	_paint()
 
+## Both worlds at once: around the one who follows lies a circle of their own realm.
+func both(at: Vector2, radius: float) -> void:
+	_ring("to_dead", not elara); _ring("origin", at); _ring("radius", radius)
+
 func _ring(k: String, v) -> void:
 	back_mat.set_shader_parameter(k, v); depth.realm(k, v)
 	if painted: painted.realm(k, v)
@@ -318,13 +322,14 @@ const AIR := {bridge = ["d09682", "65949d"], oldsteps = ["b87a70", "65949d"], pa
 	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"],
 	wheat = ["8b7a58", "d9b05c"], rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
 ## What the dead remember of a place colours it: fields still gold, a cathedral at first light. Elsewhere they see only cold.
-static func memory(r: Room) -> Vector4: return Vector4(1.55, 1.12, 0.5, 0.8) if r.theme == "wheat" else (Vector4(1.72, 1.2, 1.02, 0.8) if r.bg == "silence" else Vector4.ZERO)
-const OPEN := ["silence", "parish", "oldsteps", "wheat", "fields", "rampart", "bridge", "belltower", "cathedral", "tree"]
+static func memory(r: Room) -> Vector4: return Vector4(1.55, 1.12, 0.5, 0.8) if r.theme == "wheat" else (Vector4(1.72, 1.2, 1.02, 0.8) if r.bg == "silence" else (Vector4(1.7, 1.58, 1.36, 0.82) if r.bg == "cradle" else Vector4.ZERO))
+const OPEN := ["silence", "cradle", "parish", "oldsteps", "wheat", "fields", "rampart", "bridge", "belltower", "cathedral", "tree"]
 
 func _paint() -> void:
 	var open: bool = room.bg in OPEN or painted != null or room.bg == "ward"
 	ambient.color = (Color(0.98, 0.96, 0.95) if open else Color(0.86, 0.83, 0.84)) if not elara else (Color(0.62, 0.84, 0.96) if open else Color(0.52, 0.72, 0.84))
 	if room.theme == "wheat": ambient.color = Color(0.93, 0.9, 0.86) if not elara else Color(1.04, 0.93, 0.76)   # the dead remember the harvest
+	if room.bg == "cradle": ambient.color = Color(1.02, 0.93, 0.98) if not elara else Color(1.06, 1.02, 0.96)
 	if room.bg == "silence": ambient.color = Color(0.9, 0.95, 1.05) if not elara else Color(1.1, 0.97, 0.9)
 	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.3)
 	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.8, 0.95, 1.0, 0.3)
@@ -332,7 +337,7 @@ func _paint() -> void:
 	var airs: Array = Painted.AIRS[painted.mood] if painted else AIR[room.bg]; var air := Color(airs[int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
 	if painted: painted.queue_redraw(); mist.material.set_shader_parameter("amount", 0.12)
-	depth.tint(Color({rampart = "9c4a3c", fields = "8f8460", silence = "5d7396"}.get(room.bg, "b87a70")) if painted else Color(airs[0]), Color({fields = "e2c07a", silence = "e3ada2"}.get(room.bg, "65949d")) if painted else Color(airs[1]))
+	depth.tint(Color({rampart = "9c4a3c", fields = "8f8460", silence = "5d7396", cradle = "5a2440"}.get(room.bg, "b87a70")) if painted else Color(airs[0]), Color({fields = "e2c07a", silence = "e3ada2", cradle = "d9ccb4"}.get(room.bg, "65949d")) if painted else Color(airs[1]))
 	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:

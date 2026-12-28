@@ -44,7 +44,11 @@ const SHRINES := {
 	"Harvest Road": [["Elara", "It's beautiful here. It's all still gold on my side."], ["Caelen", "Tell me about it. It's all dust on mine."]],
 	"Fields of Want": [["Elara", "Each time we change places, something laughs. Do you hear it?"], ["Caelen", "I thought that was the wind."]],
 	"The Silent Nave": [["Caelen", "It's quiet."], ["Elara", "Then listen. That's your heart. I had almost forgotten the sound of it."]],
-	"The Named Dead": [["Elara", "If it doesn't break the curse. If it's only this, for ever."], ["Caelen", "Then it's this."], ["Elara", "He sounded sorry for us, in my dreams. I never asked him why."]]}
+	"The Named Dead": [["Elara", "If it doesn't break the curse. If it's only this, for ever."], ["Caelen", "Then it's this."], ["Elara", "He sounded sorry for us, in my dreams. I never asked him why."]],
+	"Where Two Stand": [["Caelen", "Your hand is warm."], ["Elara", "So is yours. That's how I know something is very wrong."]]}
+
+## The first words they have said face to face in three hundred years.
+const REUNION := [["Elara", "Caelen."], ["Caelen", "Don't move. If you move, you'll be gone."], ["Elara", "I'm not going anywhere. Look. I'm standing right beside you."], ["Caelen", "Three hundred years. I had a whole speech."], ["Elara", "Later. The wall between us is gone, love. It was holding up everything else."]]
 
 ## She grows stronger with every exchange, and lets them know it.
 const WHISPERS := {1: "Something very old opens its eyes.", 15: "\"Again,\" whispers a voice that is neither of theirs.", 45: "\"Every time you cross, you leave the door a little wider.\"", 100: "\"You could stop,\" says Vaelith kindly. \"But you won't. I never could.\"", 200: "\"I can almost stand.\""}

@@ -150,6 +150,11 @@ r.put('candles 90 15','coffin 86 15','hushed 68 15','tallcandle 70 15','hushed 5
 r=R('Where Death Waits',8,7,1,1,'cathedral','silence',.5)
 r.box(0,14,31,17).cut(31,10,31,13)
 r.put('death 9 14','stair 16 14','candles 3 14','candles 28 14')
+r=R('Where Two Stand',5,8,3,2,'cathedral','cradle',.3)
+r.cut(1,0,94,1).box(0,14,17,17).box(23,12,39,16).box(50,9,63,12).box(28,25,44,28).box(48,22,58,24).box(70,20,95,35)
+r.bar(42,44,12,'c').bar(46,48,10,'e').bar(66,69,13,'=').bar(65,68,17,'=').bar(18,21,18,'=').bar(23,26,21,'=').bar(72,79,5,'=')
+r.box(1,35,69,35).bar(1,69,34,'^')
+r.put('door 5 14','hint 9 14 When one of you strikes, so does the other. Q changes who leads.','shrine 13 14','candles 11 14','candles 16 14','grave 26 12','grave 37 12','pilgrim 30 12','pilgrim 35 12','sister 33 8','guard 58 9','candles 52 9','widow 46 18','reaper 37 25','urn 42 25 They say she had a child. They say that was the start of all of it.','anchor 64 5','anchor 63 15','vessel 77 5','hushed 78 20','tallcandle 74 20','guard 84 20','candles 88 20','candles 93 20','stair 91 20')
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air

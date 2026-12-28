@@ -4,7 +4,8 @@ extends RefCounted
 
 const T := 20
 ## Doors that lead across the map: where each opens, and where you stand when you come through.
-const DOORS := {"Belfry": ["The Silent Nave", Vector2(110, 300)], "The Silent Nave": ["Belfry", Vector2(190, 260)]}
+const DOORS := {"Belfry": ["The Silent Nave", Vector2(110, 300)], "The Silent Nave": ["Belfry", Vector2(190, 260)],
+	"Where Death Waits": ["Where Two Stand", Vector2(150, 280)], "Where Two Stand": ["Where Death Waits", Vector2(380, 280)]}
 ## The cathedral opens once Pestilence, War and Famine have fallen.
 static func unlocked() -> bool: return Game.flags.has("boss:doctor") and Game.flags.has("boss:general") and Game.flags.has("boss:famine")
 var name := ""
@@ -19,6 +20,8 @@ var cols := 0
 var lines := 0
 var anchors: Array[Vector2] = []   # iron rings the Red Thread can hold
 var sealed := false            # boss doors
+## In the Cradle the wall between the realms is gone, and they walk side by side.
+func both() -> bool: return bg == "cradle"
 
 func size() -> Vector2:
 	return Vector2(cols * T, lines * T)

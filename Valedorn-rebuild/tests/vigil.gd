@@ -32,7 +32,7 @@ func _ready() -> void:
 	for i in 40:
 		if main.mode != "tale": break
 		await tap("jump"); await wait(20)
-	main.speech = []; main.mode = "play"; main.hero.m.pos = Vector2(330, 280); await wait(20); await tap("use"); await wait(10); check(main.mode == "end" and main.deeper, "at the broken seal the road ends for now")
+	main.speech = []; main.mode = "play"; main.hero.m.pos = Vector2(330, 280); await wait(20); await tap("use"); await wait(10); check(main.room.name == "Where Two Stand", "the broken seal leads down into the Cradle")
 	print("\nVIGIL: ", "all passed" if fails == 0 else "%d FAILED" % fails); DirAccess.remove_absolute(Game.save_path); get_tree().quit(fails)
 
 func waiting(at: Vector2) -> Death: var f: Death = main.foes[0]; f.pos = at; f.fresh = false; return f
