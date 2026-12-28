@@ -13,6 +13,7 @@ func _ready() -> void:
 	font.antialiasing = TextServer.FONT_ANTIALIASING_NONE; font.hinting = TextServer.HINTING_NORMAL; font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 
 func text(s: String, p: Vector2, size := 14, c := PAPER, mid := false) -> void:
+	s = Game.named(s)
 	if mid: p.x -= font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2
 	p = p.round()
 	for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]: draw_string(font, p + o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.04, 0.02, 0.05, c.a))
@@ -33,19 +34,24 @@ func _draw() -> void:
 		"vows": _vows(); return
 		"tale": _tale(); return
 		"fin": _fin(); return
+		"options": _options(); return
+		"controls": _controls(); return
+		"anew": _ask("Begin again? The vow you are keeping will be forgotten.", ["No, keep it", "Yes, begin again"]); return
+		"offer": _offer(); return
 	for n in main.numbers: text(str(n.n), n.p - main.cam_pos, 20 if n.big else 14, Color("ffd27a") if n.big else PAPER, true)
 	if main.mode != "finish": _bars()
 	if main.banner_time > 0 and main.mode == "play":
 		var a := clampf(minf(main.banner_time, 1.0), 0, 1); text(main.room.name, Vector2(320, 74), 24, Color(PAPER, a), true); draw_rect(Rect2(270, 82, 100, 1), Color(GOLD, a))
-	if main.toast_time > 0 and main.mode in ["play", "rest"]: text(main.toast, Vector2(320, 286), 14, Color(PAPER, clampf(main.toast_time, 0, 1)), true)
+	if main.lesson != "" and main.mode == "play" and main.near.get("kind", "") != "hint": _lesson()
+	if main.toast_time > 0 and main.mode in ["play", "rest"]: text(main.toast, Vector2(320, 286), 15, Color(PAPER, clampf(main.toast_time, 0, 1)), true)
 	if main.mode == "finish":
 		var k: float = clampf(minf(main.mode_time * 6, (1.7 - main.hero.age) * 6), 0, 1); draw_rect(Rect2(0, 0, 640, 34 * k), Color.BLACK); draw_rect(Rect2(0, 360 - 34 * k, 640, 34 * k), Color.BLACK)
 	if main.mode == "play" and main._open_foe() != null:
-		var f: Foe = main._open_foe(); text("K   Finish", f.pos - main.cam_pos + Vector2(0, -66), 14, Color("e0483c"), true)
+		var f: Foe = main._open_foe(); text("{heavy}   Finish", f.pos - main.cam_pos + Vector2(0, -66), 14, Color("e0483c"), true)
 	elif main.mode == "play" and not main.near.is_empty():
 		var th: Dictionary = main.near; var p: Vector2 = Vector2(th.x, th.y - 74) - main.cam_pos
 		if th.kind == "hint": text(th.note, Vector2(320, 312), 14, PAPER, true)
-		else: text({shrine = "E   Pray and save", relic = "E   Take", vessel = "E   Take", urn = "E   Remember", lever = "E   Pull", door = "E   Enter" if Room.unlocked() else "E   Approach", stair = {"Where Death Waits": "E   Step through the seal", "Where Two Stand": "E   Go down to her"}.get(main.room.name, "E   Stand before the cradle"), talk = "E   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
+		else: text({shrine = "{use}   Pray and save", relic = "{use}   Take", vessel = "{use}   Take", urn = "{use}   Remember", lever = "{use}   Pull", door = "{use}   Enter" if Room.unlocked() else "{use}   Approach", stair = {"Where Death Waits": "{use}   Step through the seal", "Where Two Stand": "{use}   Go down to her"}.get(main.room.name, "{use}   Stand before the cradle"), talk = "{use}   Speak"}[th.kind], p if th.kind != "shrine" else p - Vector2(0, 26), 14, GOLD, true)
 	match main.mode:
 		"relic":
 			draw_rect(Rect2(0, 118, 640, 118), Color(0.03, 0.02, 0.05, 0.9)); draw_rect(Rect2(0, 118, 640, 1), GOLD); draw_rect(Rect2(0, 235, 640, 1), GOLD)
@@ -57,7 +63,7 @@ func _draw() -> void:
 		"end":
 			draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.86)); text("The cathedral does not open.", Vector2(320, 150), 24, GOLD, true)
 			var held := PackedStringArray(); for q in [["doctor", "Pestilence"], ["general", "War"], ["famine", "Famine"]]: if not Game.flags.has("boss:" + q[0]): held.append(q[1])
-			text(("Only Death still holds a seal." if held.is_empty() else "%s and Death still hold their seals." % ", ".join(held)), Vector2(320, 184), 14, PAPER, true); text("Space   Return", Vector2(320, 224), 14, DIM, true)
+			text(("Only Death still holds a seal." if held.is_empty() else "%s and Death still hold their seals." % ", ".join(held)), Vector2(320, 184), 14, PAPER, true); text("{jump}   Return", Vector2(320, 224), 14, DIM, true)
 		"dead": text("One remains.", Vector2(320, 170), 34, Color(0.75, 0.16, 0.18, clampf(main.mode_time - 0.4, 0, 1)), true)
 		"pause": _pause()
 		"choose": _choose()
@@ -85,7 +91,7 @@ func _tale() -> void:
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0, 277, 640, 1), Color(GOLD, 0.6 * a)); draw_rect(Rect2(0, 17, 640, 1), Color(GOLD, 0.6 * a)); var y := 304
 	for l in fold(p[4], 540, 16): text(l, Vector2(320, y), 16, Color(PAPER, clampf(main.mode_time * 1.6 - 0.5, 0, 1)), true); y += 20
-	text("Space     Esc skips", Vector2(556, 12), 12, Color(DIM, a))
+	text("{jump}     Esc skips", Vector2(540, 12), 12, Color(DIM, a))
 
 ## One life, and two of them. The fourth way is only open to those who kept every memory.
 func _choose() -> void:
@@ -97,13 +103,13 @@ func _choose() -> void:
 		if on: var w := font.get_string_size(e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x / 2; for s in [-1, 1]: draw_rect(Rect2(320 + s * (w + 14) - 2, y - 8, 5, 5), GOLD)
 		if Game.flags.has("ending:%d" % (i + 1)): text("seen", Vector2(548, y), 12, DIM)
 		y += 50; i += 1
-	text("Space   Choose          Esc   Not yet", Vector2(320, 336), 13, DIM, true)
+	text("{jump}   Choose          {pause}   Not yet", Vector2(320, 336), 13, DIM, true)
 
 func _fin() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color.BLACK); var a := clampf(main.mode_time * 0.8, 0, 1); var e: Array = Story.ENDINGS[maxi(0, main.closing - 1)]
 	text(e[0], Vector2(320, 150), 34, Color(GOLD, a), true); draw_rect(Rect2(250, 164, 140, 1), Color(GOLD, a)); text(e[2], Vector2(320, 190), 16, Color(PAPER, clampf(main.mode_time - 0.8, 0, 1)), true)
 	text("Valedorn: Until One Remains", Vector2(320, 268), 14, Color(DIM, clampf(main.mode_time - 1.8, 0, 1)), true)
-	if main.mode_time > 2.4: text("Space", Vector2(320, 300), 13, Color(DIM, 0.6 + 0.4 * sin(main.clock * 3)), true)
+	if main.mode_time > 2.4: text("{jump}", Vector2(320, 300), 13, Color(DIM, 0.6 + 0.4 * sin(main.clock * 3)), true)
 
 func _talk() -> void:
 	if main.leaf >= main.speech.size(): return
@@ -124,6 +130,7 @@ func _bars() -> void:
 	for i in range(1, Game.max_hp): draw_rect(Rect2(o + Vector2(42 + roundf(115.0 * i / Game.max_hp), 13), Vector2(1, 5)), Color(0.04, 0.02, 0.04, 0.6))
 	draw_rect(Rect2(o + Vector2(42, 26), Vector2(roundf(85 * Game.mana / 100.0), 2)), Color("5fa9c4")); draw_rect(Rect2(o + Vector2(42, 26), Vector2(roundf(85 * Game.mana / 100.0), 1)), Color("a9dbe6"))
 	for i in Game.max_flasks: draw_texture_rect_region(FLASK, Rect2(o + Vector2(52 + i * 13, 32), Vector2(11, 16)), Rect2(0 if i < Game.flasks else 11, 0, 11, 16))
+	if Game.grief > 0 or main.grief_time > 0: draw_rect(Rect2(o + Vector2(104, 38), Vector2(3, 5)), Color("9ad4e6")); draw_rect(Rect2(o + Vector2(105, 36), Vector2(1, 2)), Color("d8f3fa")); text(str(Game.grief), o + Vector2(111, 45), 13, Color("d8f3fa") if main.grief_time > 0 else Color("9ad4e6"))
 	# the ring of whoever walks is lit
 	for e in [false, true]:
 		if e and not Game.has("ring"): continue
@@ -136,9 +143,59 @@ func _bars() -> void:
 func _title() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.45))
 	text("Valedorn", Vector2(320, 130), 64, PAPER, true); draw_rect(Rect2(250, 144, 140, 1), GOLD); text("Until One Remains", Vector2(320, 168), 20, GOLD, true)
-	if main.has_save:
-		text("Continue", Vector2(320, 202), 20, PAPER if main.choice == 0 else DIM, true); text("New vow", Vector2(320, 224), 20, PAPER if main.choice == 1 else DIM, true)
-	else: text("Press Space", Vector2(320, 208), 20, Color(PAPER, 0.6 + 0.4 * sin(main.clock * 3)), true)
+	for i in 12: draw_rect(Rect2(230 - i * 6 + 36, 182, 108 + i * 12, 122), Color(0.03, 0.02, 0.05, 0.09))
+	_list(main.TITLE if main.has_save else main.TITLE.slice(1), 204, 22, 18)
+
+## A plain list down the middle, with a mark on either side of the line that is chosen.
+func _list(items: Array, y: float, gap: float, size: int) -> void:
+	for i in items.size():
+		var on: bool = main.choice == i; text(items[i], Vector2(320, y), size, PAPER if on else DIM, true)
+		if on: var w := font.get_string_size(items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2; for s in [-1, 1]: draw_rect(Rect2(320 + s * (w + 14) - 2, y - size * 0.4, 5, 5), GOLD)
+		y += gap
+
+func _shade(title: String, foot: String) -> void:
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.88)); text(title, Vector2(320, 40), 24, GOLD, true); draw_rect(Rect2(250, 50, 140, 1), Color(GOLD, 0.6)); text(foot, Vector2(320, 346), 13, DIM, true)
+
+func _options() -> void:
+	_shade("Options", "Up / Down choose     Left / Right change     {pause}   Return"); var y := 78
+	for i in main.options().size():
+		var o: Array = main.options()[i]; var on: bool = main.choice == i
+		if i == 4: y += 8
+		text(o[0], Vector2(190, y), 15, PAPER if on else DIM)
+		if o[1] is int:
+			for k in 10: draw_rect(Rect2(370 + k * 9, y - 9, 6, 9), GOLD if k < o[1] else Color("2c2530"))
+		else: text(o[1], Vector2(370, y), 15, GOLD if o[1] == "On" else DIM)
+		if on: draw_rect(Rect2(174, y - 7, 5, 5), GOLD)
+		y += 19
+
+func _controls() -> void:
+	_shade("Keys and buttons", "{jump}   Change it     {pause}   Return" if Game.waiting == "" else "Press the new key or button     Esc keeps the old one"); text("Keyboard", Vector2(330, 68), 13, GOLD); text("Controller", Vector2(440, 68), 13, GOLD); var i := 0
+	for a in Game.DOES:
+		var y := 84 + i * 14; var on: bool = main.choice == i; var asked: bool = on and Game.waiting != ""
+		text(Game.DOES[a], Vector2(170, y), 13, PAPER if on else DIM)
+		if asked: text("...", Vector2(330, y), 13, GOLD); text("...", Vector2(440, y), 13, GOLD)
+		else: text(Game.label(a, false), Vector2(330, y), 13, PAPER if on else DIM); text(Game.label(a, true), Vector2(440, y), 13, PAPER if on else DIM)
+		if on: draw_rect(Rect2(156, y - 6, 5, 5), GOLD)
+		i += 1
+	text("Put them all back", Vector2(170, 84 + i * 14 + 4), 13, PAPER if main.choice == i else DIM)
+	if main.choice == i: draw_rect(Rect2(156, 84 + i * 14 - 2, 5, 5), GOLD)
+
+func _ask(q: String, items: Array) -> void: _shade("", ""); text(q, Vector2(320, 140), 18, PAPER, true); _list(items, 190, 24, 18)
+
+## What the fallen leave can be given up here, a little at a time.
+func _offer() -> void:
+	_shade("An Offering", "{jump}   Give     {pause}   Leave"); text("%d grief" % Game.grief, Vector2(320, 72), 16, Color("9ad4e6"), true)
+	for i in Game.GIFTS.size():
+		var g: Array = Game.GIFTS[i]; var y := 112 + i * 52; var on: bool = main.choice == i; var n: int = Game.step_of(g[0]); var c: int = Game.price(i)
+		text(g[1], Vector2(150, y), 18, PAPER if on else DIM); text(g[3], Vector2(150, y + 17), 13, Color(PAPER if on else DIM, 0.85))
+		for k in g[2].size(): draw_rect(Rect2(396 + k * 13, y - 9, 8, 8), GOLD if k < n else Color("2c2530"))
+		text("%d" % c if c > 0 else "Done", Vector2(470, y), 16, DIM if c == 0 else (GOLD if Game.grief >= c else Color("a3202c")))
+		if on: draw_rect(Rect2(134, y - 8, 5, 5), GOLD)
+
+## One thing at a time, said when it is needed, and gone once it has been done.
+func _lesson() -> void:
+	var s: String = Game.named(main.lesson); var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 44; var a := clampf(main.lesson_time * 3.0, 0, 1)
+	draw_rect(Rect2(320 - w / 2, 316, w, 28), Color(0.03, 0.02, 0.05, 0.82 * a)); draw_rect(Rect2(320 - w / 2, 316, w, 1), Color(GOLD, a)); draw_rect(Rect2(320 - w / 2, 343, w, 1), Color(GOLD, a)); text(s, Vector2(320, 336), 17, Color(PAPER, a), true)
 
 const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488"), iron = Color("8a3a2c"), wheat = Color("9a7a34")}
 func _map() -> void:
@@ -188,19 +245,11 @@ func _vows() -> void:
 			for s in [-1, 1]: draw_rect(Rect2(c.x + s * 24 - 2, c.y - 2, 4, 4), PAPER)
 		text(Game.VOWS[i][1], c + Vector2(0, 26 if i > 3 else 27), 14, PAPER if own or main.choice == i else (DIM if open else Color("574e4c")), true)
 	var v: Array = Game.VOWS[main.choice]; var has_it: bool = Game.vow(v[0]); draw_rect(Rect2(120, 262, 400, 1), Color(GOLD, 0.6)); text(v[2], Vector2(320, 286), 16, PAPER, true)
-	var cost: int = Game.vow_cost(main.choice); var line := "Space   Swear it   ( %d )" % cost
-	if has_it: line = "Space   Take it back"
+	var cost: int = Game.vow_cost(main.choice); var line := "{jump}   Swear it   ( %d )" % cost
+	if has_it: line = "{jump}   Take it back"
 	elif not Game.vow_open(main.choice): line = "First swear " + Game.VOWS[main.choice - 4][1]
 	elif n < cost: line = "Needs %d. Find memories, or break a seal." % cost
-	text(line, Vector2(320, 308), 14, GOLD, true); text("Arrows choose     T return     Pray at a shrine to keep them", Vector2(320, 342), 14, DIM, true)
+	text(line, Vector2(320, 308), 14, GOLD, true); text("Arrows choose     {pause}   Return", Vector2(320, 342), 14, DIM, true)
 
 func _pause() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.62)); text("Rest a moment", Vector2(150, 60), 24, GOLD)
-	text("Lighting", Vector2(150, 92), 16, DIM)
-	for i in Game.EFFECTS.size() + 1:
-		var y := 114 + i * 20; var on: bool = main.choice == i
-		text(Game.EFFECTS[i] if i < Game.EFFECTS.size() else "All of it", Vector2(150, y), 16, PAPER if on else DIM)
-		if i < Game.EFFECTS.size(): text("On" if Game.fx[i] else "Off", Vector2(300, y), 16, GOLD if Game.fx[i] else DIM)
-	var keys := [["A D", "Move"], ["Space", "Jump. Elara, hold to glide"], ["S + Space", "Drop through a ledge"], ["J", "Strike, three in a row"], ["K", "Heavy strike"], ["L", "Parry, Caelen"], ["Shift", "Roll, or dash as Elara"], ["U", "Cold fire, Elara"], ["Q", "Exchange"], ["I", "Red Thread"], ["E", "Use"], ["F", "Flask"], ["W S", "Climb a ladder"], ["T", "The Two Vows"], ["M", "Map"]]
-	for i in keys.size(): text(keys[i][0], Vector2(390, 74 + i * 16), 14, GOLD); text(keys[i][1], Vector2(460, 74 + i * 16), 14)
-	text("Up / Down choose     Space switch     F11 full screen     Esc return", Vector2(320, 338), 14, DIM, true)
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.7)); text("Rest a moment", Vector2(320, 92), 28, GOLD, true); draw_rect(Rect2(250, 104, 140, 1), Color(GOLD, 0.6)); _list(main.PAUSE, 142, 26, 18)

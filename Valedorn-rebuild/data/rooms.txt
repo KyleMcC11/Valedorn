@@ -692,7 +692,7 @@
 + brazier 28 13
 + vessel 3 12
 + widow 23 20
-+ hint 4 31 I   Throw the Red Thread to an iron ring.
++ hint 4 31 {thread}   Throw the Red Thread to an iron ring.
 + urn 29 31 The thread runs from my hand to yours. Pull.
 
 @ Iron Foundry | 2,1 | 2,1 | iron | rampart | 0.4
@@ -821,7 +821,7 @@
 + stook 60 15
 + cart 51 15
 + urn 60 15 You said the fields would feed us all our lives. They did.
-+ hint 3 15 Run downhill and the hill runs with you. Shift, as Caelen   Roll.
++ hint 3 15 Run downhill and the hill runs with you. {dash}, as Caelen   Roll.
 
 @ Broken Mill | 6,5 | 1,2 | wheat | fields | 0.45
 ################################
@@ -1278,7 +1278,7 @@
 #^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^##########################
 ################################################################################################
 + door 5 14
-+ hint 9 14 When one of you strikes, so does the other. Q changes who leads.
++ hint 9 14 When one of you strikes, so does the other. {swap} changes who leads.
 + shrine 13 14
 + candles 11 14
 + candles 16 14

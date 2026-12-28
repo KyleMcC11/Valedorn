@@ -75,7 +75,7 @@ func reach() -> Rect2:
 
 func tick(dt: float, r: Room) -> void:
 	wish -= dt; safe_time -= dt; parry_time -= dt; land_time -= dt; swap_time -= dt; age += dt
-	Game.mana = minf(100, Game.mana + 6 * dt)
+	Game.mana = minf(100, Game.mana + (6 + 3 * Game.step_of("fire")) * dt)
 	if act == "finish": return
 	for k in want: want[k] = (0.15 if k != "dash" else 0.12) if pressed(k) else want[k] - dt
 	var free := act == ""
@@ -111,7 +111,7 @@ func tick(dt: float, r: Room) -> void:
 		elif Input.is_action_just_pressed("star") and free and m.elara and Game.vow("starfall") and Game.mana >= 55:
 			Game.mana -= 55; begin("cast", 0.5); main.starfall(m.pos)
 		elif Input.is_action_just_pressed("flask") and free and m.grounded and Game.flasks > 0 and Game.hp < Game.max_hp:
-			Game.flasks -= 1; begin("drink", 0.7); Game.hp = mini(Game.max_hp, Game.hp + 3); main.burst(m.pos + Vector2(0, -30), Color(1.8, 0.5, 0.5), 14); Game.sfx("shrine", 1.4)
+			Game.flasks -= 1; begin("drink", 0.7); Game.hp = mini(Game.max_hp, Game.hp + 3 + Game.step_of("flask")); main.burst(m.pos + Vector2(0, -30), Color(1.8, 0.5, 0.5), 14); Game.sfx("shrine", 1.4)
 	var y0 := m.pos.y; var was_ground := m.grounded
 	m.step(dt, r); caught.clear()
 	if was_ground and m.grounded and absf(m.pos.y - y0) > 1: lift += y0 - m.pos.y
