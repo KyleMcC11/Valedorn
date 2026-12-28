@@ -60,6 +60,7 @@ func _ready() -> void:
 	has_save = Game.read_save()
 	if not has_save: Game.fresh()
 	respawn(); mode = "title"
+	if DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for n in ["chapel", "depths", "citadel", "battle", "fields", "silence", "cradle"]:
 		var p := AudioStreamPlayer.new(); var w: AudioStreamOggVorbis = load("res://sound/music_%s.ogg" % n).duplicate(); w.loop = true
 		p.stream = w; p.volume_db = -60; add_child(p); songs[n] = p

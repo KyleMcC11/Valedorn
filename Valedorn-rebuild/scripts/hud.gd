@@ -203,4 +203,4 @@ func _pause() -> void:
 		if i < Game.EFFECTS.size(): text("On" if Game.fx[i] else "Off", Vector2(300, y), 16, GOLD if Game.fx[i] else DIM)
 	var keys := [["A D", "Move"], ["Space", "Jump. Elara, hold to glide"], ["S + Space", "Drop through a ledge"], ["J", "Strike, three in a row"], ["K", "Heavy strike"], ["L", "Parry, Caelen"], ["Shift", "Roll, or dash as Elara"], ["U", "Cold fire, Elara"], ["Q", "Exchange"], ["I", "Red Thread"], ["E", "Use"], ["F", "Flask"], ["W S", "Climb a ladder"], ["T", "The Two Vows"], ["M", "Map"]]
 	for i in keys.size(): text(keys[i][0], Vector2(390, 74 + i * 16), 14, GOLD); text(keys[i][1], Vector2(460, 74 + i * 16), 14)
-	text("Up / Down choose     Space switch     Esc return", Vector2(320, 338), 14, DIM, true)
+	text("Up / Down choose     Space switch     F11 full screen     Esc return", Vector2(320, 338), 14, DIM, true)

@@ -69,6 +69,10 @@ func memories() -> Vector2i:
 	return Vector2i(kept, all)
 func remembers() -> bool: var m := memories(); return m.x >= m.y
 
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
 func vow(a: String) -> bool: return vows.has(a)
 func vow_cost(i: int) -> int: return 1 if i < 4 else 2
 ## One point to begin with, then one for every memory and two for every boss.
