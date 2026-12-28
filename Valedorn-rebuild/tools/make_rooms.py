@@ -63,7 +63,7 @@ r.box(0,31,31,35).cut(0,27,0,30).box(27,2,31,26).cut(31,27,31,30).box(27,27,27,3
 r.bar(8,13,25,'=').bar(17,22,19,'=').bar(8,13,13,'=').bar(17,22,7,'=').bar(13,19,2,'=')
 r.put('pilgrim 18 31','sister 12 22','grave 6 31','grave 22 31','candles 10 31','leaves 2 31','leaves 14 31','hint 24 31 Black thorns. Only something half a ghost could pass.','urn 21 7 I remember your voice before I remember my own.')
 r=R('Floodgate',2,5,2,1,'sanctuary','parish',.65)
-r.box(0,15,63,17).cut(0,11,0,14).cut(28,0,32,1).box(38,14,40,14).box(39,13,40,13).box(41,12,46,14).box(52,2,53,9)
+r.box(0,15,63,17).cut(0,11,0,14).box(63,11,63,14,'B').cut(28,0,32,1).box(38,14,40,14).box(39,13,40,13).box(41,12,46,14).box(52,2,53,9)
 r.put('lever 6 15 gate','relic 58 15 mist','pilgrim 20 15','coffin 25 15','tallcandle 22 15','bones 15 15','bones 32 15','bones 57 15','sister 48 10','candles 43 12','candles 55 15','candelabrum 61 15','lantern 12 2','lantern 36 2','water 8 30 15','urn 45 12 Our last harvest tasted of smoke.')
 r=R('Sick Ward',8,3,2,1,'roots','parish',.6)
 r.box(0,13,63,17).cut(0,9,0,12).cut(63,9,63,12).cut(18,13,22,14).box(18,15,22,15,'^').cut(36,13,42,14).box(36,15,42,15,'^').bar(38,40,11,'=').box(28,12,31,12)
@@ -110,9 +110,8 @@ r.put('guard 14 13','guard 30 10','guard 46 13','widow 38 6','warbanner 8 2','wa
 r=R('Headless General',6,1,1,1,'iron','rampart',.35)
 r.box(0,13,31,17).cut(0,9,0,12).box(16,0,18,1,'B')
 r.put('general 23 13','anchor 7 6','anchor 25 6','anchor 17 4','brazier 3 13','brazier 29 13','warbanner 11 2','warbanner 23 2')
-# ---- the Starving Kingdom: a draft, written to its own file and not yet part of the map
-main=out[:];out.clear()
-r=R('Harvest Road',4,5,2,1,'wheat','wheat',.4)
+# ---- the Starving Kingdom
+r=R('Harvest Road',4,5,2,1,'wheat','fields',.4)
 r.cut(0,0,63,17).box(0,0,0,10).box(63,0,63,10).hills(0,15,'f10 u3 f5 d2 f4 u3 f6 d4 f15')
 r.put('scarecrow 7 15','fence 19 12','stook 17 12','reaper 27 14','carcass 38 11','reaper 39 11','talk 47 15 miller','shrine 55 15','stook 60 15','cart 51 15','urn 60 15 You said the fields would feed us all our lives. They did.','hint 3 15 Run downhill and the hill runs with you. Shift, as Caelen   Roll.')
 r=R('Broken Mill',6,5,1,2,'wheat','wheat',.45)
@@ -122,13 +121,12 @@ r=R('Fields of Want',7,4,3,2,'wheat','wheat',.4)
 r.cut(0,0,95,35).box(0,0,0,19).box(95,0,95,10).box(95,15,95,28).hills(0,24,'f10 d4 f4 u2 f6 d5 f4 u3 f6 d4 f5 u2 f5 d3 f10')
 r.bar(61,65,25,'=').bar(68,72,22,'c').bar(61,65,19,'e').bar(69,74,16,'=').box(86,15,95,16)
 r.put('anchor 80 9','anchor 60 13','scarecrow 5 24','stook 8 24','fence 28 26','reaper 20 28','reaper 30 26','carcass 45 31','pilgrim 44 31','widow 50 20','reaper 55 28','cart 54 28','stook 57 28','scarecrow 69 32','reaper 77 30','stook 79 30','shrine 90 33','candles 93 33','fence 88 33','urn 70 32 He asked for one grain from every house. Then he asked again.','stook 90 15','scarecrow 88 15')
-r=R('The Granary',10,4,1,1,'wheat','citadel',.4)
+r=R('The Granary',10,4,1,1,'wheat','wheat',.4)
 r.cut(0,11,0,14).box(1,15,30,17).box(12,13,20,14).bar(23,27,10,'=')
 r.put('vessel 25 10','stook 14 13','stook 18 13','stook 28 15','stook 5 15','lantern 8 2','lantern 24 2','candles 22 15','talk 26 15 granary')
 r=R('The Empty Table',10,5,1,1,'wheat','wheat',.4)
 r.cut(0,0,30,14).box(0,0,0,10).box(1,15,30,17).box(31,0,31,17)
 r.put('famine 23 15','longtable 16 15','candelabrum 4 15','candelabrum 28 15')
-open('data/draft_fields.txt','w').write('# DRAFT, not loaded by the game. It joined Floodgate through a gate in its right wall (B at column 63, rows 11 to 14).\n'+'\n\n'.join(x.text() for x in out)+'\n');out[:]=main
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air

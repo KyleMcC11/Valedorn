@@ -317,7 +317,7 @@ func _ring(k: String, v) -> void:
 const AIR := {bridge = ["d09682", "65949d"], oldsteps = ["b87a70", "65949d"], parish = ["b87a70", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
 	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"],
 	wheat = ["8b7a58", "d9b05c"], rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
-const OPEN := ["parish", "oldsteps", "wheat", "rampart", "bridge", "belltower", "cathedral", "tree"]
+const OPEN := ["parish", "oldsteps", "wheat", "fields", "rampart", "bridge", "belltower", "cathedral", "tree"]
 
 func _paint() -> void:
 	var open: bool = room.bg in OPEN or painted != null or room.bg == "ward"
@@ -329,7 +329,7 @@ func _paint() -> void:
 	var airs: Array = Painted.AIRS[painted.mood] if painted else AIR[room.bg]; var air := Color(airs[int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
 	if painted: painted.queue_redraw(); mist.material.set_shader_parameter("amount", 0.12)
-	depth.tint(Color("9c4a3c" if room.bg == "rampart" else "b87a70") if painted else Color(airs[0]), Color("65949d") if painted else Color(airs[1]))
+	depth.tint(Color({rampart = "9c4a3c", fields = "8f8460"}.get(room.bg, "b87a70")) if painted else Color(airs[0]), Color("e2c07a" if room.bg == "fields" else "65949d") if painted else Color(airs[1]))
 	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:

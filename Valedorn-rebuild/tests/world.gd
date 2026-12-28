@@ -22,15 +22,16 @@ func _ready() -> void:
 			for e in [[0, -1], [r.lines - 1, r.lines]]: _edge(r, x, e[0], x, e[1])
 	if fails == 0: check(true, "every opening lines up with the next room")
 
-	var part := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "all"   # "explore" or "back" runs half
+	var part := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "all"   # "explore" or "back" runs half, a number one stage
 	var stages := [
 		["with nothing", [], ["ring"], ["plunge", "mist", "breath"]],
 		["with the Second Ring", ["ring"], ["plunge"], ["mist", "breath"]],
 		["with Iron Plunge", ["ring", "plunge"], ["mist", "gate"], ["breath"]],
 		["with Mist Step", ["ring", "plunge", "mist"], ["breath"], ["thread"]],
 		["with Second Breath", ["ring", "plunge", "mist", "breath"], ["thread"], ["general"]],
-		["with the Red Thread", ["ring", "plunge", "mist", "breath", "thread"], ["general"], []]]
-	for s in (stages if part in ["all", "explore"] else (stages.slice(-1) if part == "last" else (stages.slice(-2, -1) if part == "gate" else []))):
+		["with the Red Thread", ["ring", "plunge", "mist", "breath", "thread"], ["general", "grip"], []],
+		["with the Iron Grip", ["ring", "plunge", "mist", "breath", "thread", "grip"], ["famine"], []]]
+	for s in (stages if part in ["all", "explore"] else (stages.slice(int(part), int(part) + 1) if part.is_valid_int() else [])):
 		print("Exploring ", s[0])
 		Game.fresh()
 		for a in s[1]: Game.abilities[a] = true
@@ -38,19 +39,21 @@ func _ready() -> void:
 		for w in s[2]: check(got.things.has(w), "can reach " + w)
 		for w in s[3]: check(not got.things.has(w), w + " is still out of reach")
 		print("        rooms: ", ", ".join(got.rooms.keys()))
-		if s[0] == "with the Red Thread":
+		if s[0] == "with the Iron Grip":
 			check(got.rooms.size() == Game.rooms.size(), "all %d rooms can be entered" % Game.rooms.size())
 			for r in Game.rooms:
 				for t in r.things:
 					if t.kind in ["vessel", "urn", "shrine", "lever", "relic", "door"]: check(got.seen.has("%s:%s" % [r.name, t.kind]), "%s in %s" % [t.kind, r.name])
 	# nowhere to get stuck: from each relic, with what you hold there, the first shrine is reachable
-	if part in ["explore", "last", "gate"]: _done(); return
+	if part == "explore" or part.is_valid_int(): _done(); return
 	print("Ways back")
 	for s in [["Burial Vault", 530, 300, ["ring"]], ["Smithy", 550, 300, ["ring", "plunge"]], ["Floodgate", 1170, 300, ["ring", "plunge", "mist"]],
 			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]],
-			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]]]:
+			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]],
+			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
 		Game.fresh()
 		for a in s[3]: Game.abilities[a] = true
+		if s[0] in ["Broken Mill", "The Empty Table"]: Game.flags["boss:general"] = true   # the gate to the fields is open by then
 		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]), "First Vow:shrine")
 		check(got.seen.has("First Vow:shrine"), "from %s back to First Vow" % s[0])
 	print("The vault shaft")
@@ -104,6 +107,7 @@ func _touch(m: Motor, r: Room, got: Dictionary) -> void:
 			got.seen["%s:%s" % [r.name, t.kind]] = true
 			if t.kind == "relic": got.things[t.note] = true
 			if t.kind == "doctor": got.things["breath"] = true
+			if t.kind == "famine": got.things["famine"] = true
 			if t.kind == "general": got.things["general"] = true; Game.flags["boss:general"] = true
 			if t.kind == "lever": got.things["gate"] = true; Game.flags["gate"] = true
 

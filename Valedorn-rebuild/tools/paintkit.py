@@ -33,7 +33,11 @@ def begin(name,mood,seed):
     global MOOD,NAME,KEY,ROWS,S,B,F,L,R,D,RAMPS,stain,SEED
     MOOD=mood;NAME,KEY,SEED=name,name.lower().replace(' ','_'),seed;R=np.random.default_rng(seed);RAMPS=np.stack([hx(MOODS[mood].get(i,BASE[i])) for i in range(len(BASE))])
     t=open(HERE+'/../data/rooms.txt').read().split('@ '+name+' |')[1].split('\n@ ')[0].split('\n')[1:];ROWS=[l.strip() for l in t if l.strip() and l[0]!='+'];canvas(len(ROWS[0])*20,len(ROWS)*20)
-    S=np.kron(np.array([[c=='#' for c in r] for r in ROWS]),np.ones((20,20),bool));B,F=Plate(),Plate();L=np.zeros((H,W),np.float32);stain=np.clip(smooth(H,W,3,34,seed+91)*.5+smooth(H,W,14,50,seed+92)*.6,-1.2,1.6)
+    S=np.kron(np.array([[c=='#' for c in r] for r in ROWS]),np.ones((20,20),bool))
+    for y,r in enumerate(ROWS):           # gentle slopes, two tiles to a step
+        for x,c in enumerate(r):
+            if c in 'abyz': a,b={'a':(0,10),'b':(10,20),'y':(20,10),'z':(10,0)}[c];z=slice(y*20,y*20+20),slice(x*20,x*20+20);S[z]=yy[z]>=(y+1)*20-(a+(b-a)*(xx[z]-x*20+.5)/20)
+    B,F=Plate(),Plate();L=np.zeros((H,W),np.float32);stain=np.clip(smooth(H,W,3,34,seed+91)*.5+smooth(H,W,14,50,seed+92)*.6,-1.2,1.6)
     D=dict(shafts=[],lamps=[],flames=[],crows=[],ropes=[],cloths=[],drips=[],embers=[])
 def glow(x,y,r,k): global L;L+=k*np.exp(-(((xx-x)/r)**2+((yy-y)/(r*1.1))**2))
 def lamp(x,y,r,e,kind='sky'): D['lamps'].append([x,y,r,e,kind])
@@ -252,6 +256,10 @@ def near(*items):
         elif k=='grille':
             for q in range(a[0]): X=x+q*21;N.put((abs(xx-X)<1.8)&(yy>y+14-(q%2)*7),8-abs(xx-X),3,.12);N.put((abs(xx-X)<np.clip((yy-y+(q%2)*7)*.42,0,4))&(yy<y+15-(q%2)*7),9,3,.18)
             N.put((abs(yy-y-30)<1.8)&(xx>x-6)&(xx<x+a[0]*21-15),10,3,.14)
+        elif k=='wheat':
+            for _ in range(a[0]):
+                X=x+R.uniform(-60,60);l=a[1]*R.uniform(.6,1.1);b=R.uniform(-.1,.32);p=[(X+b*l*u**2,nh+4-l*u) for u in np.linspace(0,1,9)];seg(N,p,1.7,.9,3,4,.06)
+                for u in range(7): e=p[-1][0]+b*u*3,p[-1][1]-u*3.4;seg(N,[e,(e[0]+(3.4 if u%2 else -2.6),e[1]-4)],1.7,.7,3,5,.12)
         elif k=='briar':
             for _ in range(5):
                 X,Y=float(x),y+R.uniform(-24,24);g=(0. if a[0]>0 else np.pi)+R.uniform(-.9,.4)*a[0];p=[(X,Y)]

@@ -5,8 +5,8 @@ extends Node2D
 
 ## What moves in each is listed in data/painted/<name>.json, written by the painters in tools/.
 ## shafts: left x y, right x y, how far the light falls x y, strength. crows perch until someone comes near.
-const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"]}
-const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444"}
+const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"], "fields": ["8f8460", "d8b56a"]}
+const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444", "fields": "f0d890"}
 const LAG := 0.04                 # the far wall slides this much behind the stone in front of it
 const RUSH := 0.35                # and what is near slides this much ahead
 const CROW := preload("res://art/crow.png")
@@ -45,7 +45,7 @@ func setup(v: RoomView) -> void:
 	air = Node2D.new(); air.z_index = -3; air.draw.connect(_draw_air); back.add_child(air); air.z_as_relative = false
 	var m := CanvasItemMaterial.new(); m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; air.material = m
 	for g in d.get("gears", []):   # wheels let into the wall; they turn by whole notches, never smoothly
-		var s := Sprite2D.new(); s.texture = RoomView.art("gear_%d" % int(g[2])); s.position = Vector2(g[0], g[1]); s.material = mats[0]; back.add_child(s); gears.append([s, g[3], g[4]])
+		var s := Sprite2D.new(); s.texture = RoomView.art(g[2] if g[2] is String else "gear_%d" % int(g[2])); s.position = Vector2(g[0], g[1]); s.material = mats[0]; back.add_child(s); gears.append([s, g[3], g[4], PI / (120 if g[2] is String else 48)])
 	life = Node2D.new(); life.z_index = 1; life.draw.connect(_draw_life); add_child(life)
 	for l in d.lamps:
 		var p: PointLight2D = v.lamp(Vector2(l[0], l[1]), Color.WHITE, l[2], l[3], false); lamps.append([p, l[4], Vector2(l[0], l[1])])
@@ -58,7 +58,7 @@ func setup(v: RoomView) -> void:
 
 ## A plate is hung in pieces, so that each piece is lit by the few lamps near it.
 func _plate(pic: String, z: int, ghost: float) -> Node2D:
-	var n := Node2D.new(); n.z_index = z; var tex := RoomView.art(pic); var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader"); m.set_shader_parameter("depth", 0.0); m.set_shader_parameter("ghost", ghost); mats.append(m); add_child(n)
+	var n := Node2D.new(); n.z_index = z; var tex := RoomView.art(pic); var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader"); m.set_shader_parameter("depth", 0.0); m.set_shader_parameter("ghost", ghost); m.set_shader_parameter("harvest", view.room.theme == "wheat"); mats.append(m); add_child(n)
 	for y in range(0, tex.get_height(), 180):
 		for x in range(0, tex.get_width(), 320):
 			var s := Sprite2D.new(); s.centered = false; s.texture = tex; s.region_enabled = true; s.region_rect = Rect2(x, y, mini(320, tex.get_width() - x), mini(180, tex.get_height() - y)); s.position = Vector2(x, y); s.material = m; n.add_child(s)
@@ -77,7 +77,7 @@ func _process(dt: float) -> void:
 	for l in lamps:
 		l[0].position = l[2] + back.position
 		l[0].color = (Color(0.45, 0.8, 0.95) if view.elara else {sky = Color(BEAMS[mood]).lightened(0.08), rose = Color(1, 0.4, 0.3) if mood != "ward" else Color(0.95, 0.9, 0.4), fire = Color(1, 0.62, 0.3)}[l[1]])
-	for g in gears: g[0].rotation = snappedf(t * g[1] * (-0.4 if view.elara else 1.0) + g[2], PI / 48)   # among the dead they run backwards
+	for g in gears: g[0].rotation = snappedf(t * g[1] * (-0.4 if view.elara else 1.0) + g[2], g[3])   # among the dead they run backwards
 	for i in motes.size():
 		var m: Vector3 = motes[i]
 		m.x += (sin(t * 0.5 + m.z) * 7.0 - 3.0) * dt; m.y += ((4.0 + 3.0 * sin(m.z)) * (-1.6 if view.elara else 1.0)) * dt; motes[i] = Vector3(fposmod(m.x, view.room.size().x), fposmod(m.y, 380), m.z)
@@ -109,7 +109,7 @@ func _draw_life() -> void:
 	for q in d.get("smoke", []):
 		for i in 9:
 			var u := fposmod(t * 0.045 + i / 9.0 + q[0] * 0.013, 1.0); var p := Vector2(q[0] + sin(u * 5.0 + q[0]) * 14.0 + u * 46.0, q[1] - u * 170.0) + lag; var r := roundf(5.0 + u * 22.0)
-			for k in 3: life.draw_rect(Rect2((p - Vector2(r, r * 0.5) * [1.0, 0.8, 0.45][k] + Vector2(0, [0.0, -r * 0.3, -r * 0.6][k])).round(), Vector2(r * 2.0, r) * [1.0, 0.8, 0.45][k]), Color(0.05, 0.03, 0.05, 0.13 * sin(u * PI)))
+			for k in 4: life.draw_circle((p + Vector2(sin(i * 2.1 + k * 1.9) * r * 0.55, cos(i * 1.3 + k * 2.4) * r * 0.35)).round(), roundf(r * [0.62, 0.5, 0.42, 0.34][k]), Color(0.05, 0.04, 0.05, 0.10 * sin(u * PI)))
 	for q in d.get("pours", []):       # iron running from the lip of a crucible: a dark skin, a bright heart, drops where it lands
 		var y: float = q[1]
 		while y < q[2]:

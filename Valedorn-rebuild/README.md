@@ -48,12 +48,13 @@ All fourteen rooms of the Weeping Parish and all eight of the Crimson Citadel ar
 
 `scripts/story.gd` holds the words of the prologue, the tales after each boss and the people you can talk to, from `STORY.md`.
 
-`data/draft_fields.txt` holds unfinished rooms for the Starving Kingdom. The game does not load them.
+The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. Harvest Road is painted (`tools/paint_fields.py`); its other four rooms are playable but still use the older tiles.
 
 ## Tests
-    godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half
+    godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half, or a number from 0 to 6 for one stage
     godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
+    godot --headless --fixed-fps 60 res://tests/hunger.tscn  the reapers and Famine
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_parish.tscn  films every room of the parish
 
