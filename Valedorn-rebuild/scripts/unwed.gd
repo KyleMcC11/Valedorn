@@ -17,7 +17,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if hero.dead and state != "idle": go("idle")
 	if state in ["idle", "chase", "turn"] and far > 6: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	match state:
 		"idle":
 			if far < 260 and absf(d.y) < 130 and not hero.dead: go("chase", 0.9)
@@ -50,16 +50,16 @@ func _floor(r: Room) -> float:
 	return cy * 20.0 if r.top(pos.x, cy) == INF else r.top(pos.x, cy)
 
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 7) % 10
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase": if absf(main.hero.m.pos.x - pos.x) > 150: a = "walk"
-		"windup": a = "windup"; i = _step(a, u * 1.4)
-		"strike": a = "strike"; i = int(t * 14) % 4
+		"windup": a = "windup"; i = _step(a, u)
+		"strike": a = "launch" if length - clock < 0.1 else "lull"; i = _step(a, (length - clock) / 0.1) if a == "launch" else _loop(a, 2.2)
 		"recover": a = "recover"; i = _step(a, u)
 		"turn": a = "turn"; i = _step(a, u)
-		"hurt", "stagger": a = "hurt"; i = 0 if u < 0.6 else 1
-		"kneel": a = "kneel"; i = int(t * 6) % 8
-		"impaled": a = "impaled"; i = mini(2, int((length - clock) / 0.09))
-		"dying": a = "death"; i = mini(8, int((length - clock) / 0.09))
+		"hurt", "stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.75)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.27)
+		"dying": a = "death"; i = _step(a, (length - clock) / 0.81)
+	if i < 0: var q := _stand(0.65, "walk"); a = q[0]; i = q[1]
 	_show(a, i); _light(state == "windup" and u > 0.4 and fmod(clock, 0.12) < 0.05)
 	if lamp: lamp.color = Color(1, 0.75, 0.4) if world == 0 else Color(0.4, 0.85, 1.0); lamp.position = Vector2(0, -46); lamp.energy = 0.0 if state == "dying" else 0.4 + 0.08 * sin(t * 5)

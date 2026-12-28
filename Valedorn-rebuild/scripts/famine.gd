@@ -34,7 +34,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		return
 	var d := hero.m.pos - pos; var far := absf(d.x); var quick := 1.0 if phase == 1 else 0.78
 	if state in ["idle", "chase"] and far > 6: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	if phase == 1 and hp <= 46 and state in ["chase", "rest"]:
 		phase = 2; go("gorge", 1.3); main.shake = 8; Game.sfx("break", 0.45); main.say("There is nothing left on the table. He looks up.")
 	match state:
@@ -46,7 +46,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		"reap_up": if clock <= 0: go("reap", 0.36); Game.sfx("heavy", 0.6)
 		"reap", "back":
 			var u := 1.0 - clock / length
-			if u < 0.6: _walk(face * (150.0 if state == "reap" else 60.0) * dt, r)
+			if u < 0.6: _walk(face * (150.0 if state == "reap" else 60.0) * _burst(u / 0.6) * dt, r)
 			var high := state == "back"
 			if not hit_done and u > 0.16 and u < 0.62 and Rect2(pos.x + (-16.0 if face > 0 else 16.0 - REACH), pos.y - (46.0 if not high else 104.0), REACH, 46.0 if not high else 84.0).intersects(hero.body()):
 				hit_done = true
@@ -125,26 +125,28 @@ func _loose(dt: float, r: Room, hero: Hero) -> void:
 
 func quiet() -> void: loose.clear(); chaff.clear(); layer.queue_redraw()
 
+var swung := false      # the second blow leaves him somewhere else than the first
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 7) % 10
+	if state != "rest": swung = state == "back"
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase": if absf(main.hero.m.pos.x - pos.x) > 88: a = "walk"; i = int(stride * 10) % 10
-		"reap_up": a = "reap_up"; i = _step(a, u * 1.4)
+		"reap_up": a = "reap_up"; i = _step(a, u)
 		"reap": a = "reap"; i = _step(a, u * 1.35)
 		"turn_up": a = "turn_up"; i = _step(a, u)
 		"back": a = "back"; i = _step(a, u * 1.3)
-		"lift", "call": a = "lift"; i = _step(a, u * 1.5)
-		"swarm": a = "lift"; i = 5
+		"lift", "call": a = "lift"; i = _step(a, u)
+		"swarm": a = "lift"; i = _step(a, 0.99)
 		"plant": a = "plant"; i = _step(a, u)
-		"sow": a = "plant"; i = 4
+		"sow": a = "plant"; i = _step(a, 0.99)
 		"draw": a = "draw"; i = _step(a, u)
-		"gape", "gorge": a = "gape"; i = int(t * 11) % 6
-		"choke": a = "kneel"; i = int(t * 12) % 8
-		"rest": a = "rest"; i = _step(a, u * 1.4)
-		"hurt", "stagger": a = "hurt"; i = 0 if u < 0.6 else 1
-		"kneel": a = "kneel"; i = int(t * 6) % 8
-		"impaled": a = "impaled"; i = mini(2, int((length - clock) / 0.1))
-		"dying": a = "death"; i = mini(8, int((length - clock) / 0.13))
+		"gape", "gorge": a = "gape"; i = _loop(a, 1.83)
+		"choke": a = "kneel"; i = _loop(a, 1.50)
+		"rest": a = "rest3" if swung else "rest"; i = _step(a, u * 1.4)
+		"hurt", "stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.75)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.30)
+		"dying": a = "death"; i = _step(a, (length - clock) / 1.17)
+	if i < 0: var q := _stand(0.6, "walk"); a = q[0]; i = q[1]
 	_show(a, i); _light(state in ["reap_up", "lift", "draw", "call", "turn_up"] and clock < 0.24 and fmod(clock, 0.1) < 0.05)
 	lamp.position = heart() - pos; lamp.energy = 0.0 if state == "dying" else (1.1 if state in ["gape", "gorge"] else 0.3 + 0.05 * sin(t * 8)) + (0.2 if phase == 2 else 0.0)
 

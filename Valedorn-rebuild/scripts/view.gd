@@ -259,8 +259,8 @@ func _prop(th: Dictionary) -> void:
 		"anvil", "rack", "ballista", "scarecrow", "cart", "fence", "longtable": _spr(th.kind, p + Vector2(0, 1), -1)
 		"stook", "carcass": _spr(th.kind, p + Vector2(0, 1), 2)
 		"talk":
-			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister", verger = "hushed", nurse = "sister"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.hframes = int(rig.cols); s.vframes = int(rig.rows)
-			s.offset = Vector2(rig.w / 2.0 - rig.foot[0], rig.h / 2.0 - rig.foot[1]); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75), verger = Color(1.15, 1.1, 1.05), nurse = Color(1.3, 1.1, 1.05)}[th.note]
+			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister", verger = "hushed", nurse = "sister"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.region_enabled = true
+			Foe.place(s, rig, 0, false); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75), verger = Color(1.15, 1.1, 1.05), nurse = Color(1.3, 1.1, 1.05)}[th.note]
 			if k == "sister": s.position.y -= 8
 			add_child(s); people.append(s); lamp(p + Vector2(-16, -44), Color(1, 0.8, 0.5), 120, 1.0, false)
 		"anchor": var s := _spr("anchor", p + Vector2(0, 22), 1); s.self_modulate = Color(1.7, 1.5, 1.3); rings.append(p + Vector2(0, -2))
@@ -358,8 +358,7 @@ func _process(dt: float) -> void:
 		if not l.has_meta("realm"): l.energy = l.get_meta("e") * (0.92 + 0.08 * sin(t * 7.0 + i * 2.1) + 0.05 * sin(t * 17.3 + i))
 	for s in people:
 		var rig: Dictionary = s.get_meta("rig"); var a: Dictionary = rig.anims.idle
-		var i := int(t * 6.0) % int(a.count); s.frame = int(a.frames[i]) if a.has("frames") else int(a.start) + i; s.flip_h = walker.x > s.position.x
-		var foot: Array = rig.foot; s.offset.x = (rig.w / 2.0 - foot[0]) * (-1.0 if s.flip_h else 1.0)
+		s.flip_h = walker.x > s.position.x; Foe.place(s, rig, int(a.start) + int(t * 9.0) % int(a.count), s.flip_h)
 	if rows_back: rows_back.queue_redraw(); rows_front.queue_redraw()
 	queue_redraw(); molten.queue_redraw()
 

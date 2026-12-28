@@ -24,8 +24,8 @@ func setup(k: String, p: Vector2, owner_main: Node) -> void:
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; layer.material = m; add_child(layer); floor_y = p.y
 
 func neck() -> Vector2:
-	var q: Array = rig.points[spr.frame]; var f: Array = rig.foot
-	return pos + Vector2((q[0] - f[0]) * -face, q[1] - f[1])
+	var q: Array = rig.points[cell]; var f: Array = rig.foot
+	return pos + Vector2((q[0] - f[0]) * -look_x, q[1] - f[1])
 
 func headless() -> bool: return loose.any(func(f): return f.k == "helm")
 func parry_due(h: Hero) -> bool: return state == "cut" and length - clock < 0.1 and absf(h.m.pos.x - pos.x) < 96
@@ -42,7 +42,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		return
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if state in ["idle", "chase"] and far > 4: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	if phase == 1 and hp <= 34 and state in ["chase", "recover"]:
 		phase = 2; go("roar", 1.2); main.shake = 9; Game.sfx("break", 0.5); main.say("The fire at his throat climbs higher.")
 		for s in [-1, 1]: _wave(s)
@@ -57,7 +57,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 			if clock <= 0: _cut()
 		"cut":
 			var c: Dictionary = CUT[beat]; var u := 1.0 - clock / length
-			if u < 0.5: _walk(face * c.move * dt, r)
+			if u < 0.5: _walk(face * c.move * _burst(u / 0.5) * dt, r)
 			if not hit_done and u > 0.16 and u < 0.62 and Rect2(pos.x + (-10.0 if face > 0 else 10.0 - c.reach), pos.y - 74, c.reach, 74).intersects(hero.body()):
 				hit_done = true
 				if hero.parry_time > 0 and signf(pos.x - hero.m.pos.x) == hero.m.face: main.parried(self); return
@@ -158,28 +158,26 @@ func quiet() -> void:
 	loose.clear(); layer.queue_redraw()
 
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 7) % 12
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase":
-			if absf(main.hero.m.pos.x - pos.x) > 70: a = "walk"; i = int(stride * 4) % 4
-			elif phase == 2: a = "weary"; i = int(t * 8) % 10
-		"ready": a = "ready"; i = _step(a, u * 1.25)
-		"cut": a = ["cut1", "cut2", "cut3"][beat]; i = _step(a, minf(0.99, u * 1.5 + (0.12 if beat < 2 else 0.2)))
-		"between": a = ["cut2", "cut2", "cut3"][beat]; i = 0 if beat < 2 else mini(1, int(u * 3))
-		"crouch": a = "crouch"; i = _step(a, u * 1.6)
+		"ready", "crouch", "slam", "brace", "throw", "call", "hurt": a = state; i = _step(a, u)
+		"cut": a = ["cut1", "cut2", "cut3"][beat]; i = _step(a, u * 1.25 + 0.05)
+		"between": a = "back2" if beat < 2 else "back3"; i = _step(a, u)
 		"leap": a = "rise" if u < 0.45 else "fall"; i = _step(a, u / 0.45 if u < 0.45 else (u - 0.45) / 0.55)
-		"slam": a = "slam"; i = _step(a, maxf(0, u - 0.3))
-		"brace": a = "brace"; i = _step(a, u)
-		"charge": a = "run"; i = int(t * 17) % 8
-		"daze": a = "wall" if u < 0.25 else "weary"; i = _step("wall", u * 4) if u < 0.25 else int(t * 8) % 10
+		"charge": a = "run"; i = _loop(a, 2.6)
+		"daze": a = "wall" if u < 0.25 else "weary"; i = _step(a, u * 4) if u < 0.25 else _loop(a, 0.8)
 		"offer": a = "throw_up"; i = _step(a, u)
-		"throw": a = "throw"; i = _step(a, u * 1.6)
-		"await": a = "weary"; i = int(t * 7) % 10
-		"call", "rain", "roar": a = "call"; i = 0 if u < 0.3 and state == "call" else 1
-		"hurt", "stagger": a = "hurt"; i = 0
-		"kneel": a = "kneel"; i = 0
-		"impaled": a = "impaled"; i = _step(a, u * 30)
-		"dying": a = "death"; i = mini(7, int((length - clock) / 0.12))
+		"await": a = "weary"; i = _loop(a, 0.7)
+		"roar": a = "call"; i = _step(a, u * 2.0)
+		"rain": a = "hail"; i = _loop(a, 1.1)
+		"recover": if move == "cuts": a = "rest"; i = _step(a, u * 1.1)
+		"stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.6)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.27)
+		"dying": a = "death"; i = _step(a, (length - clock) / 1.1)
+	if i < 0:
+		var q := _stand(0.55); a = q[0]; i = q[1]
+		if phase == 2 and a == "idle": a = "weary"; i = _loop(a, 0.7)
 	_show(a, i)
 	_light(state in ["ready", "brace", "crouch", "offer", "call"] and clock < 0.22 and fmod(clock, 0.1) < 0.05)
 	if lamp: lamp.position = neck() - pos; lamp.color = Color(1, 0.55, 0.25); lamp.energy = 0.0 if state == "dying" else 0.55 + 0.1 * sin(t * 11) + (0.3 if phase == 2 else 0.0)

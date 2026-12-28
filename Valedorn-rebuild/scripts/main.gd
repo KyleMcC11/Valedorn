@@ -304,12 +304,12 @@ func _play(dt: float) -> void:
 	fallen = fallen.filter(func(f): return is_instance_valid(f) and not f.is_queued_for_deletion())
 	for f in foes:
 		if is_instance_valid(f):
-			var was := f.pos; hero.untouched = f.absent(); acting = f; f.tick(dt, room, hero); hero.untouched = false; acting = null
-			if _meet(f) and absf(was.x - hero.m.pos.x) >= _room_for(f) - 0.5 and not f.rushing(): f.pos = was      # he stops in front of you, not inside you
+			var was := f.pos; hero.untouched = f.absent(); acting = f; f.tick(dt, room, hero); f.carry(dt, room); hero.untouched = false; acting = null
+			if _meet(f) and absf(was.x - hero.m.pos.x) >= _room_for(f) - 0.5 and not f.rushing(): f.pos = was; f.pace = 0.0      # he stops in front of you, not inside you
 	for i in foes.size():
 		for j in i:
 			var a := foes[i]; var b := foes[j]
-			if is_instance_valid(a) and is_instance_valid(b) and a.state == "chase" and b.state == "chase" and not a.floats and not b.floats and absf(a.pos.y - b.pos.y) < 30 and absf(a.pos.x - b.pos.x) < a.core() + b.core() + 4: var way := 1.0 if a.pos.x >= b.pos.x else -1.0; a._walk(way * 34 * dt, room); b._walk(-way * 34 * dt, room)
+			if is_instance_valid(a) and is_instance_valid(b) and a.state == "chase" and b.state == "chase" and not a.floats and not b.floats and absf(a.pos.y - b.pos.y) < 30 and absf(a.pos.x - b.pos.x) < a.core() + b.core() + 4: var way := 1.0 if a.pos.x >= b.pos.x else -1.0; a._move(way * 34 * dt, room); b._move(-way * 34 * dt, room)
 	for f in foes: if is_instance_valid(f) and f.state == "dying": fallen.append(f)
 	foes = foes.filter(func(f): return is_instance_valid(f) and f.state != "dying")
 	_vents(dt); _wicks(dt)

@@ -37,7 +37,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if hero.dead and state != "pray": go("pray")
 	if state in ["idle", "chase"] and far > 4: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	match state:
 		"pray": if not hero.dead and absf(d.y) < 70 and far < noise(hero): rouse()
 		"rise": if clock <= 0: go("chase", 0.25)
@@ -51,7 +51,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		"windup": if clock <= 0: go("strike", 0.32); Game.sfx("heavy", 0.75)
 		"strike":
 			var u := 1.0 - clock / length
-			if low and u < 0.7: _walk(face * 90.0 * dt, r)
+			if low and u < 0.7: _walk(face * 90.0 * _burst(u / 0.7) * dt, r)
 			var box := Rect2(pos.x + (-6.0 if face > 0 else 6.0 - REACH), pos.y - 46, REACH, 46) if low else Rect2(pos.x + (18.0 if face > 0 else -66.0), pos.y - 40, 48, 40)
 			if not hit_done and u > 0.2 and u < 0.7 and box.intersects(hero.body()):
 				hit_done = true
@@ -75,18 +75,18 @@ func _roll(dt: float, r: Room, hero: Hero) -> void:
 	waves = waves.filter(func(w): return w.t < 0.8)
 
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 6) % 8
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"pray": a = "pray"; i = int(t * 3) % 8
+		"pray": a = "pray"; i = _loop(a, 0.38)
 		"rise": a = "rise"; i = _step(a, u)
-		"chase": if absf(main.hero.m.pos.x - pos.x) > 54: a = "walk"; i = int(stride * 10) % 10
-		"windup": a = "windup" if not low else "draw"; i = _step(a, u * 1.5)
+		"windup": a = "windup" if not low else "draw"; i = _step(a, u)
 		"strike": a = "slam" if not low else "sweep"; i = _step(a, u * 1.5)
 		"recover": a = "lift" if not low else "after"; i = _step(a, maxf(0.0, u * 1.6 - 0.6))
-		"hurt", "stagger": a = "hurt"; i = 0 if u < 0.6 else 1
-		"kneel": a = "kneel"; i = int(t * 6) % 8
-		"impaled": a = "impaled"; i = mini(2, int((length - clock) / 0.09))
-		"dying": a = "death"; i = mini(8, int((length - clock) / 0.08))
+		"hurt", "stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.75)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.27)
+		"dying": a = "death"; i = _step(a, (length - clock) / 0.72)
+	if i < 0: var q := _stand(0.6, "walk"); a = q[0]; i = q[1]
 	_show(a, i); _light(state == "windup" and u > 0.5 and fmod(clock, 0.12) < 0.05)
 
 func _draw() -> void:

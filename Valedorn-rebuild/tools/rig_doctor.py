@@ -33,7 +33,7 @@ def step(t,back=False):
     if t<.6: q=(r*t/.6,0,0)
     else: u=(t-.6)/.4;q=(r*(1-u*u*(3-2*u)),26*sin(pi*u),-16*(1-u)+9*u)
     return (q[0]-(r if back else 0),q[1],q[2])
-A={};c=lambda i,n,o=0:sin(i/n*2*pi+o)
+draw=pose;pose=said(draw);A={};c=lambda i,n,o=0:sin(i/n*2*pi+o)
 A['idle']=(7,[pose(dy=5+4*c(i,12),h=2.5*c(i,12,-.9)+(5 if 7<=i<=9 else 0),la=2*c(i,12,-.6),lamp_a=7*c(i,12,-1.2),ca=0,ph=i/12*2*pi) for i in range(12)])
 A['walk']=(12,[pose(dy=6+5*cos(4*pi*i/12),lean=2.5,h=3*cos(4*pi*i/12-1.2),la=6*c(i,12),lamp_a=16*c(i,12,-1),ca=-13*c(i,12,.4)-4,f=step(i/12),b=step(i/12+.5,True),ph=4*pi*i/12,amp=8,drag=16) for i in range(12)])
 # Every attack comes from something he carries. The lantern on its chain is drawn by the game, so those frames leave the hand empty.
@@ -54,4 +54,7 @@ d=[]
 for i in range(14):
     v=min(1,(i+1)/4);u=np.clip((i-4)/6,0,1)**1.7;d.append(pose(dx=10*v,sink=160*v+24*u,lean=-5*(1-v)+6*v+8*u,h=14*(1-v)-10*v-14*u,la=-20*(1-v)+20*u,lamp_a=20*(1-v)-10*u,ca=-10-44*u,fall=26*u,legs=False,lamp_on=i<8))
 A['death']=(0,d)
+for k in('lash','toss','breathe','plant'): A['after_'+k]=(0,[A[k][1][-1],A['idle'][1][0]])      # from the end of each blow back to standing
+A['gather']=(0,[A['lash'][1][-1],A['whirl'][1][0]])
+A=dense(A,draw,dict(after_lash=12,after_toss=10,after_breathe=11,after_plant=10,gather=8,idle=16,walk=20,whirl=12,breathe=10,unfurl=10,hurt=6,kneel=12,impaled=6,death=22,lash=8,draw=8,toss=9,inhale=10,**{"raise":10},plant=9,scatter=9))
 sheet(sys.argv[2],'doctor',S,A,32)

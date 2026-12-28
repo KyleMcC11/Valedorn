@@ -35,7 +35,9 @@ The game keeps itself whenever you change room, take something or beat a boss. W
 
 ## Enemies built from moving parts
 `tools/rig_pilgrim.py` cuts a painting into parts and poses them. Change the numbers for a pose, run it, and the game picks up the new frames.
-All the enemies are done this way (`rig_doctor.py`, `rig_sister.py`), and so are the heroes at rest (`rig_heroes.py`).
+The Veiled Sister and the Plague Doctor are done this way too (`rig_sister.py`, `rig_doctor.py`).
+`tools/garrison.py` draws the Iron Guard and the Headless General on the same body as the heroes. `tools/atlas.py` packs every movement tightly and fills in the pictures between two poses.
+In `scripts/foe.gd`, `carry()` gives enemies weight (they gather speed, coast to a stop, turn over a few frames), `_stand()` picks standing, setting off or walking, and `STRIDE` ties the legs to the ground covered.
 To finish them with K: parry the Pilgrim; strike the Sister's fire back at her; parry the Doctor or the General once he is nearly spent; parry the Iron Guard.
 The Iron Guard blocks light blows from the front. Strike the General's head back at him to daze him.
 

@@ -46,7 +46,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		return
 	var d := hero.m.pos - pos; var far := absf(d.x); var quick := 1.0 if phase == 1 else 0.8
 	if state in ["idle", "chase"] and far > 6: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	if phase == 1 and hp <= 130 and state in ["chase", "rest"]:
 		phase = 2; last = "rain"; go("unveil", 2.1); Game.sfx("break", 0.4); main.shake = 8; main.say("The blanket falls open. There was never anything in it.")
 		if main.beloved: main.beloved.release()
@@ -59,7 +59,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		"claw_up": if clock <= 0: go("claw", 0.38); Game.sfx("heavy", 0.75)
 		"claw", "back":
 			var u := 1.0 - clock / length; var high := state == "back"
-			if u < 0.6: _walk(face * (190.0 if not high else 70.0) * dt, r)
+			if u < 0.6: _walk(face * (190.0 if not high else 70.0) * _burst(u / 0.6) * dt, r)
 			if not hit_done and u > 0.18 and u < 0.62 and Rect2(pos.x + (-14.0 if face > 0 else 14.0 - REACH), pos.y - (74.0 if not high else 120.0), REACH, 74.0 if not high else 104.0).intersects(hero.body()):
 				hit_done = true
 				if hero.parry_time > 0 and signf(pos.x - hero.m.pos.x) == hero.m.face: main.parried(self); return
@@ -133,27 +133,29 @@ func quiet() -> void:
 	needles.clear(); griefs.clear(); layer.queue_redraw()
 	if main.beloved: main.beloved.release()
 
+var swung := false      # the second blow leaves him somewhere else than the first
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 7) % 10
+	if state != "rest": swung = state == "back"
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase": if absf(main.hero.m.pos.x - pos.x) > 88: a = "glide"; i = int(t * 8) % 10
-		"claw_up": a = "claw_up"; i = _step(a, u * 1.4)
+		"claw_up": a = "claw_up"; i = _step(a, u)
 		"claw": a = "claw"; i = _step(a, u * 1.35)
 		"turn_up": a = "turn_up"; i = _step(a, u)
 		"back": a = "back"; i = _step(a, u * 1.3)
-		"reach": a = "reach"; i = _step(a, u * 1.3)
-		"rain": a = "rain"; i = int(t * 9) % 6
-		"lull_up": a = "lull_up"; i = _step(a, u * 1.3)
-		"lull": a = "lull"; i = int(t * 7) % 8
-		"slam_up": a = "slam_up"; i = _step(a, u * 1.3)
+		"reach": a = "reach"; i = _step(a, u)
+		"rain": a = "rain"; i = _loop(a, 1.50)
+		"lull_up": a = "lull_up"; i = _step(a, u)
+		"lull": a = "lull"; i = _loop(a, 0.88)
+		"slam_up": a = "slam_up"; i = _step(a, u)
 		"slam": a = "slam"; i = _step(a, u * 3.0)
 		"unveil": a = "unveil"; i = _step(a, u * 1.1)
-		"rest": a = "rest"; i = _step(a, u * 1.4)
-		"hurt", "stagger": a = "hurt"; i = 0 if u < 0.6 else 1
-		"kneel": a = "kneel"; i = int(t * 6) % 8
-		"impaled": a = "impaled"; i = mini(2, int((length - clock) / 0.1))
-		"dying": a = "death"; i = mini(8, int((length - clock) / 0.2))
-	if phase == 2 and rig.anims.has(a + "2"): a += "2"
+		"rest": a = "rest3" if swung else "rest"; i = _step(a, u * 1.4)
+		"hurt", "stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.75)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.30)
+		"dying": a = "death"; i = _step(a, (length - clock) / 1.80)
+	if i < 0: var q := _stand(0.6, "glide"); a = q[0]; i = q[1]
+	if phase == 2: a = "set_2" if a == "set" else (a + "2" if rig.anims.has(a + "2") else a)
 	_show(a, i); _light(state in ["claw_up", "turn_up", "reach", "slam_up", "lull_up"] and clock < 0.26 and fmod(clock, 0.1) < 0.05)
 	if flash > 0.05: mat.set_shader_parameter("flash", 0.32)      # two of them strike her at once; a full flash would never stop
 	if state == "dying": mat.set_shader_parameter("fade", clampf(1.0 - clock / 1.6, 0, 1))

@@ -2,6 +2,7 @@
 Famine, and the Starved Reapers who still work his fields. python3 smith.py <art folder>"""
 import sys,json,numpy as np,cv2
 from PIL import Image
+from atlas import pack,loop as turning,flow,gather,flinch
 O=sys.argv[1]+'/'
 hx=lambda s:np.array([[int(c[i:i+2],16) for i in(0,2,4)] for c in s.split()],np.float32)
 BONE,ROBE,STRAW,STEEL,WOOD,VOID,EMBER,SKIN=range(8)
@@ -106,10 +107,15 @@ def mix(A,B,u):
     d={}
     for k in set(A)|set(B):
         a,b=A.get(k,B.get(k)),B.get(k,A.get(k))
-        d[k]=(b if u>.5 else a) if k in('free','side','elbow','dep') else tuple(np.array(a,float)*(1-u)+np.array(b,float)*u) if isinstance(a,tuple) else a*(1-u)+b*u
+        d[k]=(b if u>.5 else a) if k in('free','side','elbow','dep','who','page') else tuple(np.array(a,float)*(1-u)+np.array(b,float)*u) if isinstance(a,tuple) else a*(1-u)+b*u
     return d
 ez=lambda u:u*u*(3-2*u)
-def seq(n,*keys): return [mix(keys[min(len(keys)-2,int(i/(n-1.)*(len(keys)-1)))],keys[min(len(keys)-2,int(i/(n-1.)*(len(keys)-1)))+1],ez(i/(n-1.)*(len(keys)-1)-min(len(keys)-2,int(i/(n-1.)*(len(keys)-1))))) for i in range(n)]
+class Keys(list): keys=()
+def seq(n,*keys):
+    """the poses a movement passes through; sheet() draws the curve that joins them"""
+    o=Keys(flow(keys,n));o.keys=keys;return o
+def each(f,ps):
+    o=Keys(f(p) for p in ps);o.keys=tuple(f(p) for p in getattr(ps,'keys',()));return o
 def breathe(B,n,amp=1.6): return [mk(**{**B,'chest':(B['chest'][0]+np.sin(i/n*6.283)*.7,B['chest'][1]+np.sin(i/n*6.283)*amp),'head':(B['head'][0]+np.sin(i/n*6.283-.5)*1.1,B['head'][1]+np.sin(i/n*6.283-.6)*amp*1.2),'M':(B['M'][0],B['M'][1]+np.sin(i/n*6.283-.3)*amp*.6),'sway':np.sin(i/n*6.283-1)*1.1}) for i in range(n)]
 def walk(n,B,step=20,lift=9):
     o=[]
@@ -258,16 +264,29 @@ def mourn(P,w,h,foot,k,who):
     for j in range(4): q=hd+hf*(4.8+j*1.5)-hu*(5+j*.3);c.limb(q,q-hu*.9,.55,.5,VOID,37)
     c.path([hd+hf*8.4-hu*.4,hd+hf*8.8-hu*5,hd+hf*7.6-hu*13],.8,.5,RED,41,.05);bare>.3 and c.ball(hd+hf*8.2+hu*1.6,1.2,1.2,EMBER,44,.1)
     return c.done(LOOK[who])
+LOOPS=('idle','walk','glide','kneel','pray','shed','hour','rain','lull','hold','gape')
+DRAWN=('windup','reap_up','hook_up','claw_up','lift','draw','spread','raise','reach','lull_up','slam_up','aim')      # drawn back before a blow
+def full(anims,big):
+    """many pictures from few poses"""
+    o={}
+    for q,ps in anims.items():
+        b=q.rstrip('2');base=anims.get('idle'+q[len(b):],anims['idle'])[0];k=getattr(ps,'keys',())
+        if b in LOOPS: o[q]=turning(ps,(16 if len(ps)>4 else 8) if b!='walk' else (20 if len(ps)==10 else 16))
+        elif b=='hurt': o[q]=flinch(base,ps[0],8)
+        elif b in DRAWN and len(k)==2: o[q]=gather(k[0],k[1],14)
+        elif k: o[q]=flow(k,dict(death=20,rest=12,recover=12,turn_up=8,back=12).get(b,14 if len(ps)>5 else 11))
+        else: o[q]=flow(ps,max(6,int(len(ps)*1.5)),.0)
+    if 'walk' in o:
+        for q in range(4): o['set'+(str(q) if q else '')]=flow([o['walk'][q*len(o['walk'])//4],o['idle'][0]],6)      # coming to rest, from wherever the legs were
+    if 'glide' in o:
+        for e in('','_2'): o['set'+e]=flow([o['glide'+e[1:]][0],o['idle'+e[1:]][0]],7)
+    return o
 def sheet(name,w,h,foot,k,anims,cols=8,fn=None):
     if len(sys.argv)>2 and name not in sys.argv[2:]: return
-    fr=[];info={}
-    for q,(ps) in anims.items(): info[q]=dict(start=0,count=len(ps),frames=list(range(len(fr),len(fr)+len(ps))));fr+=[(fn or dict(hushed=hush,death=grim,mother=mourn).get(name,pose))(p,w,h,foot,k,name) for p in ps]
-    rows=(len(fr)+cols-1)//cols;A=np.zeros((rows*h,cols*w,4),np.uint8);B=A.copy()
-    for i,(a,b) in enumerate(fr):
-        y,x=i//cols*h,i%cols*w;A[y:y+h,x:x+w]=a;B[y:y+h,x:x+w]=b
-        if a[0,:,3].any() or a[:,0,3].any() or a[:,-1,3].any(): print(name,'touches the edge',i,[q for q in info if i in info[q]['frames']])
-    Image.fromarray(A).save(O+name+'.png');Image.fromarray(B).save(O+name+'_n.png');json.dump(dict(w=w,h=h,cols=cols,rows=rows,foot=list(foot),anims=info),open(O+name+'.json','w'));print(name,len(fr),A.shape)
-sheet('famine',336,216,(180,208),1.0,dict(idle=breathe(ST,10),walk=walk(10,ST),reap_up=seq(6,ST,back),reap=seq(7,back,thru,low,past),turn_up=seq(4,past,mk(**{**past,'side':1})),back=seq(6,mk(**{**past,'side':1}),rise,over),lift=seq(6,ST,high),plant=seq(5,high,plant,plant),draw=seq(5,ST,draw0),gape=breathe(gape,6,2.6),rest=seq(5,past,ST),hurt=[ouch,mix(ouch,ST,.4)],kneel=breathe(down,8),impaled=[stab,mix(stab,down,.3),mix(stab,down,.6)],death=seq(9,stab,d1,d2)))
+    fr=[];info={};draw=fn or dict(hushed=hush,death=grim,mother=mourn).get(name,pose)
+    for q,ps in full(anims,'').items(): info[q]=dict(start=len(fr),count=len(ps));fr+=[draw(p,w,h,foot,k,name) for p in ps]
+    pack(O,name,fr,w,h,foot,info,4096 if w>300 else 2048)
+sheet('famine',336,216,(180,208),1.0,dict(idle=breathe(ST,10),walk=walk(10,ST),reap_up=seq(6,ST,back),reap=seq(7,back,thru,low,past),turn_up=seq(4,past,mk(**{**past,'side':1})),back=seq(6,mk(**{**past,'side':1}),rise,over),lift=seq(6,ST,high),plant=seq(5,high,plant,plant),draw=seq(5,ST,draw0),gape=breathe(gape,6,2.6),rest=seq(5,past,ST),rest3=seq(6,over,ST),hurt=[ouch,mix(ouch,ST,.4)],kneel=breathe(down,8),impaled=[stab,mix(stab,down,.3),mix(stab,down,.6)],death=seq(9,stab,d1,d2)))
 hop=dict(hem=.8)
 sheet('reaper',190,120,(100,114),.58,dict(idle=breathe(ST,8,2.2),walk=walk(10,ST,24,12),windup=seq(6,ST,back),strike=seq(6,back,thru,low,past),recover=seq(5,past,ST),hurt=[ouch,mix(ouch,ST,.4)],kneel=breathe(down,8),impaled=[stab,mix(stab,down,.3),mix(stab,down,.6)],death=seq(9,stab,d1,d2)))
 HS=dict(hip=(0,46),chest=(4,80),head=(12,97),M=(27,58),a=91,f1=(8,0),f2=(-9,0),look=-14,sway=0,dep=20,grip=48,eye=1.)
@@ -292,9 +311,9 @@ dp2={**dp,'side':-1};dr=dm(hip=(4,57),chest=(10,95),head=(24,115),M=(44,82),a=62
 dw=dm(hip=(-2,64),chest=(0,104),head=(9,126),M=(30,92),a=84,N=(-30,98),free=1,look=8,sway=-2,wing=1.);dh=dm(hip=(-1,63),chest=(1,103),head=(9,126),M=(24,122),a=90,N=(28,74),free=1,look=16,sway=-1,wing=.45)
 dx=dm(hip=(-7,57),chest=(-10,94),head=(-3,115),M=(26,76),a=106,look=20,sway=5,wing=.3);dk=dm(hip=(-4,26),chest=(12,62),head=(28,74),M=(36,48),a=92,look=-34,wing=.1);di=dm(hip=(-5,30),chest=(4,67),head=(13,87),M=(34,52),a=100,look=24,wing=.55)
 de1=dm(hip=(-3,22),chest=(10,56),head=(23,71),M=(32,40),a=96,look=-30,wing=.3,N=(20,52),free=1);de2=dm(hip=(-4,16),chest=(8,48),head=(20,57),M=(34,16),a=8,look=-46,wing=0.,N=(18,40),free=1);v2=lambda q:{**q,'veil':1.}
-AN=dict(idle=hover(DS,10),glide=hover(gl,10),hook_up=seq(6,DS,db),hook=seq(7,db,dt,dl,dp),turn_up=seq(4,dp,dp2),back=seq(6,dp2,dr,do),spread=seq(6,DS,dw),shed=hover(dw,6,2.2,1.),**{'raise':seq(6,DS,dh)},hour=hover(dh,6,1.4,1.),rest=seq(5,dp,DS),hurt=[dx,mix(dx,DS,.4)],kneel=hover(dk,8))
-A2={q+'2':[v2(p) for p in ps] for q,ps in AN.items()}
-sheet('death',360,240,(182,212),1.0,dict(**AN,**A2,unveil=seq(5,DS,dh)+[v2(dh)]*4+seq(3,v2(dh),v2(dw)),impaled=[v2(p) for p in(di,mix(di,dk,.3),mix(di,dk,.6))],death=[v2(p) for p in seq(9,di,de1,de2)]),10)
+AN=dict(idle=hover(DS,10),glide=hover(gl,10),hook_up=seq(6,DS,db),hook=seq(7,db,dt,dl,dp),turn_up=seq(4,dp,dp2),back=seq(6,dp2,dr,do),spread=seq(6,DS,dw),shed=hover(dw,6,2.2,1.),**{'raise':seq(6,DS,dh)},hour=hover(dh,6,1.4,1.),rest=seq(5,dp,DS),rest3=seq(6,do,DS),hurt=[dx,mix(dx,DS,.4)],kneel=hover(dk,8))
+A2={q+'2':each(v2,ps) for q,ps in AN.items()}
+sheet('death',360,240,(182,212),1.0,dict(**AN,**A2,unveil=seq(5,DS,dh)+[v2(dh)]*4+seq(3,v2(dh),v2(dw)),impaled=[v2(p) for p in(di,mix(di,dk,.3),mix(di,dk,.6))],death=each(v2,seq(9,di,de1,de2))),10)
 # ---- the Mother of Mourning
 MS=dict(hip=(0,58),chest=(4,97),head=(13,119),M=(27,80),N=(20,72),look=-24,sway=0.,beat=0.,claw=0.,crib=1.,rock=0.,sing=0.,bare=0.,turn=0.)
 mm=lambda **q:{**MS,**q}
@@ -308,6 +327,6 @@ su=mm(hip=(-5,64),chest=(-6,104),head=(3,126),M=(18,152),N=(2,150),look=10,sway=
 mo=mm(hip=(-6,57),chest=(-9,94),head=(-3,116),M=(20,90),N=(14,82),look=16,sway=5,rock=-14);mk_=mm(hip=(-5,24),chest=(11,58),head=(27,70),M=(38,34),N=(30,28),look=-44,sway=1);mi=mm(hip=(-5,28),chest=(3,65),head=(12,86),M=(34,72),N=(-20,60),look=30,crib=0.,claw=.7)
 x1=mm(hip=(-3,22),chest=(10,54),head=(24,68),M=(34,36),N=(26,30),look=-40,crib=1.);x2=mm(hip=(-4,14),chest=(12,42),head=(27,50),M=(36,18),N=(28,14),look=-58,crib=1.,rock=-10)
 gr=lambda q:{**q,'bare':1.,'crib':0.}
-MA=dict(idle=rock(MS,10,1.6,7),glide=rock(mg,10,1.6,5),claw_up=seq(6,MS,cu),claw=seq(7,cu,c1,c2,c3),turn_up=seq(4,c3,mm(**{**c3,'M':(64,16)})),back=seq(6,c3,b1,b2),reach=seq(6,MS,nu),rain=rock(nu,6,2.),lull_up=seq(6,MS,lu),lull=rock(lu,8,1.8,9),slam_up=seq(6,MS,su),slam=seq(5,su,s1,s2,s2),rest=seq(5,c3,MS),hurt=[mo,mix(mo,MS,.4)],kneel=rock(mk_,8,1.2,4))
-MB={q+'2':[gr(p) for p in ps] for q,ps in MA.items()}
-sheet('mother',360,240,(190,212),1.0,dict(**MA,**MB,unveil=seq(6,MS,su)+rock({**nu,'bare':1.},6,2.4),impaled=[gr(p) for p in(mi,mix(mi,mk_,.3),mix(mi,mk_,.6))],death=[{**p,'bare':1-i/8.} for i,p in enumerate(seq(9,mi,x1,x2))]),10)
+MA=dict(idle=rock(MS,10,1.6,7),glide=rock(mg,10,1.6,5),claw_up=seq(6,MS,cu),claw=seq(7,cu,c1,c2,c3),turn_up=seq(4,c3,mm(**{**c3,'M':(64,16)})),back=seq(6,c3,b1,b2),reach=seq(6,MS,nu),rain=rock(nu,6,2.),lull_up=seq(6,MS,lu),lull=rock(lu,8,1.8,9),slam_up=seq(6,MS,su),slam=seq(5,su,s1,s2,s2),rest=seq(5,c3,MS),rest3=seq(6,b2,MS),hurt=[mo,mix(mo,MS,.4)],kneel=rock(mk_,8,1.2,4))
+MB={q+'2':each(gr,ps) for q,ps in MA.items()}
+sheet('mother',360,240,(190,212),1.0,dict(**MA,**MB,unveil=seq(6,MS,su)+rock({**nu,'bare':1.},6,2.4),impaled=[gr(p) for p in(mi,mix(mi,mk_,.3),mix(mi,mk_,.6))],death=seq(9,{**mi,'bare':1.},{**x1,'bare':.5},{**x2,'bare':0.})),10)

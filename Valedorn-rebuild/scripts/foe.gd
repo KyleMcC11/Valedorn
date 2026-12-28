@@ -13,11 +13,11 @@ const INFO := {
 	hound = {hp = 8, w = 150, h = 90, speed = 138.0, name = "Gallows Hound", wide = 54, tall = 42, core = 16, fall = 1.5},
 	archer = {hp = 10, w = 150, h = 110, speed = 50.0, name = "The Last Arbalest", wide = 36, tall = 72, core = 13, fall = 1.6},
 	unwed = {hp = 12, w = 190, h = 140, speed = 60.0, name = "The Unwed", wide = 42, tall = 64, core = 14, fall = 1.7},
-	death = {hp = 178, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
+	death = {hp = 188, w = 360, h = 240, speed = 56.0, name = "Death, the Last Shepherd", wide = 68, tall = 138, core = 28, fall = 4.0, boss = true, last = "\"Then it is done,\" he says. \"Hold on to each other.\""},
 	mother = {hp = 240, w = 360, h = 240, speed = 52.0, name = "Vaelith, the Mother of Mourning", wide = 72, tall = 150, core = 30, fall = 4.4, boss = true, last = "\"But who will hold them,\" she says, \"if I put them down?\""},
 	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 62, tall = 130, core = 28, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
 	doctor = {hp = 70, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 56, tall = 96, core = 22, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
-	general = {hp = 66, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 18, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
+	general = {hp = 74, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 48, tall = 80, core = 18, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
 var kind := "pilgrim"
 var main: Node
 var pos := Vector2.ZERO
@@ -36,7 +36,8 @@ var lamp: PointLight2D
 var push := 0.0
 var floats := false
 var boss := false
-var rig := {}            # frame lists for enemies drawn in moving parts; empty for the simpler ones
+var rig := {}            # where each picture lies on the sheet, and which make up each movement
+var cell := 0            # the picture showing
 var stride := 0.0
 var lift := 0.0          # smooths single steps
 var shown := INF
@@ -48,15 +49,14 @@ var world := -1          # 0: only among the living. 1: only among the dead. -1:
 func absent() -> bool: return world >= 0 and main.hero.m.elara != (world == 1) and not state in ["dying", "impaled"]
 const PARTED := {pilgrim = preload("res://art/pilgrim.json"), sister = preload("res://art/sister.json"), doctor = preload("res://art/doctor.json"),
 	widow = preload("res://art/widow.json"), guard = preload("res://art/guard.json"), reaper = preload("res://art/reaper.json"), hushed = preload("res://art/hushed.json"), death = preload("res://art/death.json"), mother = preload("res://art/mother.json"), famine = preload("res://art/famine.json"), hound = preload("res://art/hound.json"), archer = preload("res://art/archer.json"), unwed = preload("res://art/unwed.json"), general = preload("res://art/general.json")}
-const STRIDE := {pilgrim = 26.0, sister = 60.0, widow = 60.0, doctor = 34.0, guard = 30.0, reaper = 44.0, hushed = 30.0, death = 60.0, mother = 60.0, famine = 76.0, hound = 92.0, archer = 34.0, unwed = 60.0, general = 46.0}
+const STRIDE := {pilgrim = 26.0, sister = 60.0, widow = 60.0, doctor = 34.0, guard = 33.0, reaper = 56.0, hushed = 36.0, death = 60.0, mother = 60.0, famine = 80.0, hound = 78.0, archer = 39.0, unwed = 60.0, general = 65.0}     # ground covered by one full turn of the legs
 const WEAK := 15          # a boss can only be finished once he is this worn down
 
 func setup(k: String, p: Vector2, owner_main: Node) -> void:
 	floats = k in ["sister", "widow", "unwed"]; boss = INFO[k].has("boss")
 	kind = k; pos = p; home = p; main = owner_main; hp = INFO[k].hp; z_index = 4; t = randf() * 5
-	spr = Sprite2D.new(); spr.texture = RoomView.art(k); spr.hframes = 14; spr.offset = Vector2(0, -INFO[k].h / 2.0 + 4.0 * float(PARTED.has(k))); add_child(spr)
-	if PARTED.has(k):
-		rig = PARTED[k].data; spr.hframes = int(rig.cols); spr.vframes = int(rig.rows)
+	spr = Sprite2D.new(); spr.texture = RoomView.art(k); spr.region_enabled = true; add_child(spr); look_x = face
+	rig = PARTED[k].data; _show("idle", 0)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/figure.gdshader"); spr.material = mat
 	mat.set_shader_parameter("rim", 0.8 if Game.fx[5] else 0.0); mat.set_shader_parameter("lift", 1.08)
 	mat.set_shader_parameter("rim_color", Color(0.4, 0.8, 0.95) if k == "sister" else Color(1, 0.65, 0.4))
@@ -80,6 +80,9 @@ const VOICE := {pilgrim = ["groan", 1.0], sister = ["wail", 1.25], widow = ["wai
 func go(s: String, time := 0.0) -> void:
 	if main != null and VOICE.has(kind) and s in ["windup", "dying"] and state != s: Game.sfx(VOICE[kind][0], VOICE[kind][1] * (0.7 if s == "dying" else 1.0))
 	elif kind in ["hound", "unwed"] and s == "dying" and state != s: Game.sfx("growl" if kind == "hound" else "wail", 0.7)
+	left = 0.0
+	if going and time > 0.3 and not s in ["chase", "idle", "hurt", "stagger", "kneel", "dying", "impaled"]: leaving = 0.1; left = 0.1 / time; leg = _leg()
+	else: leaving = 0.0
 	state = s; clock = time; length = maxf(time, 0.01); hit_done = false
 
 ## Down on his knees after a parry: one press ends it.
@@ -93,7 +96,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		if clock <= 0: queue_free()
 		return
 	if state in ["idle", "chase"] and far > 4: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	match state:
 		"idle":
 			if far < 240 and absf(d.y) < 110 and not hero.dead: go("chase", 0.5)
@@ -126,7 +129,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 				else: Game.sfx("heavy", 0.8)
 		"strike":
 			if not floats and attack in [0, 2]:
-				_walk(face * (120 if attack == 0 else 330) * dt, r)
+				_walk(face * (120 if attack == 0 else 330) * _burst(1.0 - clock / length) * dt, r)
 				var w := 46.0 if kind == "pilgrim" else 58.0
 				if not hit_done and Rect2(pos.x + (0.0 if face > 0 else -w), pos.y - 58, w, 58).intersects(hero.body()):
 					hit_done = true
@@ -168,10 +171,53 @@ func _settle(dt: float, r: Room) -> void:
 		pos.y = floorf((pos.y - 2) / 20) * 20.0
 	var g := _ground(r); pos.y = minf(g, pos.y + 300 * dt) if pos.y < g else g
 
+# ---- weight. While he hunts, a foe only wishes to walk: his body takes time to set off, to stop, and to turn round.
+var pace := 0.0
+var wish := 0.0
+var blocked := false
+var going := false
+var setting := 0.0
+var halting := 0.0
+var leaving := 0.0       # a blow begun in mid-stride first brings the feet under him
+var left := 0.0
+var leg := ""
+func _leg() -> String: var q := roundi(fposmod(stride, 1.0) * 4.0) % 4; return "" if q == 0 or not rig.anims.has("set1") else str(q)
+var look_x := -1.0       # which way he is seen to face: passes through nothing on its way round
 func _walk(dx: float, r: Room) -> void:
+	if state == "chase": wish += dx
+	else: _move(dx, r)
+func carry(dt: float, r: Room) -> void:
+	var hunting := state == "chase"; var want := wish / dt if hunting else 0.0; wish = 0.0; setting -= dt; halting -= dt; leaving -= dt
+	if state in ["hurt", "kneel", "stagger", "dying", "impaled", "idle"]: pace = 0.0
+	pace = move_toward(pace, want, float(INFO[kind].speed) * (5.5 if hunting else 12.0) * dt)
+	if pace != 0.0:
+		var x := pos.x; _move(pace * dt, r); blocked = absf(pos.x - x) < 0.001; if setting <= 0.0: stride += (pos.x - x) * face / STRIDE[kind]
+		if blocked: pace = 0.0
+	var now := hunting and absf(pace) > 14.0 and (not floats or pace * face > 0.0)
+	if now != going:
+		going = now
+		if now: setting = 0.12; stride = 0.0
+		else: halting = 0.18; leg = _leg()
+## A blow carries him most at its start. Over its whole length it comes to the same distance.
+func _burst(u: float) -> float: return 1.5 - clampf(u, 0.0, 1.0)
+## Standing, setting off, walking, coming to rest.
+func _stand(rate: float, walk := "walk") -> Array:
+	var n := int(rig.anims.set.count)
+	if going:
+		if setting > 0.0: return ["set", int(setting / 0.12 * (n - 1))]
+		return [walk, _loop(walk, 0.8) if floats or walk == "glide" else int(fposmod(stride, 1.0) * int(rig.anims[walk].count))]
+	if halting > 0.0 and state == "chase": return ["set" + leg, int((1.0 - halting / 0.18) * n)]
+	return ["idle", _loop("idle", rate)]
+var looping := ""
+var began := 0.0
+## A movement that repeats, so many times a second, always from its beginning.
+func _loop(a: String, rate: float) -> int:
+	if looping != a: looping = a; began = t
+	return int(fposmod((t - began) * rate, 1.0) * int(rig.anims[a].count))
+
+func _move(dx: float, r: Room) -> void:
 	var x := pos.x + dx; var cx := floori((x + signf(dx) * 16) / 20)
 	if x < 30 or x > r.size().x - 30: return
-	if state == "chase": stride += absf(dx) / STRIDE[kind]
 	if not floats:
 		var cy := floori((pos.y - 6) / 20)
 		if r.slope(floori(pos.x / 20), floori((pos.y - 0.5) / 20)) or r.slope(floori(x / 20), floori((pos.y + 0.5) / 20)):
@@ -195,7 +241,7 @@ func hurt(n: int, from: float, strong: bool) -> void:
 	if hp <= 0:
 		go("dying", INFO[kind].fall); main.felled(self)
 	elif state == "kneel": pass
-	elif not boss and strong and state != "strike": go("stagger" if rig.is_empty() else "hurt", 0.5)
+	elif not boss and strong and state != "strike": go("hurt", 0.5)
 	elif not boss and state in ["chase", "recover"] and flinched < 2.0: flinched += 1.0; go("hurt", 0.24)      # two in a row stop him; then he sets his teeth
 	elif state == "idle": go("chase", 0.4)
 
@@ -206,49 +252,24 @@ func _process(dt: float) -> void:
 		mat.set_shader_parameter("rim_color", Color(1, 0.75, 0.35) if world == 0 else Color(0.35, 0.85, 1))
 	if shown != INF and absf(pos.y - shown) > 6.0 and absf(pos.y - shown) < 24.0 and not floats and not boss: lift = shown - pos.y
 	lift = clampf(move_toward(lift, 0.0, 200.0 * dt), -20.0, 9.0); shown = pos.y
-	position = (pos + Vector2(0, lift)).round(); spr.flip_h = face > 0
-	if not rig.is_empty(): _pose_parts(); return
-	var f := int(t * (9 if state == "chase" else 6)) % 8
-	match state:
-		"windup": f = 8 if clock > 0.3 else 9
-		"strike": f = 10 if clock > 0.14 else 11
-		"recover": f = 12
-		"stagger", "dying": f = 13
-	spr.frame = f
-	var warn := state == "windup" and fmod(clock, 0.14) < 0.07
-	mat.set_shader_parameter("flash", 0.9 if flash > 0 else (0.35 if warn else 0.0))
-	mat.set_shader_parameter("flash_color", Color(1, 0.95, 0.9) if flash > 0 else Color(1, 0.2, 0.15))
-	mat.set_shader_parameter("fade", clampf(1.0 - clock / 0.7, 0, 1) if state == "dying" else 0.0)
-	if lamp: lamp.position = Vector2(face * 24, -50 if kind == "sister" else -40); lamp.energy = 0.32 + 0.05 * sin(t * 9) + (0.5 if state == "windup" else 0.0)
-	queue_redraw()
+	position = (pos + Vector2(0, lift)).round(); look_x = move_toward(look_x, face, dt * (15.0 if state in ["idle", "chase"] else 28.0)); spr.flip_h = look_x > 0; spr.scale.x = maxf(0.3, absf(look_x))
+	_pose_parts()
 
 ## Picks a frame. Wind-ups linger, blows are quick, and each attack has its own drawings.
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var ran := length - clock; var a := "idle"; var i := int(t * 7) % 12
-	var walks: bool = state == "chase" and (floats or absf(main.hero.m.pos.x - pos.x) > 46)
+	var u := clampf(1.0 - clock / length, 0, 0.999); var ran := length - clock; var a := "idle"; var i := -1
 	match state:
-		"idle", "chase", "none":
-			if floats: a = "walk" if walks else "idle"; i = int(t * 9.5) % 12
-			elif walks: a = "walk"; i = int(stride * 12) % 12
-			elif kind == "pilgrim": i = int(t * 6) % 8
-		"windup":
-			a = "windup"
-			if kind == "doctor": a = ["windup", "lamp_up", "crouch", "call"][attack]
-			var n := int(rig.anims[a].count); i = mini(n - 1, int(u * 1.7 * n)); if i >= n - 2: i = n - 2 + int(t * 9) % 2
-		"strike":
-			a = "strike"
-			if kind == "doctor": a = ["strike", "lamp_throw", "dash", "call"][attack]
-			var n := int(rig.anims[a].count); i = mini(n - 1, int(ran / (0.045 if a != "dash" else 0.08))); if a == "call": i = 4 + int(t * 9) % 4
+		"windup": a = "windup"; i = _step(a, u * 1.25)
+		"strike": a = "strike"; i = _step(a, ran / 0.225)
 		"recover":
-			if kind == "doctor" and attack in [1, 3]: a = "idle"
-			elif u > 0.45 or floats: a = "recover"; i = int((u - 0.45) / 0.55 * 5) if not floats else mini(4, int(u * 7))
-			else: a = "strike"; i = 4
-		"hurt": a = "hurt"; i = 0 if u < 0.5 else 1
-		"kneel": a = "kneel"; i = int(t * 7) % 8
-		"impaled": a = "impaled"; i = mini(2, int(ran / 0.09))
-		"dying": a = "death"; i = mini(int(rig.anims.death.count) - 1, int(ran / 0.075))
-	spr.frame = int(rig.anims[a].start) + i
-	var foot: Array = rig.foot; spr.offset = Vector2((rig.w / 2.0 - foot[0]) * -face, rig.h / 2.0 - foot[1])
+			if u > 0.45 or floats: a = "recover"; i = _step(a, (u - 0.45) / 0.55 if not floats else u * 1.3)
+			else: a = "strike"; i = _step(a, 0.99)
+		"hurt", "stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.85)
+		"impaled": a = "impaled"; i = _step(a, ran / 0.27)
+		"dying": a = "death"; i = _step(a, ran / 0.9)
+	if i < 0: var q := _stand(0.75); a = q[0]; i = q[1]
+	_show(a, i)
 	var warn := state == "windup" and u > 0.5 and fmod(clock, 0.12) < 0.05
 	mat.set_shader_parameter("flash", 0.85 if flash > 0.05 else (0.4 if warn else 0.0))
 	mat.set_shader_parameter("flash_color", Color(1, 0.95, 0.9) if flash > 0.05 else Color(1, 0.2, 0.15))
@@ -259,17 +280,17 @@ func _pose_parts() -> void:
 
 func _draw() -> void:
 	if not floats: draw_rect(Rect2(-18, -1, 36, 2), Color(0, 0, 0, 0.35))
-	if rig.is_empty() and state == "strike" and attack in [0, 2] and not floats:
-		for i in 16:
-			var a := lerpf(-1.2, 0.8, i / 16.0); draw_rect(Rect2((Vector2(cos(a) * 46 * face, sin(a) * 40 - 32)).round(), Vector2(3, 2)), Color(2, 0.7, 0.4, 0.8))
 
 # ---- shared by the enemies that have scripts of their own
 
-func _step(a: String, u: float) -> int: return mini(int(rig.anims[a].count) - 1, int(u * int(rig.anims[a].count)))
+func _step(a: String, u: float) -> int: return clampi(int((u - left) / (1.0 - left) * int(rig.anims[a].count)), 0, int(rig.anims[a].count) - 1)
 
 func _show(a: String, i: int) -> void:
-	var d: Dictionary = rig.anims[a]; spr.frame = int(d.frames[i % d.frames.size()]) if d.has("frames") else int(d.start) + i
-	var foot: Array = rig.foot; spr.offset = Vector2((rig.w / 2.0 - foot[0]) * -face, rig.h / 2.0 - foot[1])
+	if leaving > 0.0: a = "set" + leg + ("_2" if a.ends_with("2") and rig.anims.has("set_2") else ""); i = int((1.0 - leaving / 0.1) * 6)
+	var d: Dictionary = rig.anims[a]; cell = int(d.start) + clampi(i, 0, int(d.count) - 1); place(spr, rig, cell, look_x > 0)
+## Puts a picture where it belongs, its foot on the origin.
+static func place(s: Sprite2D, of: Dictionary, n: int, turned: bool) -> void:
+	var q: Array = of.cells[n]; var foot: Array = of.foot; s.region_rect = Rect2(q[0], q[1], q[2], q[3]); s.offset = Vector2((q[4] + q[2] / 2.0 - foot[0]) * (-1.0 if turned else 1.0), q[5] + q[3] / 2.0 - foot[1])
 
 func _light(warn: bool) -> void:
 	mat.set_shader_parameter("flash", 0.85 if flash > 0.05 else (0.4 if warn else 0.0)); mat.set_shader_parameter("flash_color", Color(1, 0.95, 0.9) if flash > 0.05 else Color(1, 0.3, 0.15))

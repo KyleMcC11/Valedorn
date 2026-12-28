@@ -2,6 +2,7 @@
 import json,numpy as np,cv2
 from PIL import Image
 from math import sin,cos,pi
+from atlas import pack,loop,flow
 def load(path,box):
     a=np.array(Image.open(path).convert('RGBA')).astype(np.float32)[box[1]:box[3],box[0]:box[2]];a[...,:3]*=a[...,3:]/255;return a
 def mask(shape,*polys):
@@ -36,17 +37,30 @@ class Stage:
     def floor(s,C,y): C[int(s.o[1,2]+y):]=0;return C
     def small(s,C,sharp=.75):
         q=cv2.resize(C,(s.cw,s.ch),interpolation=cv2.INTER_AREA);al=q[...,3]/255;rgb=q[...,:3]/np.maximum(al[...,None],1e-3);b=cv2.GaussianBlur(rgb,(0,0),1);return np.clip((rgb+(rgb-b)*sharp)*1.1+4,0,255),al>.45
+def said(f):
+    """remember how a figure was posed, and draw it later"""
+    import inspect;d={k:v.default for k,v in inspect.signature(f).parameters.items()};return lambda **q:{**d,**q}
+def dense(anims,draw,more,loops=('idle','walk','whirl','breathe','unfurl','kneel')):
+    """many pictures from few poses"""
+    o={}
+    for k,(fps,ps) in anims.items():
+        n=more.get(k,len(ps)*2)
+        if k=='hurt': ps=ps+[anims['idle'][1][0]]
+        if k=='strike' and ps[0].get('smear') is None: ps=flow([anims['windup'][1][-1],ps[0]],4,.0)[1:-1]+ps
+        o[k]=(fps,[draw(**p) for p in (loop(ps,n) if k in loops else flow(ps,n,.0))])
+    w=loop(anims['walk'][1],4)
+    for q in range(4): o['set'+(str(q) if q else '')]=(0,[draw(**p) for p in flow([w[q],anims['idle'][1][0]],6)])
+    return o
 def sheet(out,name,stage,anims,colors=30,cols=8):
     small=[];info={}
     for k,(fps,fr) in anims.items(): info[k]=dict(start=len(small),count=len(fr),fps=fps);small+=[stage.small(c) for c in fr]
     n=len(small);px=np.concatenate([r[m] for r,m in small]).astype(np.uint8);pal=np.array(Image.fromarray(px[None]).quantize(colors,method=0,kmeans=2).getpalette()[:colors*3],np.float32).reshape(-1,3)
-    CW,CH=stage.cw,stage.ch;rows=(n+cols-1)//cols;S=np.zeros((rows*CH,cols*CW,4),np.uint8);N=np.zeros_like(S)
+    CW,CH=stage.cw,stage.ch;out_=[]
     for i,(r,m) in enumerate(small):
         c,l,st,_=cv2.connectedComponentsWithStats(m.astype(np.uint8),connectivity=8)
         for j in range(1,c):
             if st[j,4]<5: m[l==j]=False
         f=((r[:,:,None]-pal[None,None])**2*np.array([1,1.3,.8])).sum(3).argmin(2);r=pal[f];e=(cv2.dilate(m.astype(np.uint8),np.array([[0,1,0],[1,1,1],[0,1,0]],np.uint8))>0)&~m;r[e]=(13,9,16);a=m|e
-        y,x=i//cols*CH,i%cols*CW;S[y:y+CH,x:x+CW]=np.dstack([r,a*255])
-        h=np.sqrt(np.minimum(cv2.distanceTransform(a.astype(np.uint8),cv2.DIST_L2,3),10))*1.3+r.mean(2)*.035;h=cv2.GaussianBlur(h.astype(np.float32),(0,0),.7);gx,gy=cv2.Sobel(h,cv2.CV_32F,1,0)/4,cv2.Sobel(h,cv2.CV_32F,0,1)/4;v=np.dstack([-gx,gy,np.ones_like(gx)]);v/=np.linalg.norm(v,axis=2,keepdims=True);N[y:y+CH,x:x+CW]=np.dstack([(v*.5+.5)*255,a*255])
-        if a[0].any() or a[:,0].any() or a[:,-1].any(): print(name,'touches the edge: frame',i,[k for k,q in info.items() if q['start']<=i<q['start']+q['count']])
-    Image.fromarray(S).save(f'{out}/{name}.png');Image.fromarray(N).save(f'{out}/{name}_n.png');json.dump(dict(w=CW,h=CH,cols=cols,rows=rows,foot=list(stage.at),anims=info,**(dict(points=stage.points) if stage.points else {})),open(f'{out}/{name}.json','w'));print(name,n,'frames')
+        S=np.dstack([r,a*255]).astype(np.uint8)
+        h=np.sqrt(np.minimum(cv2.distanceTransform(a.astype(np.uint8),cv2.DIST_L2,3),10))*1.3+r.mean(2)*.035;h=cv2.GaussianBlur(h.astype(np.float32),(0,0),.7);gx,gy=cv2.Sobel(h,cv2.CV_32F,1,0)/4,cv2.Sobel(h,cv2.CV_32F,0,1)/4;v=np.dstack([-gx,gy,np.ones_like(gx)]);v/=np.linalg.norm(v,axis=2,keepdims=True);out_.append((S,np.dstack([(v*.5+.5)*255,a*255]).astype(np.uint8)))
+    pack(out,name,out_,CW,CH,stage.at,info,**(dict(points=stage.points) if stage.points else {}))

@@ -85,4 +85,21 @@ func _ready() -> void:
 		if v0 > -100 and h.m.vel.y < -300: bounced += 1
 	_free(); Input.action_release("down"); check(bounced >= 2 and foe.hp < 60, "a strike downward throws them back up, again and again (%d)" % bounced)
 	await wait(60); foe.hp = 60; foe.pos = Vector2(520, 215); foe.floats = true; h.m.pos = Vector2(520, 300); await wait(3); Input.action_press("up"); await tap("light"); await wait(16); Input.action_release("up"); check(foe.hp < 60, "a strike upward reaches what is overhead")
+	print("The way the others move")
+	for q in ["pilgrim", "guard", "reaper", "hound", "archer", "sister"]:
+		await put("Undercrypt", Vector2(300, 300)); h = main.hero; h.safe_time = 999
+		for f in main.foes: f.queue_free()
+		main.foes.clear(); var f: Foe = {guard = Guard, reaper = Reaper, hound = Hound, archer = Arbalest}.get(q, Foe).new(); f.setup(q, Vector2(700 if q != "archer" else 760, 300 if q != "sister" else 270), main); main.add_child(f); main.foes.append(f); f.go("chase", 99.0); await wait(1)
+		var top := 0.0; var jolt := 0.0; var was: float = f.pos.x; var v0 := 0.0; var seen := {}; var ticks := 0; var full := 0; var speed: float = Foe.INFO[q].speed
+		for i in 70:
+			await wait(1); f.clock = 99.0
+			if f.state != "chase": break
+			var v: float = (f.pos.x - was) * 60.0; was = f.pos.x; jolt = maxf(jolt, absf(v - v0)); v0 = v; seen[f.cell] = true; ticks += 1
+			if full == 0 and absf(v) > speed * 0.95: full = ticks
+		check(full >= 6 and full <= 20 and jolt < speed * 0.2, "%s gathers speed (%d frames, never more than %d%% at once)" % [q, full, roundi(jolt / speed * 100)]); check(seen.size() >= 14, "through %d pictures" % seen.size())
+		h.m.pos.x = f.pos.x + 90; var narrow := 9.0; var turned := 0
+		for i in 20:
+			await wait(1); f.clock = 99.0; narrow = minf(narrow, f.spr.scale.x)
+			if turned == 0 and f.look_x >= 1.0: turned = i + 1
+		check(narrow < 0.6 and turned >= 4 and turned <= 12, "and turns round in %d frames" % turned)
 	print("\nFEEL: ", "all passed" if fails == 0 else "%d FAILED" % fails); get_tree().quit(fails)

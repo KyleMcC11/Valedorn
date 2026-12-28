@@ -29,8 +29,8 @@ func setup(k: String, p: Vector2, owner_main: Node) -> void:
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; layer.material = m; add_child(layer)
 
 func hand() -> Vector2:
-	var q: Array = rig.points[spr.frame]; var f: Array = rig.foot
-	return pos + Vector2((q[0] - f[0]) * -face, q[1] - f[1])
+	var q: Array = rig.points[cell]; var f: Array = rig.foot
+	return pos + Vector2((q[0] - f[0]) * -look_x, q[1] - f[1])
 
 ## True in the instant a parry would catch the lantern. Used by the tests.
 func parry_due(h: Hero) -> bool: return state == "lash" and clock > 0 and length - clock < 0.12 and absf(h.m.pos.x - pos.x) < 125
@@ -48,7 +48,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	if hero.dead: gone = false; if state != "idle": go("idle"); return
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if state in ["idle", "chase"] and far > 4: face = 1 if d.x > 0 else -1
-	if push != 0 and not gone: _walk(push * dt, r)
+	if push != 0 and not gone: _move(push * dt, r)
 	if phase == 1 and hp <= 36 and state in ["chase", "recover"]:
 		phase = 2; go("unfurl", 1.3); main.shake = 8; Game.sfx("break", 0.6); main.say("The cloak opens. Something inside it is still alive.")
 		for i in 10: _crow(pos + Vector2(randf_range(-20, 20), randf_range(-80, -20)), Vector2(randf_range(-160, 160), randf_range(-190, -70)), 1.6, false)
@@ -209,28 +209,25 @@ func _process(dt: float) -> void:
 	if state in ["whirl", "lash", "gather"] and lamp: lamp.position = lamp_at - position; lamp.energy = 0.9
 	if not trail.is_empty() and not state in ["whirl", "lash", "gather"]: trail.clear()
 
+var spent := "lash"      # the blow he is recovering from
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 7) % 12
+	if state in ["lash", "toss", "breathe", "plant"]: spent = state
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase":
-			if absf(main.hero.m.pos.x - pos.x) > 74: a = "walk"; i = int(stride * 12) % 12
-		"whirl", "gather": a = "whirl"; i = int(t * 13) % 6
-		"lash": a = "lash"; i = mini(3, int(u * 5))
-		"draw": a = "draw"; i = mini(3, int(u * 5))
-		"toss": a = "toss"; i = mini(3, int(u * 6))
-		"inhale": a = "inhale"; i = mini(4, int(u * 7))
-		"breathe": a = "breathe"; i = int(t * 10) % 4
-		"raise": a = "raise"; i = mini(4, int(u * 7))
-		"plant": a = "plant"; i = mini(3, int((length - clock) / 0.05)) if u < 0.4 else 3
-		"scatter": a = "scatter"; i = mini(3, int(u * 4))
-		"flock": a = "scatter"; i = 1
-		"unfurl": a = "unfurl"; i = int(t * 12) % 4
-		"hurt": a = "hurt"; i = 0 if u < 0.5 else 1
-		"kneel", "stagger": a = "kneel"; i = int(t * 7) % 8
-		"impaled": a = "impaled"; i = mini(2, int((length - clock) / 0.09))
-		"dying": a = "death"; i = mini(13, int((length - clock) / 0.075))
-	spr.frame = int(rig.anims[a].start) + i
-	var foot: Array = rig.foot; spr.offset = Vector2((rig.w / 2.0 - foot[0]) * -face, rig.h / 2.0 - foot[1])
+		"whirl": a = "whirl"; i = _loop(a, 2.2)
+		"gather": a = "gather"; i = _step(a, u)
+		"recover": a = "after_" + spent; i = _step(a, u * 1.25)
+		"lash", "draw", "toss", "inhale", "raise": a = state; i = _step(a, u * 1.3)
+		"breathe", "unfurl": a = state; i = _loop(a, 2.6)
+		"plant": a = "plant"; i = _step(a, (length - clock) / 0.22)
+		"scatter": a = "scatter"; i = _step(a, u)
+		"flock": a = "scatter"; i = _step(a, 0.3)
+		"hurt": a = "hurt"; i = _step(a, u)
+		"kneel", "stagger": a = "kneel"; i = _loop(a, 0.8)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.27)
+		"dying": a = "death"; i = _step(a, (length - clock) / 1.05)
+	if i < 0: var q := _stand(0.58); a = q[0]; i = q[1]
+	_show(a, i)
 	var warn := state in ["whirl", "draw", "inhale", "raise"] and clock < 0.22 and fmod(clock, 0.1) < 0.05
 	mat.set_shader_parameter("flash", 0.85 if flash > 0.05 else (0.4 if warn else 0.0))
 	mat.set_shader_parameter("flash_color", Color(1, 0.95, 0.9) if flash > 0.05 else Color(1, 0.55, 0.2))

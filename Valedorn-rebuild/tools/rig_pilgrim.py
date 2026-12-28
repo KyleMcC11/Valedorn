@@ -3,6 +3,8 @@ Usage: python3 rig_pilgrim.py <v0.9.1 folder> <art folder>"""
 import sys,json,numpy as np,cv2
 from PIL import Image
 from math import sin,cos,pi
+from rig import said,dense
+from atlas import pack as bind
 SRC,OUT=sys.argv[1],sys.argv[2]
 P=np.array(Image.open(SRC+'/visitors.png').convert('RGBA'))[42:573,135:474].astype(np.float32)
 P[...,:3]*=P[...,3:]/255                                   # premultiplied
@@ -59,6 +61,7 @@ def frame(dx=0,dy=0,lean=0,head_a=0,sh=0,el=0,pk=0,f=(0,0,0),b=(0,0,0),ph=0,amp=
     put(C,arm,Sh@R(el,(132,246)));put(C,sleeve,Sh)
     C[OY+530:]=0          # nothing sinks into the floor
     return C
+draw=frame;frame=said(draw)
 def step(t,back=False):
     """foot path: 60% on the ground sliding back, 40% swinging forward. Offsets from the painted stance."""
     t%=1;R0=128
@@ -92,14 +95,16 @@ for i in range(12):
         d.append(frame(dx=14-6*v,sink=108,lean=6+14*v,head_a=-10-14*v,sh=-18-22*v,el=-32-26*v,pk=3+14*v+bounce,fall=44*v+bounce*.6,legs=False,dy=8*v))
 A['death']=(12,0,d)
 # ---- reduce every frame together so that one palette serves them all
+A=dense({k:(fps,fr) for k,(c,fps,fr) in A.items()},draw,dict(idle=14,walk=20,windup=13,strike=9,recover=11,hurt=6,kneel=12,impaled=6,death=20))
 small=[];info={};n=0
-for k,(c,fps,fr) in A.items():
+for k,(fps,fr) in A.items():
+    c=len(fr)
     info[k]=dict(start=n,count=c,fps=fps);n+=c
     for C in fr:
         s=cv2.resize(C,(CW,CH),interpolation=cv2.INTER_AREA);al=s[...,3]/255;rgb=s[...,:3]/np.maximum(al[...,None],1e-3)
         bl=cv2.GaussianBlur(rgb,(0,0),1);rgb=np.clip((rgb+(rgb-bl)*.75)*1.1+4,0,255);small.append((rgb,al>.45))
 px=np.concatenate([r[m] for r,m in small]).astype(np.uint8);q=Image.fromarray(px[None]).quantize(30,method=0,kmeans=2);pal=np.array(q.getpalette()[:90],np.float32).reshape(-1,3)
-COLS=8;rows=(n+COLS-1)//COLS;sheet=np.zeros((rows*CH,COLS*CW,4),np.uint8);nor=np.zeros_like(sheet)
+done=[]
 for i,(r,m) in enumerate(small):
     # drop lone specks, then outline
     c,l,st,_=cv2.connectedComponentsWithStats(m.astype(np.uint8),connectivity=8)
@@ -107,10 +112,8 @@ for i,(r,m) in enumerate(small):
         if st[j,4]<5: m[l==j]=False
     f=((r[:,:,None]-pal[None,None])**2*np.array([1,1.3,.8])).sum(3).argmin(2);r=pal[f]
     e=(cv2.dilate(m.astype(np.uint8),np.array([[0,1,0],[1,1,1],[0,1,0]],np.uint8))>0)&~m;r[e]=(13,9,16);a=m|e
-    y,x=i//COLS*CH,i%COLS*CW;sheet[y:y+CH,x:x+CW]=np.dstack([r,a*255])
+    S_=np.dstack([r,a*255]).astype(np.uint8)
     h=np.sqrt(np.minimum(cv2.distanceTransform(a.astype(np.uint8),cv2.DIST_L2,3),10))*1.3+r.mean(2)*.035;h=cv2.GaussianBlur(h.astype(np.float32),(0,0),.7)
     gx,gy=cv2.Sobel(h,cv2.CV_32F,1,0)/4,cv2.Sobel(h,cv2.CV_32F,0,1)/4;v=np.dstack([-gx,gy,np.ones_like(gx)]);v/=np.linalg.norm(v,axis=2,keepdims=True)
-    nor[y:y+CH,x:x+CW]=np.dstack([(v*.5+.5)*255,a*255])
-    if a[0].any() or a[:,0].any() or a[:,-1].any(): print('touches the edge: frame',i)
-Image.fromarray(sheet).save(OUT+'/pilgrim.png');Image.fromarray(nor).save(OUT+'/pilgrim_n.png')
-json.dump(dict(w=CW,h=CH,cols=COLS,rows=rows,foot=[56,80],anims=info),open(OUT+'/pilgrim.json','w'));print(n,'frames',info)
+    done.append((S_,np.dstack([(v*.5+.5)*255,a*255]).astype(np.uint8)))
+bind(OUT,'pilgrim',done,CW,CH,[56,80],info)

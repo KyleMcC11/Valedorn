@@ -55,8 +55,10 @@ def _hang(ro,P,who,air,dt,ph):
 # ---------------------------------------------------------------- bodies
 def boot(c,F,t,mat,z,tone,toe=8.): a=np.radians(t);d=V(np.cos(a),np.sin(a));n=V(-d[1],d[0]);c.limb(F+n*2.2-d*2.6,F+n*2.+d*2,2.9,2.6,mat,z,tone);c.limb(F+n*1.9+d*1,F+n*1.5+d*toe,2.5,1.5,mat,z,tone)
 def ankle(F,t): a=np.radians(t);d=V(np.cos(a),np.sin(a));n=V(-d[1],d[0]);return F+n*5.4-d*1.6
+def heavy(c,by,mats):
+    f=c.limb;c.limb=lambda p,q,r0,r1,mat,*a: f(p,q,r0*(by if mat in mats else 1.),r1*(by if mat in mats else 1.),mat,*a)
 def knight(P):
-    BLD,SUIT,CAPE,ARM,LTH,TAB=BONE,ROBE,STRAW,STEEL,WOOD,SKIN;c=Cel(W,H,FOOT,K);hip,ch,hd,up,fw=frame_of(P);M,N=V(*P['M']),V(*P['N']);a=np.radians(P['a']);D=V(np.cos(a),np.sin(a));S=V(-D[1],D[0]);cl=P['cloth'];hz=P.get('hand',20)
+    BLD,SUIT,CAPE,ARM,LTH,TAB=BONE,ROBE,STRAW,STEEL,WOOD,SKIN;who=P.get('who','caelen');bw=P.get('broad',1.);c=Cel(*P.get('page',(W,H,FOOT,K)));heavy(c,1.2 if who=='general' else 1.,(ARM,SUIT));hip,ch,hd,up,fw=frame_of(P);M,N=V(*P['M']),V(*P['N']);a=np.radians(P['a']);D=V(np.cos(a),np.sin(a));S=V(-D[1],D[0]);cl=P['cloth'];hz=P.get('hand',20)
     # cape: strands woven between the hanging lines
     for j in range(17):
         u=j/16.*4;i=min(3,int(u));q=cl[i]*(1-(u-i))+cl[i+1]*(u-i);m=(len(q)-1)*(1.-(0,.13,.04,.19,.07,.0,.16)[j%7]);k=np.linspace(0,m,11);l=np.stack([np.interp(k,np.arange(len(q)),q[:,b]) for b in(0,1)],1);f=(j%4);c.path(l,3.3,1.9,CAPE,-5+(1.5 if f in(1,2) else -1.2)-j*.12,(.07,.03,-.05,-.14)[f]-.05*(j<3))
@@ -71,12 +73,22 @@ def knight(P):
     sh=ch+fw*2+up*1.5;E=knee(sh,N,17,16,-1);c.limb(sh,E,4.,3.3,ARM,-7,-.16);c.limb(E,N,3.3,2.7,ARM,-6.5,-.12);c.ball(N,2.9,2.8,SUIT,-4,.05)
     # sword
     if P.get('sword',1)>.5:
-        L=P.get('len',43.);c.limb(M-D*7,M+D*3,1.3,1.3,LTH,hz);c.ball(M-D*8,1.9,1.9,ARM,hz,.08);c.limb(M+D*4-S*5.4,M+D*4+S*5.4,1.5,1.5,LTH,hz+3,.12);c.limb(M+D*5,M+D*(L-6),2.2,1.9,BLD,hz+.5,-.02);c.limb(M+D*(L-6),M+D*L,1.9,.4,BLD,hz+.5,.05);c.limb(M+D*6+S*.8,M+D*(L-5)+S*.7,.7,.6,BLD,hz+2.6,.3)
+        L=P.get('len',43.);c.limb(M-D*7,M+D*3,1.3,1.3,LTH,hz);c.ball(M-D*8,1.9,1.9,ARM,hz,.08);c.limb(M+D*4-S*5.4,M+D*4+S*5.4,1.5,1.5,LTH,hz+3,.12);c.limb(M+D*5,M+D*(L-6),2.2*bw,1.9*bw,BLD,hz+.5,-.02);c.limb(M+D*(L-6),M+D*L,1.9*bw,.4,BLD,hz+.5,.05);c.limb(M+D*6+S*.8,M+D*(L-5)+S*.7,.7,.6,BLD,hz+2.6,.3)
     # near arm
     sh=ch-fw*2.4+up*1.8;E=knee(sh,M,17,16,P.get('elbow',-1));c.limb(sh,E,4.3,3.5,ARM,hz-6,.0);c.limb(E,M,3.6,2.9,ARM,hz-4,.02);c.ball(E,3.4,3.4,ARM,hz-2,.05);c.ball(M,3.1,2.9,SUIT,hz+2,.06);c.ball(sh+up*1.2,6.2,5.4,ARM,hz-3,.07);c.limb(sh-up*3.4-fw*4.6,sh-up*3.4+fw*5,1.1,1.1,ARM,hz+3.4,.0)
     # helm
-    b=np.radians(P.get('look',0));f=V(np.cos(b),np.sin(b));g=V(-f[1],f[0]);c.limb(ch+up*5,hd-g*3,4.2,4.2,SUIT,6);c.ball(hd,5.6,6.2,ARM,14,.12,-b);c.limb(hd-g*2.6+f*1,hd-g*4.6+f*3.6,3.3,1.9,ARM,14,.02);c.limb(hd+f*1.8+g*.2,hd+f*6.4-g*.4,1.05,.95,VOID,24);[c.limb(hd+f*(3.6+j*1.5)-g*3.,hd+f*(3.7+j*1.5)-g*4.8,.5,.5,VOID,23,.05) for j in range(2)];c.limb(hd+g*5.6-f*4,hd+g*6.2+f*1.6,.9,.8,ARM,22,.16);c.limb(hd-f*2.2+g*4,hd-f*2.8-g*3.4,.62,.62,ARM,22.6,-.22)
-    return c.done(LOOK['caelen'])
+    b=np.radians(P.get('look',0));f=V(np.cos(b),np.sin(b));g=V(-f[1],f[0])
+    if who=='general':       # nothing above the collar but the dark, and what burns in it
+        an_=-np.arctan2(up[1],up[0])+np.pi/2;c.limb(ch+up*4-fw*4.6,ch+up*4.6+fw*5.4,4.4,3.8,ARM,14,.02);c.limb(ch+up*5+fw*.6,ch+up*10+fw*.8,5.2,5.6,ARM,15,-.02);c.ball(ch+up*12.6+fw*.8,6.8,3.,LTH,18,.04,an_);c.ball(ch+up*13.2+fw*.8,5.1,1.9,VOID,24,0,an_);c.limb(ch+up*7-fw*5,ch+up*7+fw*6.4,.8,.8,LTH,21,.02)
+        c.ball(sh-up*.6,7.,6.8,ARM,hz-1,.05);[c.limb(sh-up*(2.2+j*3.2)-fw*(6.-j*.6),sh-up*(1.6+j*3.2)+fw*(6.6-j*.6),.75,.75,LTH,hz+7.5,.04) for j in range(2)];c.ball(E,2.,2.,LTH,hz+5,.04)
+        c.path([ch-up*3+fw*8,ch-up*8+fw*9.4,hip+up*8+fw*7.4],.9,.8,LTH,15,.05)
+        for F,t,z in((V(*P['r']),P.get('tr',0),-9),(V(*P['n']),P.get('tn',0),7)): an=ankle(F,t);Q=knee(hip+fw*(1.6 if z>0 else -.6)-up*1,an,21.8,20.8,1);c.ball(Q+V(1.4,.6),2.4,3.,LTH,z+8,-.12*(z<0));c.limb(Q+(an-Q)*.2+V(3,0),an+V(2.6,1),.7,.7,LTH,z+7,-.12*(z<0))
+    elif who=='guard':       # a bucket of iron with a cross cut in it
+        c.limb(ch+up*5,hd-g*3,4.4,4.4,SUIT,6);c.limb(hd-g*5.6+f*.6,hd+g*4.6,5.6,5.9,ARM,14,.02);c.limb(hd+g*7-f*5.2,hd+g*7+f*5.2,1.5,1.5,ARM,19,.12);c.limb(hd+f*1.2+g*1.4,hd+f*6.4+g*1.4,1.,.95,VOID,25);c.limb(hd+f*4.4+g*4.6,hd+f*4.4-g*6.6,.8,.8,LTH,24,.06);[c.ball(hd+f*(1.4+j*1.5)-g*(3.4+j%2*1.5),.55,.55,VOID,24) for j in range(2)];c.ball(hd+f*5.+g*1.4,.75,.6,EMBER,29,.0)
+        c.ball(sh+up*1.8,7.,5.6,ARM,hz-1,-.02);c.limb(sh-up*2.6-fw*6,sh-up*2.6+fw*6.2,.9,.9,LTH,hz+6,.0)
+    else:
+        b=np.radians(P.get('look',0));f=V(np.cos(b),np.sin(b));g=V(-f[1],f[0]);c.limb(ch+up*5,hd-g*3,4.2,4.2,SUIT,6);c.ball(hd,5.6,6.2,ARM,14,.12,-b);c.limb(hd-g*2.6+f*1,hd-g*4.6+f*3.6,3.3,1.9,ARM,14,.02);c.limb(hd+f*1.8+g*.2,hd+f*6.4-g*.4,1.05,.95,VOID,24);[c.limb(hd+f*(3.6+j*1.5)-g*3.,hd+f*(3.7+j*1.5)-g*4.8,.5,.5,VOID,23,.05) for j in range(2)];c.limb(hd+g*5.6-f*4,hd+g*6.2+f*1.6,.9,.8,ARM,22,.16);c.limb(hd-f*2.2+g*4,hd-f*2.8-g*3.4,.62,.62,ARM,22.6,-.22)
+    return c.done(LOOK[who])
 def lady(P):
     SK,COAT,HAIR,IRON,LEG,FL,TRIM=BONE,ROBE,STRAW,STEEL,WOOD,EMBER,SKIN;c=Cel(W,H,FOOT,K);hip,ch,hd,up,fw=frame_of(P);M,N=V(*P['M']),V(*P['N']);a=np.radians(P['a']);D=V(np.cos(a),np.sin(a));S=V(-D[1],D[0]);cl=P['cloth'];hz=P.get('hand',20)
     for j in range(17):       # the skirts of the coat
@@ -138,6 +150,9 @@ def tumble(B,n,who):
         u=i/(n-1.);t=np.clip((u-.10)/.72,0,1);t=t*t*(3-2*t)*.55+t*.45;an=-t*6.283;co,si=np.cos(an),np.sin(an);c0=V(0,21+4*np.sin(u*np.pi));R=lambda x,y:tuple(c0+V(x*co-y*si,x*si+y*co));q={**B,'hip':R(-9,-6),'chest':R(-3,12),'head':R(9,15),'n':R(11,-11),'r':R(6,-15),'tn':np.degrees(an)-20,'tr':np.degrees(an)-30,'M':R(13,0),'N':R(14,-3),'a':np.degrees(an)-128,'look':np.degrees(an)-46,'len':38.};o.append(q)
     a=p_(B,hip=(4,33),chest=(16,49),head=(28,55),n=(16,0),r=(-16,2),tr=-40,M=(18,30),a=-20,N=(26,32),look=-26);z=p_(B,hip=(-4,34),chest=(6,55),head=(15,67),n=(14,0),r=(-12,1),tr=-30,M=(8,38),a=-30,N=(18,44),look=-10)
     o[0]=mix(a,o[0],.35);o[-2]=mix(o[-2],z,.55) if abs(o[-2]['look']+406)>200 else z;o[-1]=z;o[-2]=mix(p_(z,hip=(-6,27),chest=(4,45),head=(15,54),look=-24),z,.3);return o
+LOOK.update(
+ guard=[hx('2b2a2c 4a4a4e 6d6e72 92949a b4b6ba d3d2cc f2ecda'),hx('0a090b 141216 201d22 2f2b31 443f44 5c555a 7a7276'),hx('0f0b09 1f160f 35260f 4f3a18 6e5324 8c6e38 ae9156'),hx('101013 1d1e24 2f3138 484b54 676a71 8f8d86 c0b395'),hx('150e0a 2a1c12 47321c 6b4f28 927040 b8955e dcc08c'),hx('050304 080506 0c080a 120d0f 1a1416 241c1f 302629'),hx('7a2408 b8420c e8741a ff9d2e ffc45a ffe49a ffffff'),hx('0f0b09 21170f 37270f 52401c 6e5628 8a6e3c a68c5a')],
+ general=[hx('221a22 40333a 6a5858 968276 c0ab94 e2d0ae fff6dc'),hx('08060a 110d13 1c161f 2a222d 3e3340 574a57 756674'),hx('14040a 2a0610 460b1a 641424 861f30 a63a44 c86664'),hx('0d0a10 18141c 29232d 3f3742 5a505b 7f7074 b39c8c'),hx('24120a 4a2a12 7a4c1c ab742c d6a348 f2cf7c fff2c2'),hx('050304 080506 0c080a 120d0f 1a1416 241c1f 302629'),hx('7a2408 b8420c e8741a ff9d2e ffc45a ffe49a ffffff'),hx('16050a 300812 500f1c 701a28 8e2a34 a8474a c87a70')])
 def make(who):
     C=who=='caelen';B=B0 if C else E0;q=lambda **k:p_(B,**k);ag=q(hip=(-3,42),chest=(2,64),head=(8,78),n=(-14,0),r=(13,0),M=(12,54),a=48,N=(14,60)) if C else q(hip=(-3,42),chest=(1,63),head=(7,77),n=(-13,0),r=(13,0),M=(9,57),a=16,N=(-13,62),fz=-6)
     A={}

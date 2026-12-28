@@ -15,7 +15,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if hero.dead and state != "idle": go("idle")
 	if state in ["idle", "chase", "block"] and far > 4 and absf(d.y) < 120: face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	match state:
 		"idle": if far < 230 and absf(d.y) < 80 and not hero.dead: go("chase", 0.4)
 		"chase":
@@ -30,7 +30,7 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 		"windup": if clock <= 0: go("strike", SWING[attack].time); Game.sfx("heavy", 1.1)
 		"strike":
 			var s: Dictionary = SWING[attack]; var u := 1.0 - clock / length
-			if u < 0.6: _walk(face * s.move * dt, r)
+			if u < 0.6: _walk(face * s.move * _burst(u / 0.6) * dt, r)
 			if not hit_done and u > 0.12 and u < 0.7 and Rect2(pos.x + (-6.0 if face > 0 else 6.0 - s.reach), pos.y - 58, s.reach, 58).intersects(hero.body()):
 				hit_done = true
 				if hero.parry_time > 0 and signf(pos.x - hero.m.pos.x) == hero.m.face: main.parried(self)
@@ -53,19 +53,17 @@ func hurt(n: int, from: float, strong: bool) -> void:
 	if state != "dying" and strong and not state in ["kneel", "strike"]: go("stagger", 0.75)
 
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 7) % 12
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase": if absf(main.hero.m.pos.x - pos.x) > 52: a = "walk"; i = int(stride * 4) % 4
-		"block": a = "block"; i = mini(2, int(u * 8))
-		"clang": a = "clang"; i = int(u * 2)
-		"windup": a = ["windup", "windup2", "windup3"][attack]; i = _step(a, u * 1.3)
+		"block", "clang", "hurt": a = state; i = _step(a, u)
+		"recover": a = "recover" if attack != 2 else "recover3"; i = _step(a, u)
+		"windup": a = ["windup", "windup2", "windup3"][attack]; i = _step(a, u)
 		"strike": a = ["strike", "strike2", "lunge"][attack]; i = _step(a, u)
-		"recover": a = "recover"; i = _step(a, u)
-		"hurt": a = "hurt"; i = 0 if u < 0.6 else 1
-		"stagger": a = "hurt"; i = 0
-		"kneel": a = "kneel"; i = 0
-		"impaled": a = "impaled"; i = _step(a, u * 30)
-		"dying": a = "death"; i = mini(6, int((length - clock) / 0.1))
+		"stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.6)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.27)
+		"dying": a = "death"; i = _step(a, (length - clock) / 1.0)
+	if i < 0: var q := _stand(0.6); a = q[0]; i = q[1]
 	_show(a, i)
 	var warn := state == "windup" and u > 0.45 and fmod(clock, 0.12) < 0.05
 	_light(warn)

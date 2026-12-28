@@ -20,14 +20,14 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 	var d := hero.m.pos - pos; var far := absf(d.x)
 	if hero.dead and state != "idle": go("idle")
 	if state in ["idle", "chase"] and far > 4 and not (state == "chase" and away): face = 1 if d.x > 0 else -1
-	if push != 0: _walk(push * dt, r)
+	if push != 0: _move(push * dt, r)
 	match state:
 		"idle": if far < 270 and absf(d.y) < 90 and not hero.dead: go("chase", 0.25); away = false; Game.sfx("growl")
 		"chase":
 			if far > 460 or absf(d.y) > 170: go("idle"); return
 			if away:      # a few strides off, then round again
-				face = -1 if d.x > 0 else 1; var x := pos.x; _walk(face * INFO.hound.speed * dt, r)
-				if clock <= 0 or absf(pos.x - x) < 0.01 or far > 190: away = false; clock = 0.25
+				face = -1 if d.x > 0 else 1; _walk(face * INFO.hound.speed * dt, r)
+				if clock <= 0 or blocked or far > 190: away = false; clock = 0.25
 			else:
 				if far > 96: _walk(face * INFO.hound.speed * dt, r)
 				elif far < 52: _walk(-face * 60.0 * dt, r)
@@ -48,16 +48,16 @@ func tick(dt: float, r: Room, hero: Hero) -> void:
 func _under(r: Room) -> float: return _ground(r)
 
 func _pose_parts() -> void:
-	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := int(t * 6) % 8
+	var u := clampf(1.0 - clock / length, 0, 0.999); var a := "idle"; var i := -1
 	match state:
-		"chase": if away or absf(main.hero.m.pos.x - pos.x) > 96 or absf(main.hero.m.pos.x - pos.x) < 52: a = "walk"; i = int(stride * 10) % 10
-		"windup": a = "windup"; i = _step(a, u * 1.4)
+		"windup": a = "windup"; i = _step(a, u)
 		"strike": a = "strike" if u < 0.78 else "bite"; i = _step(a, u * 1.7 if u < 0.78 else (u - 0.78) / 0.22)
 		"recover": a = "recover"; i = _step(a, u)
-		"hurt", "stagger": a = "hurt"; i = 0 if u < 0.6 else 1
-		"kneel": a = "kneel"; i = int(t * 6) % 8
-		"impaled": a = "impaled"; i = mini(2, int((length - clock) / 0.09))
-		"dying": a = "death"; i = mini(8, int((length - clock) / 0.07))
+		"hurt", "stagger": a = "hurt"; i = _step(a, u)
+		"kneel": a = "kneel"; i = _loop(a, 0.75)
+		"impaled": a = "impaled"; i = _step(a, (length - clock) / 0.27)
+		"dying": a = "death"; i = _step(a, (length - clock) / 0.63)
+	if i < 0: var q := _stand(0.75, "walk"); a = q[0]; i = q[1]
 	_show(a, i); _light(state == "windup" and u > 0.4 and fmod(clock, 0.12) < 0.05)
 	if state == "strike": spr.offset.y -= roundf(sin(PI * u) * 26)
 func _draw() -> void: draw_rect(Rect2(-22, -1, 44, 2), Color(0, 0, 0, 0.35))
