@@ -57,6 +57,7 @@ var up := false
 var climb := false                   # on a ladder
 var gliding := false
 var wall := 0                        # which side the Iron Grip holds: -1, 0, 1
+var inside := INF                    # where a dash that is not yet clear of the thorns had got to
 var kick := 0.0                      # just after leaping from a wall
 var rooted := false                  # held in place by a heavy blow, a parry or a prayer
 var striding := false                # a light blow struck without stopping
@@ -124,10 +125,10 @@ func step(dt: float, r: Room) -> void:
 		else: plunge = false; events.append("swap")
 	if dash_press and elara and dash_wait <= 0.0 and stun <= 0.0 and (grounded or (Game.has("mist") and air_dash)):
 		if not grounded: air_dash = false
-		dash = DASH_TIME; dash_wait = DASH_TIME + (DASH_WAIT if not Game.vow("mist") else 0.22); dash_dir = ax if ax != 0 else face; face = dash_dir
+		inside = INF; dash = DASH_TIME; dash_wait = DASH_TIME + (DASH_WAIT if not Game.vow("mist") else 0.22); dash_dir = ax if ax != 0 else face; face = dash_dir
 		plunge = false; events.append("dash")
 	if dash_press and not elara and grounded and dash_wait <= 0.0 and stun <= 0.0 and not rooted:   # Caelen rolls
-		dash = ROLL_TIME; dash_wait = ROLL_TIME + 0.22; dash_dir = ax if ax != 0 else face; face = dash_dir; events.append("roll")
+		inside = INF; dash = ROLL_TIME; dash_wait = ROLL_TIME + 0.22; dash_dir = ax if ax != 0 else face; face = dash_dir; events.append("roll")
 	if plunge_press and not elara and not grounded and Game.has("plunge") and not plunge:
 		plunge = true; vel = Vector2(0, 60); events.append("plunge")
 	if thread_press and Game.has("thread") and not reel and stun <= 0.0:
@@ -146,7 +147,7 @@ func step(dt: float, r: Room) -> void:
 		if dash <= 0.0:
 			vel.x = dash_dir * RUN[side]
 			# never end a dash inside thorns
-			if hits(r, pos): dash = dt * 0.5
+			if hits(r, pos) and absf(pos.x - inside) > 0.01: dash = dt * 0.5; inside = pos.x      # but only while it still gets anywhere
 	elif stun <= 0.0:
 		if ax != 0 and not rooted and not striding: face = ax
 		var want: float = 0.0 if rooted or plunge else ax * RUN[side]
@@ -293,6 +294,10 @@ func _move_y(dy: float, r: Room) -> void:
 				if plunge: plunge = false; events.append("slam")
 				elif not was: events.append("land")
 				return
+		if was:       # over the brow of a hill, where the slope meets the flat
+			var cx := floori(pos.x / Room.T); var cy := floori((pos.y - 0.01) / Room.T); var y := cy * float(Room.T)
+			if pos.y - y <= 12.5 and r.solid(cx, cy, false, int(elara)) and not r.solid(cx, cy - 1, false, int(elara)) and not hits(r, Vector2(pos.x, y)):
+				pos.y = y; vel.y = 0; grounded = true; air_jump = true; air_dash = true; return
 		var from := ceili(pos.y / Room.T - 0.001); var to := floori((pos.y + dy + 0.01) / Room.T)
 		for cy in range(from, to + 1):
 			for cx in range(x0, x1 + 1):

@@ -102,4 +102,19 @@ func _ready() -> void:
 			await wait(1); f.clock = 99.0; narrow = minf(narrow, f.spr.scale.x)
 			if turned == 0 and f.look_x >= 1.0: turned = i + 1
 		check(narrow < 0.6 and turned >= 4 and turned <= 12, "and turns round in %d frames" % turned)
+	print("A roll or a dash always ends")
+	var tried := 0; var held := {}
+	for r in Game.rooms:
+		for x in range(20, int(r.size().x) - 20, 10):
+			for row in range(2, r.lines):
+				var y: float = row * 20.0; if not (r.solid(floori(x / 20.0), row, false, 0) or r.slope(floori(x / 20.0), row)) or r.solid(floori(x / 20.0), row - 1, false, 0): continue
+				for way in [-1, 1]:
+					for who in [false, true]:
+						for up in ([0, 26] if who else [0]):
+							var m := Motor.new(); m.elara = who; var t := r.top(x, row); m.pos = Vector2(x, (t if t != INF else y) - up); m.grounded = up == 0; m.face = way; m.ax = way
+							if m.hits(r, m.pos - Vector2(0, 11)): continue
+							tried += 1; m.air_dash = true; m.dash_press = true; m.step(1 / 60.0, r); m.dash_press = false
+							for k in 40: m.step(1 / 60.0, r)
+							if m.dash > 0.0: held["%s %s %d,%d %s" % [r.name, "Elara" if who else "Caelen", x, y, "left" if way < 0 else "right"]] = true
+	check(tried > 5000 and held.is_empty(), "%d of them, in every room, both ways (%d never ended) %s" % [tried, held.size(), str(held.keys().slice(0, 6))])
 	print("\nFEEL: ", "all passed" if fails == 0 else "%d FAILED" % fails); get_tree().quit(fails)
