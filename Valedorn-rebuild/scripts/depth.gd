@@ -11,6 +11,7 @@ const SETS := {
 	belltower = [["van_aqueduct_ash", 0.26, 0.5, 1.02, false, 700, 0.9], ["lay_cathedral_far", 0.42, 0.62, 1.0, false, 40], ["lay_cathedral_mid", 0.6, 0.42, 0.95, true, 190], ["van_ruins", 0.72, 0.16, 0.95, true, 190, 0.35], ["fore_stone", 1.35, 0, 1, false, 400]],
 	oldsteps = [["van_steps_far", 0.2, 0.3, 1.0, false, 0, 0.8], ["van_steps_mid", 0.32, 0.08, 1.0, false, 0, 0.6]],
 	fields = [["van_fields_far", 0.16, 0.42, 1.0, false, 0, 0.35], ["van_fields_mid", 0.34, 0.14, 1.0, false, 40, 0.0]],
+	silence = [["van_silence_far", 0.16, 0.42, 1.0, false, 0, 0.7], ["van_silence_mid", 0.34, 0.12, 1.0, false, 40, 0.4]],
 	war = [["van_war_far", 0.2, 0.3, 1.0, false, 60, 0.8], ["van_war_mid", 0.32, 0.08, 1.0, false, 20, 0.6]],
 	parish = [["van_parish_far", 0.2, 0.3, 1.0, false, 60, 0.8], ["van_parish_mid", 0.32, 0.08, 1.0, false, 20, 0.6]],
 	crypt = [["van_hall", 0.62, 0.0, 1.15, true, 60], ["fore_iron", 1.35, 0, 1, false, 80]],
@@ -39,7 +40,7 @@ func setup(r: Room) -> void:
 		tally[cy] = tally.get(cy, 0) + 1
 	for cy in tally: if tally[cy] > tally.get(int(floor_y / 20), 0): floor_y = cy * 20.0
 	var i := 0
-	skyline = {oldsteps = "oldsteps", parish = "parish", rampart = "war", fields = "fields"}.get(r.bg, "none") if Painted.has(r) else r.bg
+	skyline = {oldsteps = "oldsteps", parish = "parish", rampart = "war", fields = "fields", silence = "silence"}.get(r.bg, "none") if Painted.has(r) else r.bg
 	for d in SETS.get(skyline, []):
 		var s := Sprite2D.new(); s.centered = false; s.region_enabled = true; s.texture_repeat = TEXTURE_REPEAT_ENABLED
 		s.set_meta("pic", d[0]); s.set_meta("front", d[1] > 1.0)
@@ -47,7 +48,7 @@ func setup(r: Room) -> void:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader")
 		if not d[4]:
 			var flat: Shader = m.shader.duplicate(); flat.code = flat.code.replace("shader_type canvas_item;", "shader_type canvas_item;\nrender_mode unshaded;"); m.shader = flat
-		m.set_shader_parameter("depth", d[2]); m.set_shader_parameter("bright", d[3]); m.set_shader_parameter("harvest", r.theme == "wheat"); m.set_shader_parameter("sink", d[6] if d.size() > 6 else 0.0); m.set_shader_parameter("front", d[1] > 1.0)
+		m.set_shader_parameter("depth", d[2]); m.set_shader_parameter("bright", d[3]); m.set_shader_parameter("memory", RoomView.memory(r)); m.set_shader_parameter("sink", d[6] if d.size() > 6 else 0.0); m.set_shader_parameter("front", d[1] > 1.0)
 		s.material = m; add_child(s); planes.append({node = s, speed = d[1], start = d[5], mat = m, lit = d[4]})
 		i += 1
 	refresh()
@@ -76,7 +77,7 @@ func follow(cam: Vector2, hero: Vector2) -> void:
 		elif h < 360:
 			# a skyline: it sinks slowly as you climb
 			var up: float = (room.size().y - 360 - cam.y) * 0.12
-			s.position.y = cam.y + (-20.0 if skyline == "oldsteps" else ((112.0 if room.span.y == 1 else 66.0) if skyline in ["parish", "war"] else (30.0 if skyline == "fields" else 40.0))) + roundf(up); s.region_rect = Rect2(x, 0, 640, h)
+			s.position.y = cam.y + (-20.0 if skyline == "oldsteps" else ((112.0 if room.span.y == 1 else 66.0) if skyline in ["parish", "war", "silence"] else (30.0 if skyline == "fields" else 40.0))) + roundf(up); s.region_rect = Rect2(x, 0, 640, h)
 		elif s.get_meta("pic") in ["van_ruins", "van_farm"]:
 			# stands once on the lowest floor; above it there is only air
 			var low: float = roundf((floor_y - cam.y - 356.0) * p.speed + (floor_y - room.size().y + 4.0) * (1.0 - p.speed)); s.visible = low < 360.0

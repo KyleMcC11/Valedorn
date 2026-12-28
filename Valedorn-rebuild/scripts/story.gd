@@ -26,7 +26,8 @@ const TALKS := {
 	nun = ["A Sister of the Parish", ["Do not be afraid. I am one of the few who remembers how to be sorry.", "The first to fall ill had touched no one. Nor had the second. We prayed over that for a long time.", "A plague has no choices to make. This one chose."]],
 	soldier = ["A Soldier at the Fire", ["Caelen? No. Caelen left. He buried a girl and he walked out through that gate.", "We held it for him. We are still holding it. No one ever told us to stop.", "He is inside, what's left of him. He has no head, but he still gives the orders."]],
 	miller = ["The Last Miller", ["Look at it with her eyes, once. Then you'll know why we could not leave.", "The King of these fields swore that no one in Valedorn would ever go hungry. So he ate the hunger. All of it.", "He sits down at that table every night. There is never anything on it."]],
-	granary = ["A Voice in the Grain", ["We hid the seed corn here. The last of it. We swore we would starve before we ate it.", "And we did.", "Take it, if you can carry it. Somebody should plant something."]]}
+	granary = ["A Voice in the Grain", ["We hid the seed corn here. The last of it. We swore we would starve before we ate it.", "And we did.", "Take it, if you can carry it. Somebody should plant something."]],
+	verger = ["The Verger", ["(They hold up a slate. The chalk has worn it nearly through.)", "\"We took the vow so He would not hear us. If Death could not hear us, He could not call us.\"", "\"It worked. No one has died in this house for three hundred years. Look at them. Look at what it did.\"", "(They wipe the slate clean, and write one more line.) \"Go down. Be kind to Him. He is so tired.\""]]}
 
 ## What they say to each other at a shrine. One speaks, and the other hears it from the far side.
 const SHRINES := {
@@ -37,7 +38,8 @@ const SHRINES := {
 	"Watchfire": [["Caelen", "I left them, Elara. All of them."], ["Elara", "You left them for me. I have had three hundred years to be sorry for that."]],
 	"Red Keep": [["Caelen", "He was my captain."], ["Elara", "Then let him rest."]],
 	"Harvest Road": [["Elara", "It's beautiful here. It's all still gold on my side."], ["Caelen", "Tell me about it. It's all dust on mine."]],
-	"Fields of Want": [["Elara", "Each time we change places, something laughs. Do you hear it?"], ["Caelen", "I thought that was the wind."]]}
+	"Fields of Want": [["Elara", "Each time we change places, something laughs. Do you hear it?"], ["Caelen", "I thought that was the wind."]],
+	"The Silent Nave": [["Caelen", "It's quiet."], ["Elara", "Then listen. That's your heart. I had almost forgotten the sound of it."]]}
 
 ## She grows stronger with every exchange, and lets them know it.
 const WHISPERS := {1: "Something very old opens its eyes.", 15: "\"Again,\" whispers a voice that is neither of theirs.", 45: "\"Every time you cross, you leave the door a little wider.\"", 100: "\"You could stop,\" says Vaelith kindly. \"But you won't. I never could.\"", 200: "\"I can almost stand.\""}

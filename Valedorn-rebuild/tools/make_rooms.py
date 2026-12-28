@@ -127,6 +127,13 @@ r.put('vessel 25 10','stook 14 13','stook 18 13','stook 28 15','stook 5 15','lan
 r=R('The Empty Table',10,5,1,1,'wheat','fields',.4)
 r.cut(0,0,30,14).box(0,0,0,10).box(1,15,30,17).box(31,0,31,17)
 r.put('famine 23 15','longtable 16 15','candelabrum 4 15','candelabrum 28 15')
+# ---- the Cathedral of Silence
+r=R('The Silent Nave',8,0,3,2,'cathedral','silence',.4)
+r.box(0,15,21,17).box(31,15,39,17).box(53,15,95,17).box(70,14,95,14).box(74,13,95,13).box(78,12,95,12)
+r.hills(1,32,'f17 u2 f8 d2 f6 u2 f7 d2 f42')
+r.bar(51,54,27,'=').bar(46,49,24,'=').bar(51,54,21,'=').bar(46,49,18,'=')
+r.put('door 5 15','hint 10 15 They kneel and listen. Her steps make no sound. His do.','hushed 17 15','hushed 35 15','anchor 46 6','hushed 63 15','vessel 91 12','candles 84 12','candles 94 12','candelabrum 80 12','urn 60 15 They cut the tongues from the bells first. Then they looked at one another.','candelabrum 2 15',
+ 'shrine 8 32','candles 5 32','candles 11 32','talk 14 32 verger','coffin 37 32','hushed 60 32','hushed 72 32','coffin 66 32','tallcandle 57 32','tallcandle 79 32','candles 84 32','bones 47 30','stair 89 32')
 open('data/rooms.txt','w').write('''# Valedorn rooms. Each room is drawn in letters; one letter is one 20-pixel tile.
 #   # stone      = ledge (drop with Down+Jump)    c gold ledge, holds Caelen    e blue ledge, holds Elara
 #   H ladder    ^ spikes     X cracked floor     T thorns     D barred gate     m molten iron     B grate, opens when the General falls     . open air

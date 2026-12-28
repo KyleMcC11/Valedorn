@@ -5,8 +5,8 @@ extends Node2D
 
 ## What moves in each is listed in data/painted/<name>.json, written by the painters in tools/.
 ## shafts: left x y, right x y, how far the light falls x y, strength. crows perch until someone comes near.
-const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"], "fields": ["8f8460", "d8b56a"]}
-const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444", "fields": "f0d890"}
+const AIRS := {"dusk": ["b87a70", "65949d"], "crypt": ["3c4d48", "2c5560"], "ward": ["8b8a4e", "5f8f80"], "roots": ["9a7f88", "65949d"], "forge": ["7a4636", "3f6674"], "tower": ["b88a94", "7296a8"], "silence": ["5f7596", "d9a79c"], "rampart": ["9c4d40", "5d8896"], "keep": ["6a2c30", "3a6070"], "foundry": ["5a3a30", "3a5a66"], "fields": ["8f8460", "d8b56a"]}
+const BEAMS := {"dusk": "ff9961", "crypt": "a8c9b0", "ward": "d8d66a", "roots": "ffa57a", "forge": "ff8a4a", "tower": "ffb28c", "rampart": "ff8a55", "keep": "ff5f48", "foundry": "ff8444", "fields": "f0d890", "silence": "a9c8f0"}
 const LAG := 0.04                 # the far wall slides this much behind the stone in front of it
 const RUSH := 0.35                # and what is near slides this much ahead
 const CROW := preload("res://art/crow.png")
@@ -58,7 +58,7 @@ func setup(v: RoomView) -> void:
 
 ## A plate is hung in pieces, so that each piece is lit by the few lamps near it.
 func _plate(pic: String, z: int, ghost: float) -> Node2D:
-	var n := Node2D.new(); n.z_index = z; var tex := RoomView.art(pic); var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader"); m.set_shader_parameter("depth", 0.0); m.set_shader_parameter("ghost", ghost); m.set_shader_parameter("harvest", view.room.theme == "wheat"); mats.append(m); add_child(n)
+	var n := Node2D.new(); n.z_index = z; var tex := RoomView.art(pic); var m := ShaderMaterial.new(); m.shader = load("res://shaders/layer.gdshader"); m.set_shader_parameter("depth", 0.0); m.set_shader_parameter("ghost", ghost); m.set_shader_parameter("memory", RoomView.memory(view.room)); mats.append(m); add_child(n)
 	for y in range(0, tex.get_height(), 180):
 		for x in range(0, tex.get_width(), 320):
 			var s := Sprite2D.new(); s.centered = false; s.texture = tex; s.region_enabled = true; s.region_rect = Rect2(x, y, mini(320, tex.get_width() - x), mini(180, tex.get_height() - y)); s.position = Vector2(x, y); s.material = m; n.add_child(s)
@@ -88,7 +88,7 @@ func _process(dt: float) -> void:
 
 ## Light falling through the windows, in flat steps, and the dust that shows it.
 func _draw_air() -> void:
-	var c := Color(0.42, 0.75, 0.9) if view.elara else Color(BEAMS[mood]); var n := 7
+	var c := (Color(0.42, 0.75, 0.9) if mood != "silence" else Color("ffc9a0")) if view.elara else Color(BEAMS[mood]); var n := 7
 	for i in d.shafts.size():
 		var s: Array = beams[i]; if s[1].x + maxf(s[2].x, 0) < cam.x - 20 or s[0].x + minf(s[2].x, 0) > cam.x + 660: continue
 		var breath: float = (0.115 + 0.02 * sin(t * 0.5 + i * 1.7)) * s[3]
@@ -106,6 +106,10 @@ func _draw_air() -> void:
 
 func _draw_life() -> void:
 	var lag := back.position; var hot: Array = RoomView.COLD if view.elara else RoomView.HOT
+	for q in d.get("snow", []):        # snow through the broken roof; among the dead it is petals
+		for i in 46:
+			var u := fposmod(t * (0.045 + 0.02 * (i % 3)) + i * 0.381, 1.0); var p := Vector2(lerpf(q[0], q[1], fposmod(i * 0.618, 1.0)) + sin(t * 0.7 + i * 1.9) * 12.0 - u * 26.0, lerpf(q[2], q[3], u)) + lag
+			if p.y > cam.y - 4 and p.y < cam.y + 364: life.draw_rect(Rect2(p.round(), Vector2(2, 2) if i % 4 == 0 else Vector2.ONE), Color("ffd9d6" if view.elara else "e6eefc", 0.85 * minf(1.0, (1.0 - u) * 6.0)))
 	for q in d.get("smoke", []):
 		for i in 9:
 			var u := fposmod(t * 0.045 + i / 9.0 + q[0] * 0.013, 1.0); var p := Vector2(q[0] + sin(u * 5.0 + q[0]) * 14.0 + u * 46.0, q[1] - u * 170.0) + lag; var r := roundf(5.0 + u * 22.0)

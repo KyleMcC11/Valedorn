@@ -8,6 +8,7 @@ const INFO := {
 	widow = {hp = 9, w = 144, h = 124, speed = 46.0, name = "Ash Widow", wide = 30, tall = 68, fall = 1.5},
 	guard = {hp = 14, w = 176, h = 112, speed = 62.0, name = "Iron Guard", wide = 26, tall = 54, fall = 1.6},
 	reaper = {hp = 11, w = 190, h = 120, speed = 54.0, name = "Starved Reaper", wide = 26, tall = 62, fall = 1.6},
+	hushed = {hp = 13, w = 200, h = 140, speed = 40.0, name = "The Hushed", wide = 28, tall = 62, fall = 1.6},
 	famine = {hp = 92, w = 336, h = 216, speed = 62.0, name = "Famine, the Empty King", wide = 40, tall = 104, fall = 3.4, boss = true, last = "The scythe falls into dry stalks. The third seal is broken."},
 	doctor = {hp = 60, w = 160, h = 148, speed = 58.0, name = "The Plague Doctor", wide = 36, tall = 90, fall = 3.2, boss = true, last = "His lantern gutters out. Something still breathes."},
 	general = {hp = 78, w = 190, h = 154, speed = 74.0, name = "The Headless General", wide = 34, tall = 78, fall = 3.2, boss = true, last = "War's seal is broken. A third flask is yours."}}
@@ -33,8 +34,8 @@ var rig := {}            # frame lists for enemies drawn in moving parts; empty 
 var stride := 0.0
 var length := 1.0        # how long the current state lasts
 const PARTED := {pilgrim = preload("res://art/pilgrim.json"), sister = preload("res://art/sister.json"), doctor = preload("res://art/doctor.json"),
-	widow = preload("res://art/widow.json"), guard = preload("res://art/guard.json"), reaper = preload("res://art/reaper.json"), famine = preload("res://art/famine.json"), general = preload("res://art/general.json")}
-const STRIDE := {pilgrim = 26.0, sister = 60.0, widow = 60.0, doctor = 34.0, guard = 30.0, reaper = 44.0, famine = 76.0, general = 46.0}
+	widow = preload("res://art/widow.json"), guard = preload("res://art/guard.json"), reaper = preload("res://art/reaper.json"), hushed = preload("res://art/hushed.json"), famine = preload("res://art/famine.json"), general = preload("res://art/general.json")}
+const STRIDE := {pilgrim = 26.0, sister = 60.0, widow = 60.0, doctor = 34.0, guard = 30.0, reaper = 44.0, hushed = 30.0, famine = 76.0, general = 46.0}
 const WEAK := 15          # a boss can only be finished once he is this worn down
 
 func setup(k: String, p: Vector2, owner_main: Node) -> void:
@@ -47,7 +48,7 @@ func setup(k: String, p: Vector2, owner_main: Node) -> void:
 	mat.set_shader_parameter("rim", 0.8 if Game.fx[5] else 0.0); mat.set_shader_parameter("lift", 1.08)
 	mat.set_shader_parameter("rim_color", Color(0.4, 0.8, 0.95) if k == "sister" else Color(1, 0.65, 0.4))
 	if k == "widow": mat.set_shader_parameter("rim_color", Color(1, 0.5, 0.25))
-	if not k in ["pilgrim", "guard", "reaper"]:
+	if not k in ["pilgrim", "guard", "reaper", "hushed"]:
 		lamp = PointLight2D.new(); lamp.texture = RoomView.glow_texture(); lamp.height = 24; lamp.texture_scale = 1.5
 		lamp.color = Color(0.3, 0.9, 1) if k == "sister" else Color(1, 0.7, 0.3); lamp.energy = 0.35; add_child(lamp)
 

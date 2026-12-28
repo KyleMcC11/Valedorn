@@ -35,6 +35,7 @@ func _ready() -> void:
 		print("Exploring ", s[0])
 		Game.fresh()
 		for a in s[1]: Game.abilities[a] = true
+		if s[0] == "with the Iron Grip": Game.flags["boss:doctor"] = true; Game.flags["boss:famine"] = true   # with the General, they open the cathedral
 		var got := explore(Game.find("First Vow"), Vector2(430, 300))
 		for w in s[2]: check(got.things.has(w), "can reach " + w)
 		for w in s[3]: check(not got.things.has(w), w + " is still out of reach")
@@ -43,17 +44,18 @@ func _ready() -> void:
 			check(got.rooms.size() == Game.rooms.size(), "all %d rooms can be entered" % Game.rooms.size())
 			for r in Game.rooms:
 				for t in r.things:
-					if t.kind in ["vessel", "urn", "shrine", "lever", "relic", "door"]: check(got.seen.has("%s:%s" % [r.name, t.kind]), "%s in %s" % [t.kind, r.name])
+					if t.kind in ["vessel", "urn", "shrine", "lever", "relic", "door", "stair"]: check(got.seen.has("%s:%s" % [r.name, t.kind]), "%s in %s" % [t.kind, r.name])
 	# nowhere to get stuck: from each relic, with what you hold there, the first shrine is reachable
 	if part == "explore" or part.is_valid_int(): _done(); return
 	print("Ways back")
 	for s in [["Burial Vault", 530, 300, ["ring"]], ["Smithy", 550, 300, ["ring", "plunge"]], ["Floodgate", 1170, 300, ["ring", "plunge", "mist"]],
 			["Plague Doctor", 450, 260, ["ring", "plunge", "mist", "breath"]], ["Belfry", 400, 260, ["ring", "plunge", "mist", "breath"]], ["Broken Bridge", 540, 260, ["ring"]],
 			["Siege Lift", 130, 980, ["ring", "plunge", "mist", "breath", "thread"]], ["Headless General", 450, 260, ["ring", "plunge", "mist", "breath", "thread"]],
-			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
+			["Broken Mill", 90, 660, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Empty Table", 460, 300, ["ring", "plunge", "mist", "breath", "thread", "grip"]], ["The Silent Nave", 1780, 640, ["ring", "plunge", "mist", "breath", "thread", "grip"]]]:
 		Game.fresh()
 		for a in s[3]: Game.abilities[a] = true
 		if s[0] in ["Broken Mill", "The Empty Table"]: Game.flags["boss:general"] = true   # the gate to the fields is open by then
+		if s[0] == "The Silent Nave": for b in ["doctor", "general", "famine"]: Game.flags["boss:" + b] = true
 		var got := explore(Game.find(s[0]), Vector2(s[1], s[2]), "First Vow:shrine")
 		check(got.seen.has("First Vow:shrine"), "from %s back to First Vow" % s[0])
 	print("The vault shaft")
@@ -89,6 +91,11 @@ func explore(room: Room, at: Vector2, until := "") -> Dictionary:
 		while not queue.is_empty():
 			var q: Array = queue.pop_back()
 			_touch(q[0], q[1], got)
+			if Room.DOORS.has(q[1].name) and Room.unlocked():
+				for th in q[1].things:
+					if th.kind == "door" and absf(th.x - q[0].pos.x) < 26 and absf(th.y - q[0].pos.y) < 30:
+						var w: Motor = q[0].copy(); var to: Array = Room.DOORS[q[1].name]; w.pos = to[1]; var beyond: Room = Game.find(to[0]); got.rooms[beyond.name] = true
+						if not been.has(_key(w, beyond)): been[_key(w, beyond)] = true; queue.append([w, beyond])
 			if until != "" and got.seen.has(until): return got
 			for mv in moves:
 				for res in _play(q[0], q[1], mv, got):

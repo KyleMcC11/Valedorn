@@ -3,6 +3,10 @@ extends RefCounted
 ## One room: its tiles and the things placed in it. Rooms come from data/rooms.txt.
 
 const T := 20
+## Doors that lead across the map: where each opens, and where you stand when you come through.
+const DOORS := {"Belfry": ["The Silent Nave", Vector2(110, 300)], "The Silent Nave": ["Belfry", Vector2(190, 260)]}
+## The cathedral opens once Pestilence, War and Famine have fallen.
+static func unlocked() -> bool: return Game.flags.has("boss:doctor") and Game.flags.has("boss:general") and Game.flags.has("boss:famine")
 var name := ""
 var cell := Vector2i.ZERO      # position on the map, in screens
 var span := Vector2i.ONE       # size, in screens

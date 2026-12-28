@@ -50,11 +50,14 @@ All fourteen rooms of the Weeping Parish and all eight of the Crimson Citadel ar
 
 The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. All five of its rooms are painted by `tools/paint_fields.py`.
 
+The Cathedral of Silence opens through the door in the Belfry once Pestilence, War and Famine have fallen. So far it has one room, the Silent Nave (`tools/paint_silence.py`), and one enemy, the Hushed (`scripts/hushed.gd`), who kneel until they hear a noise. Caelen's steps and any blow can be heard; Elara's steps cannot. The stair at the bottom of the nave is where the road ends for now.
+
 ## Tests
     godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half, or a number from 0 to 6 for one stage
     godot --headless --fixed-fps 60 res://tests/vows.tscn    ladders, the Two Vows, trading places on death
     godot --headless --fixed-fps 60 res://tests/play.tscn    combat, dying, saving, the boss
     godot --headless --fixed-fps 60 res://tests/hunger.tscn  the reapers and Famine
+    godot --headless --fixed-fps 60 res://tests/hush.tscn    the Belfry door and the Hushed
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_parish.tscn  films every room of the parish
 

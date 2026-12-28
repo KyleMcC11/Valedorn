@@ -259,8 +259,8 @@ func _prop(th: Dictionary) -> void:
 		"anvil", "rack", "ballista", "scarecrow", "cart", "fence", "longtable": _spr(th.kind, p + Vector2(0, 1), -1)
 		"stook", "carcass": _spr(th.kind, p + Vector2(0, 1), 2)
 		"talk":
-			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.hframes = int(rig.cols); s.vframes = int(rig.rows)
-			s.offset = Vector2(rig.w / 2.0 - rig.foot[0], rig.h / 2.0 - rig.foot[1]); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75)}[th.note]
+			var k: String = {digger = "pilgrim", nun = "sister", soldier = "guard", miller = "reaper", granary = "sister", verger = "hushed"}[th.note]; var rig: Dictionary = Foe.PARTED[k].data; var s := Sprite2D.new(); s.texture = art(k); s.hframes = int(rig.cols); s.vframes = int(rig.rows)
+			s.offset = Vector2(rig.w / 2.0 - rig.foot[0], rig.h / 2.0 - rig.foot[1]); s.position = p; s.z_index = 3; s.set_meta("rig", rig); s.modulate = {digger = Color(0.8, 0.82, 0.95), nun = Color(1.2, 1.15, 1.0), soldier = Color(0.95, 0.85, 0.8), miller = Color(1.05, 1.0, 0.95), granary = Color(1.5, 1.2, 0.7, 0.75), verger = Color(1.15, 1.1, 1.05)}[th.note]
 			if k == "sister": s.position.y -= 8
 			add_child(s); people.append(s); lamp(p + Vector2(-16, -44), Color(1, 0.8, 0.5), 120, 1.0, false)
 		"anchor": var s := _spr("anchor", p + Vector2(0, 22), 1); s.self_modulate = Color(1.7, 1.5, 1.3); rings.append(p + Vector2(0, -2))
@@ -269,7 +269,7 @@ func _prop(th: Dictionary) -> void:
 			_spr("coffin", p, 2); _spr("pall", p + Vector2(22, 0), 2)
 		"bones": _spr("bones", p + Vector2(0, 2), 2)
 		"tallcandle": _spr("tallcandle", p, 2); flames.append(p + Vector2(0, -90)); lamp(p + Vector2(0, -88), Color(1, 0.62, 0.3), 170, 1.9)
-		"column", "grave", "bell", "door": _spr(th.kind, p + (Vector2(0, 70) if th.kind == "bell" else Vector2.ZERO), -1 if th.kind != "grave" else 2)
+		"column", "grave", "bell", "door": _spr(th.kind if th.kind != "door" or not Room.unlocked() else "door_open", p + (Vector2(0, 70) if th.kind == "bell" else Vector2.ZERO), -1 if th.kind != "grave" else 2)
 		"leaves": var s := _spr("leaves", p + Vector2(190, 6), 1); s.region_enabled = false
 		"shrine":
 			_spr("shrine", p, 2); lamp(p + Vector2(0, -44), Color(1, 0.6, 0.3), 215, 1.9)
@@ -317,19 +317,22 @@ func _ring(k: String, v) -> void:
 const AIR := {bridge = ["d09682", "65949d"], oldsteps = ["b87a70", "65949d"], parish = ["b87a70", "65949d"], belltower = ["b5b1ab", "65949d"], cathedral = ["d8cbb3", "7aa6ae"], tree = ["a5a2af", "65949d"], ward = ["77785a", "49778a"],
 	nave = ["3a2430", "1d3546"], crypt = ["26262b", "1a2f3d"], vault = ["2f3a31", "23434f"], ossuary = ["2b2229", "1a2f3d"], reliquary = ["2b2621", "1b2f3c"], citadel = ["2c1f28", "1a2f3d"],
 	wheat = ["8b7a58", "d9b05c"], rampart = ["9c4d40", "5d8896"], foundry = ["2e1b1a", "1a3442"], keep = ["2f1820", "1a3040"]}
-const OPEN := ["parish", "oldsteps", "wheat", "fields", "rampart", "bridge", "belltower", "cathedral", "tree"]
+## What the dead remember of a place colours it: fields still gold, a cathedral at first light. Elsewhere they see only cold.
+static func memory(r: Room) -> Vector4: return Vector4(1.55, 1.12, 0.5, 0.8) if r.theme == "wheat" else (Vector4(1.72, 1.2, 1.02, 0.8) if r.bg == "silence" else Vector4.ZERO)
+const OPEN := ["silence", "parish", "oldsteps", "wheat", "fields", "rampart", "bridge", "belltower", "cathedral", "tree"]
 
 func _paint() -> void:
 	var open: bool = room.bg in OPEN or painted != null or room.bg == "ward"
 	ambient.color = (Color(0.98, 0.96, 0.95) if open else Color(0.86, 0.83, 0.84)) if not elara else (Color(0.62, 0.84, 0.96) if open else Color(0.52, 0.72, 0.84))
 	if room.theme == "wheat": ambient.color = Color(0.93, 0.9, 0.86) if not elara else Color(1.04, 0.93, 0.76)   # the dead remember the harvest
+	if room.bg == "silence": ambient.color = Color(0.9, 0.95, 1.05) if not elara else Color(1.1, 0.97, 0.9)
 	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.3)
 	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.8, 0.95, 1.0, 0.3)
 	for k in planks: planks[k].queue_redraw()
 	var airs: Array = Painted.AIRS[painted.mood] if painted else AIR[room.bg]; var air := Color(airs[int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)
 	if painted: painted.queue_redraw(); mist.material.set_shader_parameter("amount", 0.12)
-	depth.tint(Color({rampart = "9c4a3c", fields = "8f8460"}.get(room.bg, "b87a70")) if painted else Color(airs[0]), Color("e2c07a" if room.bg == "fields" else "65949d") if painted else Color(airs[1]))
+	depth.tint(Color({rampart = "9c4a3c", fields = "8f8460", silence = "5d7396"}.get(room.bg, "b87a70")) if painted else Color(airs[0]), Color({fields = "e2c07a", silence = "e3ada2"}.get(room.bg, "65949d")) if painted else Color(airs[1]))
 	haze.material.set_shader_parameter("amount", 0.35 if open else 0.2); veil.material.set_shader_parameter("amount", 0.5 if open else 0.3); mist.material.set_shader_parameter("amount", 0.0 if open else 0.16)
 	back_mat.set_shader_parameter("dim", 1.0)
 	for l in lights:

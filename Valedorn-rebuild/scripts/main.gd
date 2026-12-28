@@ -21,9 +21,10 @@ var blood: Array = []
 var victim: Foe
 var cut := 0
 const FX := preload("res://art/fx.json")
-const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), famine = Color("c98a2a"), general = Color("d9481e")}
+const GORE := {pilgrim = Color("b8141f"), sister = Color("2f7f96"), doctor = Color("5a6b1c"), guard = Color("a8161c"), widow = Color("e07a2c"), reaper = Color("7a4a1c"), hushed = Color("8c1220"), famine = Color("c98a2a"), general = Color("d9481e")}
 var clock := 0.0
 var hold := 0.0             # hit-stop
+var deeper := false            # which of the two ends of the road is shown
 var shake := 0.0
 var cam_pos := Vector2.ZERO
 var look := 0.0
@@ -58,14 +59,14 @@ func _ready() -> void:
 	has_save = Game.read_save()
 	if not has_save: Game.fresh()
 	respawn(); mode = "title"
-	for n in ["chapel", "depths", "citadel", "battle", "fields"]:
+	for n in ["chapel", "depths", "citadel", "battle", "fields", "silence"]:
 		var p := AudioStreamPlayer.new(); var w: AudioStreamOggVorbis = load("res://sound/music_%s.ogg" % n).duplicate(); w.loop = true
 		p.stream = w; p.volume_db = -60; add_child(p); songs[n] = p
 
 ## Each part of the kingdom has its own piece; a boss has the last. They fade across one another.
 func _music(dt: float) -> void:
 	if DisplayServer.get_name() == "headless": return
-	var want := "battle" if room.sealed else ("citadel" if room.theme == "iron" else ("fields" if room.theme == "wheat" else "depths" if room.theme in ["sanctuary", "roots"] else "chapel"))
+	var want := "battle" if room.sealed else "silence" if room.bg == "silence" else ("citadel" if room.theme == "iron" else ("fields" if room.theme == "wheat" else "depths" if room.theme in ["sanctuary", "roots"] else "chapel"))
 	if mode in ["dead", "end"]: want = ""
 	for n in songs:
 		var p: AudioStreamPlayer = songs[n]; var to := (-9.0 if mode in ["play", "finish", "rest"] else -15.0) if n == want else -60.0
@@ -118,6 +119,7 @@ func enter(r: Room) -> void:
 				"guard": f = Guard.new()
 				"reaper": f = Reaper.new()
 				"famine": f = Famine.new()
+				"hushed": f = Hushed.new()
 				_: f = Foe.new()
 			view.add_child(f); f.setup(th.kind, Vector2(th.x, th.y), self); foes.append(f)
 	banner_time = 2.6
@@ -174,6 +176,7 @@ func _menus() -> void:
 			var all: Array = tale if mode == "tale" else speech; var kept := mode
 			if Input.is_action_just_pressed("pause"): leaf = all.size(); mode_time = 1.0
 			elif go and mode_time > (0.5 if mode == "tale" else 0.15): leaf += 1; mode_time = 0.0
+			if leaf >= all.size() and kept == "tale" and Room.unlocked() and not Game.flags.has("said:door"): Game.flags["said:door"] = true; say("High in the Belfry, a door swings open.")
 			if leaf >= all.size(): leaf = 0; set_mode("play"); darkness = 1.0 if kept == "tale" else 0.0; banner_time = 3.0 if kept == "tale" else 0.0
 		"vows":
 			if Input.is_action_just_pressed("left"): choice = choice / 4 * 4 + (choice + 3) % 4
@@ -239,7 +242,7 @@ func taken(th: Dictionary) -> bool:
 func _nearby() -> void:
 	near = {}
 	for th in room.things:
-		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
+		if th.kind in ["shrine", "relic", "vessel", "urn", "lever", "door", "stair", "hint", "talk"] and absf(th.x - hero.m.pos.x) < 28 and absf(th.y - hero.m.pos.y) < 36 and not taken(th): near = th
 	if Game.flags.has("boss:doctor") and room.name == "Plague Doctor" and not Game.has("breath") and absf(hero.m.pos.x - 320) < 30: near = {kind = "relic", note = "breath", x = 320, y = 260}
 	if near.is_empty() or near.kind == "hint" or not Input.is_action_just_pressed("use") or not hero.m.grounded: return
 	match near.kind:
@@ -254,7 +257,10 @@ func _nearby() -> void:
 			if not Game.flags.has("memory:" + room.name): say("A memory kept. One point for the Two Vows   ( T )")
 			words = near.note; Game.flags["memory:" + room.name] = true; Game.sfx("shrine", 1.3); set_mode("read")
 		"lever": Game.flags[near.note] = true; say("Far off, a gate grinds open."); Game.sfx("break", 0.7); shake = 5
-		"door": set_mode("end")
+		"door":
+			if not Room.unlocked(): deeper = false; set_mode("end"); return
+			var to: Array = Room.DOORS[room.name]; Game.sfx("break", 0.45); hero.m.pos = to[1]; hero.m.vel = Vector2.ZERO; hero.last_safe = to[1]; look = 0.0; enter(Game.find(to[0])); hero.ghosts.clear(); darkness = 1.0
+		"stair": deeper = true; set_mode("end")
 		"talk": hero.m.face = 1 if near.x > hero.m.pos.x else -1; var w: Array = Story.TALKS[near.note]; speak(w[1].map(func(l): return [w[0], l]))
 
 # ---- blows
