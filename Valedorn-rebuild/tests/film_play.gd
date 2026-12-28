@@ -1,6 +1,6 @@
 extends "res://tests/film_trailer.gd"
 ## Plain gameplay with everything on the screen as it is played: one unbroken take per place. Add --write-movie, and after -- the takes wanted.
-const TAKES := {vow = ["First Vow", 420, 300, false, 1300], keep = ["Barracks", 60, 260, false, 1300], fields = ["Fields of Want", 90, 470, false, 1500], silence = ["The Named Dead", 60, 300, true, 1300]}
+const TAKES := {vow = ["First Vow", 420, 300, false, 1300], keep = ["Barracks", 60, 260, false, 1300], fields = ["Fields of Want", 90, 470, false, 1500], silence = ["The Silent Nave", 200, 300, true, 1000]}
 const FIGHTS := {doctor = ["Plague Doctor", 200, 260], death = ["Where Death Waits", 200, 280]}
 func _process(_d: float) -> void:
 	if main and main.hud: main.hud.visible = true
