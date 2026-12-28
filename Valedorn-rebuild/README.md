@@ -48,7 +48,7 @@ All fourteen rooms of the Weeping Parish and all eight of the Crimson Citadel ar
 
 `scripts/story.gd` holds the words of the prologue, the tales after each boss and the people you can talk to, from `STORY.md`.
 
-The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. Harvest Road is painted (`tools/paint_fields.py`); its other four rooms are playable but still use the older tiles.
+The Starving Kingdom opens through a gate at the right end of Floodgate once the Headless General falls. All five of its rooms are painted by `tools/paint_fields.py`.
 
 ## Tests
     godot --headless res://tests/world.tscn                  (15 minutes or more) the map can be finished, gates hold. Add `-- explore` or `-- back` for half, or a number from 0 to 6 for one stage

@@ -823,7 +823,7 @@
 + urn 60 15 You said the fields would feed us all our lives. They did.
 + hint 3 15 Run downhill and the hill runs with you. Shift, as Caelen   Roll.
 
-@ Broken Mill | 6,5 | 1,2 | wheat | wheat | 0.45
+@ Broken Mill | 6,5 | 1,2 | wheat | fields | 0.45
 ################################
 ################################
 #........####...................
@@ -871,7 +871,7 @@
 + urn 8 33 Up there the sails still turn. I counted them until I forgot your name.
 + hint 14 33 Press against the stone and hold. Then leap.
 
-@ Fields of Want | 7,4 | 3,2 | wheat | wheat | 0.4
+@ Fields of Want | 7,4 | 3,2 | wheat | fields | 0.4
 #..............................................................................................#
 #..............................................................................................#
 #..............................................................................................#
@@ -931,7 +931,7 @@
 + stook 90 15
 + scarecrow 88 15
 
-@ The Granary | 10,4 | 1,1 | wheat | wheat | 0.4
+@ The Granary | 10,4 | 1,1 | wheat | fields | 0.4
 ################################
 ################################
 #..............................#
@@ -960,7 +960,7 @@
 + candles 22 15
 + talk 26 15 granary
 
-@ The Empty Table | 10,5 | 1,1 | wheat | wheat | 0.4
+@ The Empty Table | 10,5 | 1,1 | wheat | fields | 0.4
 #..............................#
 #..............................#
 #..............................#
