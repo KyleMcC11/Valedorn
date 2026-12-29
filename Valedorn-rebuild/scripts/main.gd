@@ -379,7 +379,30 @@ func travel(kind: String) -> void:
 # ---- the first lessons
 
 const LESSONS := [["move", "{walk}   Walk"], ["jump", "{jump}   Jump"], ["light", "{light}   Strike, three in a row"], ["parry", "{parry}   Parry, just as the blow falls"], ["dash", "{dash}   Roll through danger"], ["flask", "{flask}   Drink a flask"], ["heavy", "{heavy}   Heavy strike"], ["below", "In the air, {down} and {light}   Strike below, and be thrown back up"], ["above", "{up} and {light}   Strike above"], ["map", "{map}   Map"]]
+## The way out of the first rooms, told step by step until West Walk has been reached.
+func _guide() -> String:
+	if Game.visited.has("6,3") or not room.name in ["First Vow", "Broken Bridge", "Burial Vault"]: return ""
+	var p := hero.m.pos
+	if not Game.has("ring"):
+		if room.name == "Burial Vault": return "Step off to the right, and drop further down" if p.y < 280 else "Take the ring from the pedestal, on the right"
+		if room.name == "Broken Bridge" and p.y > 300: return "Step off to the right, and drop further down"
+		if room.name == "Broken Bridge": return "Drop down into the gap" if p.x < 460 else "Go back, and drop down into the gap"
+		return "Go right, to Broken Bridge" if Game.flags.has("taught:move") and p.x < 560 else ""
+	if room.name == "First Vow": return "Go right, to Broken Bridge"
+	if not hero.m.grounded: return lesson if lesson_id == "guide" else ""
+	var under := room.at(floori(p.x / 20), floori((p.y + 2) / 20)); var she: bool = hero.m.elara
+	if room.name == "Broken Bridge" and under == "#" and p.x > 1090: return "Go right, to West Walk"
+	if room.name == "Burial Vault" and under == "#": return "{swap}   Become Caelen. Gold ledges hold only him" if she else "Jump up to the gold ledge. Gold holds Caelen"
+	if she and under == "#": return "Jump to the blue ledge. Blue holds Elara"
+	return "{jump}, then {swap} in the air:   gold ledges hold only Caelen" if she else "{jump}, then {swap} in the air:   blue ledges hold only Elara"
 func _teach(dt: float) -> void:
+	var g := _guide()
+	if g != "":
+		if lesson_id != "guide": lesson_time = 0.0
+		lesson = g; lesson_id = "guide"; lesson_time += dt
+		if Game.has("ring") and not room.both(): view.beckon("c" if hero.m.elara else "e", 0.65 + 0.3 * sin(clock * 6.0))      # the ledge to change for
+		return
+	if lesson_id == "guide": lesson = ""; lesson_id = ""
 	if not Game.flags.has("learning"): return
 	var close := false; var warned := false
 	for f in foes: if is_instance_valid(f) and absf(f.pos.x - hero.m.pos.x) < 150 and absf(f.pos.y - hero.m.pos.y) < 60: close = true; warned = warned or f.state == "windup"

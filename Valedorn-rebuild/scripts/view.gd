@@ -147,6 +147,9 @@ func _draw_posts() -> void:
 						posts.draw_texture_rect_region(a, Rect2(px - 23, top + at, 46, n), Rect2(0, from, 46, n)); at += n
 			x = e
 
+## The ledges of the other world glow for someone who is learning to change places.
+func beckon(k: String, a: float) -> void: planks[k].modulate.a = a
+
 func _draw_planks(n: Node2D, k: String) -> void:
 	var a := art(PLANKS[k] if k != "=" else "shelf_" + room.theme); var w := a.get_width()
 	for y in room.lines:
@@ -338,8 +341,8 @@ func _paint() -> void:
 	if room.theme == "wheat": ambient.color = Color(0.93, 0.9, 0.86) if not elara else Color(1.04, 0.93, 0.76)   # the dead remember the harvest
 	if room.bg == "cradle": ambient.color = Color(1.02, 0.93, 0.98) if not elara else Color(1.06, 1.02, 0.96)
 	if room.bg == "silence": ambient.color = Color(0.9, 0.95, 1.05) if not elara else Color(1.1, 0.97, 0.9)
-	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.3)
-	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.8, 0.95, 1.0, 0.3)
+	planks["c"].modulate = Color(1.2, 1.12, 1.0) if not elara else Color(1, 0.9, 0.8, 0.5)
+	planks["e"].modulate = Color(1.15, 1.3, 1.35) if elara else Color(0.85, 1.1, 1.25, 0.5)
 	for k in planks: planks[k].queue_redraw()
 	var airs: Array = Painted.AIRS[painted.mood] if painted else AIR[room.bg]; var air := Color(airs[int(elara)])
 	for q in [mist, haze, veil]: q.material.set_shader_parameter("tint", air.lightened(0.12)); q.material.set_shader_parameter("shafts", 0.0)

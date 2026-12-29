@@ -12,8 +12,8 @@ const RELICS := {
 }
 ## Where the story leads next: what is still missing, the room it is in, and how to come there.
 const ROAD := [
-	["ring", "Burial Vault", "Down through the gap in Broken Bridge"],
-	["plunge", "Smithy", "Beneath the boards in the floor of West Walk"],
+	["ring", "Burial Vault", "Go right, and drop into the gap in Broken Bridge"],
+	["plunge", "Smithy", "Climb out, cross the bridge, and drop through the boards in West Walk"],
 	["mist", "Floodgate", "Under the cracked floor of the Undercrypt"],
 	["boss:doctor", "Plague Doctor", "Through the black thorns at the Tree of Vows"],
 	["breath", "Plague Doctor", "Take what the Plague Doctor left behind"],
