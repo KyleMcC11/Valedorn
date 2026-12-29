@@ -112,7 +112,12 @@ func _unearth(r: Room) -> void:
 			pos = p; return
 
 ## Moved by something other than his own legs.
-func shove(dx: float, r: Room) -> void: var v := vel.x; _move_x(dx, r); vel.x = v
+func shove(dx: float, r: Room) -> void:
+	var v := vel.x; _move_x(dx, r); vel.x = v
+	if not grounded: return
+	for cy in range(floori((pos.y - 3.0) / Room.T), floori((pos.y + 3.0) / Room.T) + 1):      # the feet keep to the hill
+		var t := r.top(pos.x, cy)
+		if t != INF and absf(t - pos.y) < 3.0: pos.y = t; return
 
 func step(dt: float, r: Room) -> void:
 	events.clear(); _unearth(r)
