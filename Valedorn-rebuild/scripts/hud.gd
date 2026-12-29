@@ -202,7 +202,9 @@ func _lesson() -> void:
 
 const TONES := {chapel = Color("7d4a5c"), sanctuary = Color("6a6470"), roots = Color("66683f"), cathedral = Color("4f6488"), iron = Color("8a3a2c"), wheat = Color("9a7a34")}
 func _map() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.94)); text("Valedorn", Vector2(320, 34), 24, GOLD, true)
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.05, 0.94)); text("Valedorn", Vector2(320, 24), 24, GOLD, true)
+	var next: Array = Game.road()
+	if next.size(): text("Next:   " + next[2], Vector2(320, 43), 14, PAPER, true)
 	var o := Vector2(34, 50); var k := Vector2(44, 27); var seen := 0
 	for r in Game.rooms:
 		var any := false
@@ -220,6 +222,9 @@ func _map() -> void:
 			for th in r.things:
 				if th.kind == "shrine" and Game.visited.has("%d,%d" % [r.cell.x + int(th.x / 640), r.cell.y + int(th.y / 360)]):
 					var p := o + (Vector2(r.cell) + Vector2(th.x / 640.0, th.y / 360.0)) * k - Vector2(0, 11); draw_rect(Rect2(p + Vector2(-1, -4), Vector2(2, 9)), GOLD); draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 2)), GOLD)
+	if next.size():       # the room the road leads to, whether it has been seen or not
+		var g: Room = Game.find(next[1]); var b := Rect2(o + Vector2(g.cell) * k, Vector2(g.span) * k).grow(-2); var glow := 0.55 + 0.45 * sin(main.clock * 4.0)
+		draw_rect(b, Color(0.85, 0.24, 0.2, glow), false, 2.0)
 	var me: Vector2 = o + (Vector2(main.room.cell) + (main.hero.m.pos - Vector2(0, 23)) / Vector2(640, 360)) * k
 	if fmod(main.clock, 0.6) < 0.4: draw_rect(Rect2(me.round() - Vector2(2, 2), Vector2(5, 5)), PAPER)
 	text(main.room.name, Vector2(320, 338), 16, PAPER, true); text("%d of %d rooms" % [seen, Game.rooms.size()], Vector2(320, 353), 12, DIM, true)

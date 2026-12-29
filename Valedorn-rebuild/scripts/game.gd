@@ -10,6 +10,22 @@ const RELICS := {
 	grip = ["The Iron Grip", "Press against a wall, as Caelen   Hold on, and leap away with {jump}"],
 	breath = ["Second Breath", "{jump} in the air   Jump once more"],
 }
+## Where the story leads next: what is still missing, the room it is in, and how to come there.
+const ROAD := [
+	["ring", "Burial Vault", "Down through the gap in Broken Bridge"],
+	["plunge", "Smithy", "Beneath the boards in the floor of West Walk"],
+	["mist", "Floodgate", "Under the cracked floor of the Undercrypt"],
+	["boss:doctor", "Plague Doctor", "Through the black thorns at the Tree of Vows"],
+	["breath", "Plague Doctor", "Take what the Plague Doctor left behind"],
+	["thread", "Siege Lift", "Climb the Tree of Vows, then west along the citadel wall"],
+	["boss:general", "Headless General", "Beyond the Red Keep"],
+	["grip", "Broken Mill", "Through the gate at the end of Floodgate, down the Harvest Road"],
+	["boss:famine", "The Empty Table", "Across the Fields of Want"],
+	["boss:death", "Where Death Waits", "Through the door in the Belfry, and down"],
+	["boss:mother", "The Cradle", "Through the broken seal, where Death waited"]]
+func road() -> Array:
+	for q in ROAD: if not flags.has(q[0]) and not abilities.has(q[0]): return q
+	return []
 ## The Two Vows, from v0.9.1: Caelen's four, then Elara's. The lower row needs the one above it and costs two.
 const VOWS := [
 	["kindling", "Kindling", "Each parry gives back far more of Elara's fire."],
