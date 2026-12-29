@@ -84,6 +84,7 @@ Vaelith (`scripts/mother.gd`, drawn by `tools/smith.py`) is the last fight. When
     godot --headless --fixed-fps 60 res://tests/vigil.tscn   Death
     godot --headless --fixed-fps 60 res://tests/cradle.tscn  both lovers at once, Vaelith, the choice, the four endings
     godot --headless --fixed-fps 60 res://tests/feel.tscn    solid ground, solid bodies, hit boxes, no press lost, the next room ready before the door
+    godot --headless --fixed-fps 60 res://tests/opening.tscn  a new game played to the Smithy with nothing but the keys
     godot --headless --fixed-fps 60 res://tests/pictures.tscn    data/pictures.json lists what every room shows. After changing what is in a room, add `-- write`
     godot --headless --fixed-fps 60 res://tests/monkey.tscn -- 0 1 40     someone who presses buttons at random, 40 seconds in every room. `mortal` at the end lets them die
     godot --write-movie out.avi --fixed-fps 60 res://tests/film_room.tscn    films one climb of Old Steps

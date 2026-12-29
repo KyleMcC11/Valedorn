@@ -41,7 +41,8 @@ func _draw() -> void:
 	for n in main.numbers: text(str(n.n), n.p - main.cam_pos, 20 if n.big else 14, Color("ffd27a") if n.big else PAPER, true)
 	if main.mode != "finish": _bars()
 	if main.banner_time > 0 and main.mode == "play":
-		var a := clampf(minf(main.banner_time, 1.0), 0, 1); text(main.room.name, Vector2(320, 74), 24, Color(PAPER, a), true); draw_rect(Rect2(270, 82, 100, 1), Color(GOLD, a))
+		var a := clampf(minf(main.banner_time, 1.0), 0, 1); text(main.room.name, Vector2(320, 74), 24, Color(PAPER, a), true); draw_rect(Rect2(270, 82, 100, 1), Color(GOLD, a)); var road: Array = Game.road()
+		if road.size() and not main.room.sealed and main.lesson_id != "guide": text("Next:   " + road[2], Vector2(320, 102), 14, Color(PAPER, a), true)
 	if main.lesson != "" and main.mode == "play" and main.near.get("kind", "") != "hint": _lesson()
 	if main.toast_time > 0 and main.mode in ["play", "rest"]: text(main.toast, Vector2(320, 286), 15, Color(PAPER, clampf(main.toast_time, 0, 1)), true)
 	if main.mode == "finish":
